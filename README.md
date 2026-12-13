@@ -1,0 +1,44 @@
+# handrail
+
+An agent-first extension for [htmx 4](https://four.htmx.org): the hypermedia take on Vercel's
+[UI SDK](https://github.com/vercel-labs/ui), aware of [WebMCP](https://github.com/webmachinelearning/webmcp).
+
+UI SDK describes itself as "A library of behaviors for agents to build and drive the next generation of user
+interfaces." Its agent bridge works through its own components; by its own docs, a plain `<button>`, `<input>`
+or `<a href>` is not visible to it ([RESEARCH.md §1.6](RESEARCH.md)). An htmx page is made largely of those.
+handrail is meant to bring that idea to htmx pages; what form it takes is not decided yet. It is planned as
+a project on [vibehyper.media](https://vibehyper.media), beside [hyperplot](https://github.com/ironystock/hyperplot).
+
+## Status
+
+**In design. There is no code and nothing to install.** Which concept to build, the attribute names, the repo
+layout and the licence are all still open. Nothing in this repo describes a shipped API.
+
+## What's here
+
+- [`HANDOFF.md`](HANDOFF.md): the kickoff document. What handrail is for, what is decided and what is open, four
+  candidate concepts with a recommendation, and the work plan.
+- [`RESEARCH.md`](RESEARCH.md): a cited digest of UI SDK, the WebMCP spec, the htmx 4 extension API and prior
+  art, pinned to commits.
+- [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md): what handrail must provide to be listed on vibehyper.media.
+- [`research/notes/`](research/notes/README.md): the raw research notes behind those.
+- [`CLAUDE.md`](CLAUDE.md): standing instructions for coding agents working here.
+
+There is no LICENSE file yet; the licence has not been chosen.
+
+## Starting work
+
+Open this repo in Claude Code and say:
+
+> Read HANDOFF.md and start Phase 0
+
+Phase 0 presents the concepts, asks the maintainer the open questions, and stops. Nothing gets built until they
+have chosen.
+
+## Links
+
+- UI SDK: https://github.com/vercel-labs/ui (docs https://ui-sdk.dev)
+- WebMCP spec: https://github.com/webmachinelearning/webmcp (draft https://webmachinelearning.github.io/webmcp/)
+- htmx 4: https://four.htmx.org
+- hyperplot: https://github.com/ironystock/hyperplot
+- vibehyper.media: https://vibehyper.media

@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# OS and editor litter
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# local scratch and temp output
+scratch/
+tmp/
+*.tmp
+*.tmp.md
+
+# secrets and local env
+.env
+.env.*
+.dev.vars
+.claude/settings.local.json
+!.env.example
