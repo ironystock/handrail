@@ -14,8 +14,8 @@ handrail, on any machine. It stands alone; the files beside it are the evidence:
 maintainer's request, with these docs as its first commit. Everything pushed to it is published.
 
 **Status (2026-12-13): Phase 0 is done.** The maintainer chose a concept, the main names, repo shape and licence (§2,
-[`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is a draft. They
-have answered its open questions but not called the whole spec approved. There is no code, and **no LICENSE file yet** (MIT is decided; the file comes with the Phase 2 skeleton).
+[`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is approved as a
+working draft to build from. Building has started on a branch; the MIT LICENSE comes with the skeleton.
 Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---
@@ -108,13 +108,16 @@ external scripts only.
 - `allow` covers actions, not reads. The header carries no approval flag.
 - Page text and infinite scroll are out of version 1. The limits are provisional until tested.
 
-**Agreed next step**
-1. Commit and push the spec and these docs.
-2. Run throwaway browser tests of the riskiest htmx assumptions (`spec/spec.md` §21.1), outside this repo.
-3. Propose the repo layout (Phase 2) with the results. Create nothing until the maintainer confirms it.
+**Done (2026-12-13):** the spec and these docs were pushed, and throwaway browser tests of the assumptions in
+`spec/spec.md` §21.1 were run outside this repo. Holding a request works; three claims were refuted and several gaps
+found ([`research/notes/htmx-live-tests.md`](research/notes/htmx-live-tests.md)).
+
+**Decided after the tests (2026-12-13):** the spec is approved as a working draft. The repo layout in §5 Phase 2 is
+approved as proposed, with `client/src/` holding small files that are joined into the one script people load, and the npm
+package marked private. The first stretch runs to a working bridge (snapshot, query, act, approvals) with browser tests,
+on a branch, shown as a pull request before anything reaches `main`.
 
 **Open: for the maintainer**
-- Whether `spec/spec.md` as a whole is approved, after the tests.
 - The names still marked Proposed in ADR 0002: the file, npm package and in-page API; also `ruleApproval` and `'approve'` (spec §21.2).
 
 ---
@@ -453,7 +456,7 @@ options, and the recommended option first and labelled "(Recommended)".
   ideas and credit them in the docs.
 - **STOP.** The maintainer reviews `spec/spec.md`.
 
-### Phase 2: repo skeleton and vibehyper compliance plan
+### Phase 2: repo skeleton and vibehyper compliance plan (layout approved 2026-12-13)
 
 - `VIBEHYPER-PLAN.md` is in the maintainer's scope ("vibehyper contract so it can get into the mix"). Creating the repo
   skeleton is not: propose it, and create it only once they confirm.
@@ -472,7 +475,6 @@ options, and the recommended option first and labelled "(Recommended)".
   - the stale `navigator.modelContext` copy;
   - the demo option.
 - **STOP** before:
-  - creating the proposed skeleton (above);
   - any npm publish;
   - any edit to the vibehyper repo (https://github.com/ironystock/vibehyper), which happens in a vibehyper
     session, with the maintainer.

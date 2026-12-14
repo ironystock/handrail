@@ -98,8 +98,8 @@ The maintainer approves [`spec/spec.md`](../../spec/spec.md) before any product 
 
 ## Decided in the spec review
 
-The maintainer answered these on 2026-12-13, when the draft spec was put to them as questions. They have not called the
-whole spec approved.
+The maintainer answered these on 2026-12-13, when the draft spec was put to them as questions. After the
+live tests, the same day, they approved the spec as a working draft to build from.
 
 * **A confirm needs a person, unless the page opts in to rule approval.** By default an allow rule can refuse an action
   but not approve a marked one. The opt-in is a switch in page code, and the rule must also answer "approve" for that

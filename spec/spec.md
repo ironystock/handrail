@@ -1,6 +1,6 @@
 # handrail specification
 
-**Spec version 1** · Status: draft; the maintainer's questions settled 2026-12-13, live tests pending
+**Spec version 1** · Status: working draft, approved to build from 2026-12-13
 
 This document defines how agents drive an htmx 4 page through the `handrail` extension: what an agent can see, how
 it names a control, what each action does, how the extension waits for htmx, when a person must approve, what is
@@ -18,7 +18,7 @@ occurs: an `allow` answers a confirm only where the page opts in, and never for 
 is `HX-Handrail`, not `HX-Agent`, and the WebMCP names carry a prefix (§4.1); a step names its control with separate
 fields (§6.1); pressing needs an exact name (§6.2); and closed places aren't opened unasked (§6.2).
 
-Source references are to pinned files and were read, not run:
+Source references are to pinned files. They were read; §21.1 says which behaviours were also run in a browser:
 
 - `htmx.js:<line>` is htmx 4.0.2,
   `https://github.com/bigskysoftware/htmx/blob/b3ad39a947fe6ee48dd5e9958959e24964dac430/dist/htmx.js#L<line>`.
@@ -484,16 +484,18 @@ It returns `{ controls, total, next }`, where `next` is the `from` value for the
 }
 ```
 
-- The client MUST check the whole call's shape before running any step, so a malformed step 3 can't leave steps 1
-  and 2 half of a task. A bad shape fails as `bad-call`, and so does what the schema can't express: a `ref` together
-  with another name (§6.1), or a `set` without a `value`.
+- The client MUST check the whole call's shape before running any step, so a malformed step 3 can't leave steps 1 and
+  2 half of a task. A bad shape fails as `bad-call`, and so does what the schema can't express: a `ref` together with
+  another name (§6.1), or a `set` without a `value`. This is the only check there is: neither the WebMCP polyfill nor
+  Edge's flagged implementation tested the input against the schema (§21.1).
 - Steps run in order, and the client MUST stop at the first failure.
 - The client MUST NOT try to undo earlier steps.
 
 ## 8. Verbs (Level 1)
 
 Every verb does what a person's action would do, through the same element, so that htmx's triggers, validation and
-attributes all apply. The client MUST NOT call `htmx.ajax` in place of a verb.
+attributes all apply. The client MUST NOT call `htmx.ajax` in place of a verb. Where a verb clicks, it calls `click()`
+and never dispatches a click event of its own, because a dispatched one fires even on a disabled button.
 
 Checks here come before dispatch. A control that is `:disabled` or `aria-disabled` fails as `disabled`.
 
@@ -531,6 +533,9 @@ then dispatches a bubbling `input` event and a bubbling `change` event. On a che
   events have been dispatched, or at once if they already have, and the new one again on approval, both without
   events. Otherwise a poll or the person's own request would send the unapproved value. It does either only while the
   field still holds what the client last put there, so it never overwrites the person's typing.
+- When such a request is approved, the client MUST cancel, in `htmx_before_request`, an `every` request of the same
+  owner that was configured during the hold and is still queued. It carries the old value and would undo the approved
+  one. The owner's next poll sends the current value.
 - A `file` input fails as `needs-person`.
 
 ### 8.3 open and close
@@ -588,24 +593,50 @@ main thing an htmx-aware bridge can do that a general one can't.
 htmx creates a request context (`ctx`) for each request and fires `htmx:config:request` with it (htmx.js:515). The
 client MUST link a context to a step when any of these holds:
 
-1. `ctx.sourceEvent` (htmx.js:392) is an event the step dispatched, or one the browser fired because of it. The
-   client records those with a capture listener on `window` while it dispatches. A submit button's click gives a
-   `submit` event, and that is the one htmx sees. If the dispatch, whatever the verb, opened or closed a `<dialog>`,
-   `<details>` or popover, its `close` or `toggle` event comes later. The client waits for that event and records it.
-2. `htmx:config:request` fires while the dispatch is still on the stack. Without `js:` values, htmx runs from event to
-   `htmx:config:request` without yielding (htmx.js:471-515), so this catches requests that page scripts start in
-   response.
+1. `ctx.sourceEvent` (htmx.js:392) is an event the step dispatched, or one the browser fired because of it. The client
+   records those with a capture listener on `window` while it dispatches. A submit button's click gives a `submit`
+   event, and that is the one htmx sees. Events that arrive later because a `<dialog>`, `<details>` or popover changed
+   state count too (see below).
+2. `htmx:config:request` fires while the dispatch is still on the stack, or while a state-change event recorded for
+   the step is being dispatched. Without `js:` values, htmx runs from event to `htmx:config:request` without yielding
+   (htmx.js:471-515), so this catches requests that page scripts start in response.
 3. It fires in the **follow-up window** of a linked request: from its response to its `htmx:finally:request`. These
    are follow-ups from `HX-Trigger` (htmx.js:628-629), `HX-Location` (htmx.js:663-674) and `load` triggers in new
    content (htmx.js:852-853, 1506).
-4. `ctx.sourceEvent` is an event the client recorded in such a window. This catches a follow-up whose trigger has a
-   `delay`. A listener needs a name, so the client listens for the names in the response's `HX-Trigger` and in the
-   trigger specs of the elements htmx has initialized.
+4. `ctx.sourceEvent` is an event the client recorded in such a window, or the request starts while that event is being
+   dispatched. This catches a follow-up whose trigger has a `delay`. A listener needs a name, so the client listens
+   for the names in the response's `HX-Trigger` and in the trigger specs of the elements htmx has initialized.
 
-Rules 3 and 4 leave out what a person or the page started: a trusted source event; `every` and `intersect`; a history
-restore, which has the header `HX-History-Restore-Request` (htmx.js:1660); and anything raised while a trusted event
-is being dispatched, such as a click that a page script relays. The window of an event stream closes when its headers
-arrive, because it could stay open for minutes.
+Rules 3 and 4 leave out what a person or the page started:
+
+- a request whose source event is a trusted device event (pointer, mouse, click, key or touch), or that starts while
+  such an event is still being dispatched, such as a click that a page script relays. The client tells from the
+  recorded event's `eventPhase`, which is 0 once dispatch is over;
+- a request whose source event is a trusted `submit` or `input` that the browser dispatched with no script running;
+- `every` and `intersect`;
+- a history restore, which has the header `HX-History-Restore-Request` (htmx.js:1660).
+
+To test for that, the client queues a microtask in one `window` capture listener and sees in a second one whether it
+has run. It runs between the two only when no script is on the stack, so a script's `click()` or `requestSubmit()`
+fails the test. This keeps a person's Save or live search from being taken for the agent's (tested in one browser,
+§21.1).
+
+Being trusted is not by itself proof of a person. A browser marks `submit`, `input`, `change`, `cancel`, `close` and
+`toggle` as trusted even when a script's `click()` caused them. The client MUST NOT apply the microtask test to
+`change`, `close` or `toggle`: the browser can fire those later, with no script running, because of something a script
+did. The window of an event stream closes when its headers arrive, because it could stay open for minutes.
+
+**State changes.** Opening or closing a `<dialog>`, `<details>` or popover fires `toggle`, and closing a dialog fires
+`close` as well, in a later task. When one changes state during a step's dispatch or in a follow-up window, the client
+MUST record those events as caused by the step or the linked request, even if they arrive after its
+`htmx:finally:request`.
+
+- The client compares open states before and after, and listens for `beforetoggle`, which a dialog or popover fires
+  synchronously. A popover that opens and closes in one dispatch looks unchanged but still fires `toggle`. It hears
+  the later events through a capture listener on the element, because `window` misses them once the element is
+  removed.
+- It waits for these events only if a state changed or a `beforetoggle` wasn't cancelled. When the page cancelled the
+  change, none comes.
 
 Requests linked by rule 1 or 2 are **primary**. The others are **follow-ups**. A follow-up of a follow-up is linked
 too.
@@ -618,13 +649,16 @@ too.
 - A link MUST last as long as the document, even when the step or the call has ended. A **late** request keeps the
   header, and the `via`, `allow`, confirm and `ruleApproval` settings of the call that caused it. Nobody waits for it,
   and its outcome goes to `htmx:handrail:late` (§4.6).
-- Rules 3 and 4 can still link a request that only happened to start at that moment. It then costs a longer wait,
-  carries the header, and is subject to `allow` and confirm as an agent's request. The client errs that way because
-  the opposite error lets an agent's follow-up through unasked. If more than one call could have caused a request, and
-  any came through WebMCP, it takes that call's `via` and settings.
-- Not linked: a `load delay:` trigger in new content, because htmx calls its handler without dispatching an event
-  (htmx.js:852-855), and an `HX-Location` request when the body has `js:` values, because it is configured after the
-  window.
+- Rules 3 and 4 can still link a request that only happened to start at that moment. A person who changes a checkbox
+  or select during the window is one case, because `change` is no proof of a person; a script that relays a person's
+  click after a `fetch` is another. It then costs a longer wait, carries the header, and is subject to `allow` and
+  confirm as an agent's request. The client errs that way because the opposite error lets an agent's follow-up through
+  unasked. A person's change can then be refused, or dropped if no handler is set, so authors SHOULD keep responses
+  and swap delays short. If more than one call could have caused a request, and any came through WebMCP, it takes that
+  call's `via` and settings.
+- Not linked: a request a page script starts after its own `await` or timer; a `load delay:` trigger in new content,
+  because htmx calls its handler without dispatching an event (htmx.js:852-855), and an `HX-Location` request when the
+  body has `js:` values, because it is configured after the window.
 - A request that isn't linked, such as a poll, MUST NOT delay or fail a step.
 
 ### 9.2 Before dispatch: likely owners and a free queue
@@ -677,8 +711,8 @@ The client takes the first row that applies to a request.
 | `allow` or the person said no, or the request was altered after approval | §10.3, §10.4 | `refused`, `declined`, `needs-person` or `changed` |
 | the action is `js:` code, which htmx runs instead of sending (htmx.js:518-522) | the action, read before dispatch | success with no request |
 | the method is `dialog`, which htmx ignores (htmx.js:516) | the method | success with no request |
-| an extension or listener cancelled `htmx:config:request` | `detail.cancelled` is true on the hook's own `detail` object (htmx.js:1533-1538), or the event's `defaultPrevented` is | `refused` |
-| dropped or discarded by the queue | `ctx.status` is still `"created"` one microtask after the last request holding that queue ended | `dropped` |
+| an extension or listener cancelled `htmx:config:request` | `detail.cancelled` is true on the hook's own `detail` object (htmx.js:1533-1538), or the event's `defaultPrevented` is, and `ctx.status` is still `"created"`. Both need checking, because `preventDefault()` doesn't set the first | `refused` |
+| dropped or discarded by the queue | `ctx.status` is still `"created"` one microtask after the whole queue has emptied. Under `queue all`, requests that will still be sent read `"created"` until their turn | `dropped` |
 | htmx's own request timeout | the abort reason is `"timeout"` (htmx.js:622, 684), and `ctx.status` isn't `"swapped"` | `timeout` |
 | aborted, for example by `hx-sync` `replace` | `ctx.request.signal.aborted`, or the caller's `signal` aborted during the hold, and `ctx.status` isn't `"swapped"` | `aborted` |
 | a listener cancelled `htmx:before:request` (htmx.js:586) | `htmx:finally:request` with no `ctx.response` and `ctx.status` `"issuing"` | `refused` |
@@ -688,7 +722,7 @@ The client takes the first row that applies to a request.
 | the response is an event stream | its `Content-Type`, read in `htmx_before_response` | success, warning `streaming` |
 | the response is below 400, and its target left the document before the swap | `ctx.target.isConnected` is false and `ctx.status` is still `"issuing"` (htmx.js:613). A `delete` or `outerHTML` swap removes the target itself, but ends as `"swapped"` | success, warning `detached` |
 | a listener cancelled the response or the swap | `ctx.status` isn't `"swapped"` (htmx.js:596, 598, 617), or `htmx:before:swap` was cancelled (htmx.js:1289-1291) | success, warning `not-swapped` |
-| the swap finished | `ctx.status` is `"swapped"` at `htmx:finally:request` | success, with warning `detached` if the control had gone by the approval |
+| the swap finished | `ctx.status` is `"swapped"` at `htmx:finally:request` | success, with warning `detached` if the check at the approval found a reason (§10.3) |
 
 - `HX-Location` also ends without a swap (htmx.js:663-676). Its own request is a follow-up, so it isn't `not-swapped`.
 - A 4xx or 5xx MUST fail the step even though htmx swaps the body in. The server said no, and an agent that went on
@@ -721,8 +755,11 @@ The client takes the first row that applies to a request.
 A step navigates when a native link or form takes its default action, or when a linked response has `HX-Redirect` or
 `HX-Refresh` (htmx.js:654-661).
 
-- The client MUST resolve the call at once with `navigating` set to the URL. Its promise ends with the document.
-  Queued calls then fail as `aborted`, so they can't replace the navigation with another.
+- The client MUST resolve the call at once with `navigating` set to the URL. Queued calls then fail as `aborted`, so
+  they can't replace the navigation with another.
+- The document may come back from the back/forward cache with its promises alive. On a `pageshow` whose `persisted` is
+  true, the client MUST empty its queue, abort pending questions, drop held requests, and settle every call that
+  hadn't ended as `aborted`. Requests already sent stay linked, as late ones (§9.1).
 - Later steps are not run. If there were any, the call is `ok: false`, with `stopped` naming the first step that
   didn't run and no `error`, because nothing failed.
 - A link to a fragment in the same document is not navigation, and nor is a form with `method="dialog"`, which closes
@@ -731,8 +768,8 @@ A step navigates when a native link or form takes its default action, or when a 
 
 ## 10. Marks, permission and order (Level 1)
 
-The marks restrict agents only. A person who clicks a control marked `hx-handrail:confirm` isn't asked anything, so an
-author who wants everyone asked uses `hx-confirm`.
+The marks restrict agents only. A person who clicks a control marked `hx-handrail:confirm` isn't asked anything,
+unless §9.1 mistakes it for an agent's, so an author who wants everyone asked uses `hx-confirm`.
 
 ### 10.1 hidden
 
@@ -817,7 +854,8 @@ returns a promise of `true` or `false`.
   label or else its name, with those the agent set marked. It MUST show them as text, never as HTML. "Send payment?"
   means little without the amount the agent typed.
 - Authors MUST put the confirm UI in an `hx-handrail:hidden` region, SHOULD make it modal, and SHOULD act only on
-  clicks whose `isTrusted` is true.
+  clicks whose `isTrusted` is true. A `submit` event won't do, because it is trusted even when a script clicked the
+  button.
 - Anything other than `true` fails as `declined`. No answer within `confirmTimeout` aborts the handler's `signal` and
   fails as `needs-person`. A later answer is ignored.
 - After a person declines, the client MUST fail any step with the same control (by fingerprint), verb and value as
@@ -835,23 +873,27 @@ returns a promise of `true` or `false`.
 
 When htmx will send the request, the client dispatches first and asks while htmx holds the request. By then the
 method, the URL and the body are fixed (htmx.js:509-542), so no swap in the meantime can change what the person
-approves.
+approves. A swap can change where the answer lands.
 
 1. In `htmx_config_request` the client sets `ctx.confirm` to a non-empty string on every linked request that has a
    confirm or is subject to an `allow`. htmx fires `htmx:confirm` only when `ctx.confirm` is set (htmx.js:567-570).
 2. In `htmx_confirm` the client returns `false`, which keeps `window.confirm` from running (htmx.js:570-572, 1596). It
    calls `allow`, then the handler unless the rule answered the confirm (§10.4), with the entries taken from the final
    `ctx.request`: its body and its query string.
-3. On approval it calls `detail.issueRequest()`. Otherwise it calls `detail.dropRequest()`, and htmx goes to
-   `htmx:finally:request` without sending. The client MUST always call one of them.
+3. On approval it compares the control and the target with what it recorded: still connected, and still in a row with
+   the same name and `id`. If not, the step will carry the warning `detached`. Either way it calls
+   `detail.issueRequest()`, because the request is the one the person approved. Without approval it calls
+   `detail.dropRequest()`, and htmx goes to `htmx:finally:request` without sending. The client MUST always call one of
+   them.
 4. If the caller's `signal` or `ctx.request.signal` aborts during the hold, the client drops the request at once, and
    the code is `aborted`. A newer request with `hx-sync` `replace` aborts a held one (htmx.js:100-104).
 5. In `htmx_before_request` the client MUST cancel any linked request that needed steps 2 and 3 and didn't get them,
    because another extension can hide a hook from this one (§4.2). The code is `refused`.
 6. In an `htmx:before:request` listener on `window`, the client MUST compare the method, action and body with those
    approved, and cancel the request as `changed` if they differ. Extensions and page listeners can rewrite them after
-   the approval (htmx.js:586-588). Code that runs after this listener is outside the guarantee. So is a `js:` action
-   changed after the client's hook.
+   the approval (htmx.js:586-588). It compares with a string saved at the approval, not with the body object, because
+   an extension can edit that in place. Code that runs after this listener is outside the guarantee. So is a `js:`
+   action changed after the client's hook.
 
 What this costs, and authors need to know:
 
@@ -863,9 +905,9 @@ What this costs, and authors need to know:
   (htmx.js:106-117). htmx starts its timeout, indicators and `hx-disable` only after the approval (htmx.js:578-581),
   so the page doesn't look busy.
 - **The page can change while the person reads.** Removing the control doesn't cancel the request, because htmx's
-  cleanup removes listeners and timers only (htmx.js:1007-1025). An approved request is still sent, and the step
-  carries the warning `detached` if the control or the target had gone by then. If the target has gone, htmx doesn't
-  swap the answer in (htmx.js:613).
+  cleanup removes listeners and timers only (htmx.js:1007-1025). If the target has gone, htmx doesn't swap the answer
+  in (htmx.js:613). Without row `id`s, a morph can also make the held button or its target part of another row, and
+  the answer then replaces the wrong row until the next refresh. Row `id`s prevent it (§5.5).
 
 A linked request whose action is `js:` code can't be held, because htmx runs it before its confirm
 (htmx.js:518-522). Unless it was approved as below, the client MUST cancel it in `htmx_config_request` when it has a
@@ -1027,7 +1069,7 @@ Each entry in `warnings` is `{ code, message }`. A warning never stops the steps
 | `follow-up-failed` | a later request failed, was declined or was refused; `message` gives its code |
 | `follow-up-pending` | the step's own requests ended, but a later one hadn't when the time ran out |
 | `streaming` | the answer is still arriving |
-| `detached` | the control or the target was replaced before the answer came, so the page may not show it |
+| `detached` | the control or the target has gone, or is now another row's, so the page may not show the answer, or may show it in the wrong row |
 | `not-swapped` | a page listener took the answer over |
 
 ### 11.2 Errors
@@ -1077,7 +1119,8 @@ If a step made several primary requests and any of them succeeded, a failure's `
 The client MUST send `HX-Handrail: agent` on every linked request, late ones included.
 
 - It is set in `htmx_config_request` on `ctx.request.headers`, a plain object that htmx hands to `fetch` for every
-  method (htmx.js:437, 588). Any other-case spelling of the name is deleted first.
+  method (htmx.js:437, 588). Any other-case spelling of the name MUST be deleted first. Otherwise `fetch` merges the
+  two, and the server gets one header such as `page, agent`.
 - The client MUST delete it from requests that aren't linked, so a person's click isn't recorded as an agent's.
 - `hx-headers` is applied before the hook (htmx.js:505-515), so an element's own headers can't change the outcome. A
   later extension or a page script can.
@@ -1474,33 +1517,48 @@ on every method.
 
 ## 21. Open issues
 
-### 21.1 Read in source, not yet run
+### 21.1 Tested, and still untested
 
-These claims shape the design and need a live test before the spec is final:
+**Tested 2026-12-13** with throwaway pages in headless Edge 158.0.4370.61, htmx 4.0.2 and `@w3c/webmcp-polyfill` 0.2.2.
+The results are in [htmx-live-tests.md](../research/notes/htmx-live-tests.md). They confirmed, or corrected, these
+parts of the design:
 
-1. That a morph hands one row's button to another row in practice (§5.5).
-2. The whole hold: that `issueRequest()` works minutes later, and after the control, the target or both were replaced
-   (§10.3).
-3. That htmx always cancels the native action when its listener, on the link or form itself, hears a scripted click or
-   submit, except with `once` and `passive`; and that the backstop listener runs last (§10.3).
-4. That `ctx.status` is a dependable sign of a dropped request under `queue all` and `queue last`, and that
-   `detail.cancelled` survives on the hook's own object (§9.4).
-5. How headers that differ only in case are merged by `fetch` from a plain object (§12).
-6. What happens to a pending call when the page goes into the back/forward cache and returns (§9.6).
-7. Whether Chrome with the origin trial, and the W3C polyfill, accept the schemas in §7 unchanged.
-8. That a page can tell whether a trusted event is still being dispatched, from its `eventPhase` (§9.1), and that a
-   popover's, dialog's or details' state can be compared around a dispatch in every case (§9.1, §8.3).
-9. Whether an extension that re-encodes bodies does so in `htmx:before:request`. The comparison in §10.3 would then
-   fail every approved request it touches as `changed`.
+- a morph without row `id`s hands one row's button to another row (§5.5), and can put a held request's answer in the
+  wrong row (§10.3);
+- a request held past htmx's own timeout, or whose control or target was replaced, is sent as approved (§10.3);
+- which triggers let a click go native, and that the backstop runs last and stops it (§10.3);
+- how dropped and cancelled requests look (§9.4), and the merged header (§12);
+- which events are trusted, `eventPhase`, and when state changes show (§9.1);
+- telling a person's event from a script's by whether a microtask runs between two `window` listeners (§9.1). It held
+  for `submit` and `input` in every case tried, so §9.1 uses it for those two. It failed for `change`: when a script
+  hides or disables a field that a person had edited, the browser fires a late `change` that looks like the person's,
+  even if it carries a value a script wrote;
+- that a page returns from the back/forward cache with promises alive (§9.6);
+- that the polyfill, and Edge with a WebMCP feature flag switched on, accept the §7 tools unchanged. Edge without a flag
+  had no `document.modelContext`. A flagged build is not browser support.
+
+**Still untested:**
+
+- Chrome, the origin trial, `waitForToolsUntil` (absent in flagged Edge), and a real browser agent;
+- any browser other than Edge;
+- `hx-disable` timing, multipart bodies, view transitions, and holds longer than 65 seconds;
+- whether an extension that re-encodes bodies does so in `htmx:before:request`. The comparison in §10.3 would then fail
+  every approved request it touches as `changed`;
+- a `<details>` that opens and closes in one dispatch. It has no `beforetoggle`, so §9.1 may miss its `toggle`;
+- the rules written after these tests: the linking and state-change rules in §9.1 (the microtask test was tried alone,
+  and only in Edge), the cancelled poll in §8.2, the row check in §10.3 and the `pageshow` rule in §9.6.
 
 Known limits: with several modal dialogs open, the page can't ask the browser which is on top; an `hx-ws:send` element
 gives no linked request, so there is no wait and no header; a field that listens only for `keyup` ignores `set`; until
 a `set`'s request is held, which `delay`, `throttle` or `js:` values put off, a poll can send the new value; an error
 inside a view transition is swallowed by htmx, so the step looks swapped (htmx.js:2316-2318); and an agent that
-changes the value each time can repeat a declined question. Version 1 also leaves out, by the maintainer's decision,
-reading page text beyond rows, field problems and messages (§2), and loading infinite scroll (§5.1). A
-`<template hx type="handrail">` for results is deferred, because a response that holds only that template empties the
-swap target (htmx.js:1281, 1329-1340).
+changes the value each time can repeat a declined question. After a held `set` is put back, a trigger with `changed`
+ignores a person who then picks the value it had been set to; and a person's own request that was queued during a hold
+still sends the old value after the approved one. If a held request's control and target have both gone, htmx fires
+its `HX-Trigger` events on `document`, so a `from:body` listener misses them. Version 1 also leaves out, by the
+maintainer's decision, reading page text beyond rows, field problems and messages (§2), and loading infinite scroll
+(§5.1). A `<template hx type="handrail">` for results is deferred, because a response that holds only that template
+empties the swap target (htmx.js:1281, 1329-1340).
 
 ### 21.2 Still open
 

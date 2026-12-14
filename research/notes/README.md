@@ -15,6 +15,7 @@ replaced with pinned public URLs, the maintainer's name replaced, two `main` lin
 | `htmx-prior.md` | The htmx 4.0.2 extension API read from source, hyperplot as a repo model, and prior art (htmx essays, other frameworks). |
 | `contract.md` | The first draft of the vibehyper contract, read from the vibehyper repo at `3cd83eb7f575e1f869ddd60f07e8328cf8f02880`. |
 | `factcheck-review.md` | The fact-check of the first drafts of HANDOFF.md, RESEARCH.md and VIBEHYPER-CONTRACT.md; its fixes are already applied there. |
+| `htmx-live-tests.md` | Browser tests of the spec's htmx and WebMCP assumptions (Edge 158, htmx 4.0.2): what held, what was refuted, and the gaps found. Later than the digests, and run rather than read, so here the note wins. |
 
 Known differences and caveats:
 

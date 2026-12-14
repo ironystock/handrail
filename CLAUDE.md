@@ -3,9 +3,11 @@
 handrail is an agent-first extension for htmx 4: the hypermedia take on Vercel's UI SDK, aware of WebMCP. It is
 meant to become project No. 002 on vibehyper.media, after hyperplot.
 
-**Status (2026-12-13): in design, Phase 1.** Phase 0 is done: the concept, main names, repo shape and licence are decided
-([`docs/adr/`](docs/adr/0001-concept.md)). [`spec/spec.md`](spec/spec.md) is a draft: the maintainer has answered its
-open questions but not yet approved it as a whole. There is no code and no LICENSE file yet.
+**Status (2026-12-13): building.** The concept, main names, repo shape and licence are decided
+([`docs/adr/`](docs/adr/0001-concept.md)). The maintainer approved [`spec/spec.md`](spec/spec.md) as a **working
+draft** to build from, and the repo layout in [`HANDOFF.md` §5](HANDOFF.md#5-work-plan). Its riskiest assumptions were
+tested in a browser ([`htmx-live-tests.md`](research/notes/htmx-live-tests.md)). Work happens on a branch; the first
+milestone is a working bridge (snapshot, query, act, approvals) against the example server, shown as a pull request.
 
 ## Start here
 
@@ -13,11 +15,11 @@ You have none of the memory, local checkouts or scratch files of the sessions th
 you need is in this repo or at pinned public URLs.
 
 1. Read [`HANDOFF.md`](HANDOFF.md) first. It says what is decided, what is open, and what to do. Phase 0 is done;
-   don't re-ask its questions. Then read the ADRs in `docs/adr/` and the draft spec. Build no product
-   code until the maintainer has approved the spec. Throwaway browser tests of htmx's behaviour, outside this repo, are
-   agreed (HANDOFF.md §2).
+   don't re-ask its questions. Then read the ADRs in `docs/adr/` and the draft spec. Smaller spec
+   corrections go in as the code proves them; a change to a decided item goes to the maintainer first.
 2. Then [`RESEARCH.md`](RESEARCH.md) and [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md). The raw notes in
-   [`research/notes/`](research/notes/README.md) are background; the digests win where they differ.
+   [`research/notes/`](research/notes/README.md) are background; the digests win where they differ, except from
+   `htmx-live-tests.md`.
 3. The vibehyper repo (`ironystock/vibehyper`) is private. Its links need access as `ironystock`; the contract
    already states the rules that matter, so you can work without it.
 
