@@ -46,7 +46,6 @@ func newServer(script string, testReset bool) http.Handler {
 	mux.HandleFunc("GET /issues/{id}/edit", s.row)
 	mux.HandleFunc("POST /issues/{id}/title", s.rename)
 	mux.HandleFunc("POST /issues/{id}/label", s.label)
-	mux.HandleFunc("POST /issues/{id}/assignee", s.assign)
 	mux.HandleFunc("POST /issues/{id}/close", s.setClosed(true))
 	mux.HandleFunc("POST /issues/{id}/reopen", s.setClosed(false))
 	mux.HandleFunc("POST /settings", s.saveSettings)

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, sent, snapshot } from './helpers.mjs';
-import { act, assertOk, begin, cancel, codeOf, gate, pause, result, settled } from './acting.mjs';
+import { act, assertOk, begin, cancel, codeOf, gate, pause, result, settled, warned } from './acting.mjs';
 
 const GO = '<button hx-post="/x" hx-target="#t">Go</button><p id="t"></p>';
 const go = { do: 'press', label: 'Go' };
-const warned = ({ steps }) => (steps[0].warnings ?? []).map(({ code }) => code);
 
 test('§9.4 http: 4xx and 5xx fail the step, though htmx shows the answer', async t => {
   const page = await open(t, GO, { routes: { '/x': ({ query }) => ({ status: query ? 500 : 422, body: 'No' }) }, allow: /status of|response/ });

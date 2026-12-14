@@ -125,23 +125,12 @@ test('§5.6, §10.3 confirm: what each mark covers, and the sentence', async t =
     <button hx-post="/x" hx-confirm="From htmx?" hx-handrail:confirm="Mark.">o</button>
     <button hx-post="/x" hx-confirm="js:ask()">p</button><button hx-post="/x" hx-confirm="">q</button>
     <div hx-confirm:inherited="Inherited?"><button hx-post="/x">r</button><button type="button">s</button></div>
+    <a href="/v" hx-confirm="Not htmx's.">v</a>
     <form aria-label="t" action="/t"><button hx-handrail:confirm="On the submitter.">u</button></form>`);
   const seen = Object.fromEntries((await controls(page)).map(c => [c.label, c.confirm]));
   const zone = 'In a danger zone.';
   assert.deepEqual(seen, {
     a: 'On the button.', b: 'Press "b" for "Sam"?', c: 'Pays.', d: undefined, e: undefined, f: 'Pays.', g: undefined,
     h: 'Pays.', i: undefined, j: zone, k: zone, l: zone, m: undefined, n: 'From htmx?', o: 'Mark. From htmx?',
-    p: 'Press "p"?', q: undefined, r: 'Inherited?', s: undefined, t: 'On the submitter.', u: 'On the submitter.' });
-});
-
-test('§5.6 busy and waitingFor appear once the act side supplies them', async t => {
-  const page = await open(t, '<button>a</button><button>b</button>', { exposed: true });
-  const seen = await page.evaluate(() => {
-    const { later } = htmx.handrail.internals;
-    later.busy = control => control.label === 'a';
-    later.waitingFor = () => 'Send payment?';
-    const { controls, waitingFor } = htmx.handrail.snapshot();
-    return [controls.map(c => c.busy), waitingFor];
-  });
-  assert.deepEqual(seen, [[true, null].map(v => v ?? undefined), 'Send payment?']);
+    p: 'Press "p"?', q: undefined, r: 'Inherited?', s: undefined, v: undefined, t: 'On the submitter.', u: 'On the submitter.' });
 });

@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, snapshot } from './helpers.mjs';
-import { act, answer, assertOk, openAsking, pause, question, ready, settled } from './acting.mjs';
+import { act, answer, assertOk, openAsking, pause, press, question, ready, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const GO = '<button type="button" id="go">Go</button>';
 
 test('§9.6 pageshow with persisted: a late request that is held is dropped too', async t => {
@@ -35,6 +34,20 @@ test('§9.1 when several steps could be behind a request, one from a browser\'s 
   });
   await pause(page, 30);
   assert.deepEqual(await page.evaluate(() => vias), ['webmcp/a', 'page/b', 'webmcp/d']);
+});
+
+test('§9.2 which triggers hear a step: those are asked about, or refused, before anything is dispatched', async t => {
+  const button = '<button type="button" class="y">Go</button>';
+  const details = '<details><summary>Go</summary>x</details>';
+  const unfold = { do: 'open', label: 'Go', kind: 'details' };
+  const cases = [['click', true], ['click from:self', false], ['click from:outside', false], ['click from:window', true], ['click target:.x', false], ['click target:.y', true],
+    ['change', false], ['click[true]', true], ['click[true\n]', true], ['toggle', false, details, unfold], ['toggle capture', true, details, unfold]];
+  for (const [trigger, isHeard, inner = button, step = press('Go', { kind: 'button' })] of cases) {
+    const page = await open(t, `<div hx-post="/x" hx-swap="none" hx-confirm="Sure?" hx-trigger="${trigger}">${inner}</div>`, { scripts: ready('window.clicks = 0; addEventListener("click", () => { clicks += 1; }, true);') });
+    const { error } = await act(page, step);
+    assert.deepEqual([error?.code, await page.evaluate(() => clicks)], isHeard ? ['needs-person', 0] : [undefined, 1], trigger);
+    assert.deepEqual(await settled(page), [], trigger);
+  }
 });
 
 test('§4.4 a setting that isn\'t a finite number above 0 is the default', async t => {

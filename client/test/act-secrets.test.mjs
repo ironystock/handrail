@@ -51,6 +51,13 @@ test('§10.3 setByAgent survives a swap of the form, and goes when a declined se
   await answer(page, false);
   assert.equal(codeOf(await result(page)), 'declined/not-done');
   assert.deepEqual(await marked(page), []);
+  for (const [value, yes] of [['paid', true], ['free', false]]) {
+    await begin(page, { ...SETS[2], value });
+    await question(page, ++asks);
+    await answer(page, yes);
+    await result(page);
+  }
+  assert.deepEqual(await marked(page), ['plan'], 'what was put back was an agent\'s too');
 });
 
 const TOGGLE = is => `<label><input type="checkbox" id="c" name="hiv" ${is} required hx-handrail:secret hx-post="/x" hx-trigger="click">HIV positive</label>`;

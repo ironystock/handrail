@@ -4,10 +4,25 @@ const SECRET = '[secret]';
 const FIELDS = 'input,select,textarea';
 const SECRET_TOKEN = /^(current-password|new-password|one-time-code|cc-.+)$/;
 
-/** Elements that have been secret. They stay so while they are in the document. */
-const everSecret = new WeakSet();
-/** Form and name of every field that has been secret, for a field that a swap replaces. */
-const secretNames = new Set();
+/** Remembers fields, by form and name as well as by element, because a swap can replace the element. */
+function makeFieldSet() {
+  const els = new WeakSet();
+  const names = new Set();
+  return {
+    els, names,
+    has: el => els.has(el) || (names.size > 0 && names.has(fieldKey(el))),
+    add(el) {
+      els.add(el);
+      const key = fieldKey(el);
+      if (key) names.add(key);
+    }
+  };
+}
+
+/** What has been secret. It stays so while the document lasts, so nothing is ever taken out. */
+const secrets = makeFieldSet();
+/** The elements alone. */
+const everSecret = secrets.els;
 
 const hasSecretToken = autocomplete =>
   (autocomplete ?? '').toLowerCase().split(/\s+/).some(token => SECRET_TOKEN.test(token));
@@ -24,12 +39,6 @@ function fieldKey(el) {
   return JSON.stringify([toUrl(action)?.href ?? action, name]);
 }
 
-function rememberSecret(el) {
-  everSecret.add(el);
-  const key = fieldKey(el);
-  if (key) secretNames.add(key);
-}
-
 /** el is secret now, or has been. Looking also remembers. */
 function isSecret(el) {
   if (everSecret.has(el)) return true;
@@ -37,8 +46,8 @@ function isSecret(el) {
   const secret = markedBy(el, 'secret') !== null
     || (form !== null && markedBy(form, 'secret') !== null)
     || (domOf(el).matches(FIELDS) && (el.type === 'password' || hasSecretToken(el.getAttribute('autocomplete'))))
-    || (secretNames.size > 0 && secretNames.has(fieldKey(el)));
-  if (secret) rememberSecret(el);
+    || secrets.has(el);
+  if (secret) secrets.add(el);
   return secret;
 }
 
@@ -62,7 +71,7 @@ function rememberOldTypes(records) {
   for (const { target, attributeName, oldValue } of records) {
     if (!target.matches(FIELDS)) continue;
     if (attributeName === 'type' ? oldValue?.toLowerCase() === 'password' : hasSecretToken(oldValue)) {
-      rememberSecret(target);
+      secrets.add(target);
     }
   }
 }

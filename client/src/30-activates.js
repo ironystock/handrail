@@ -29,7 +29,3 @@ function actedOn({ el, page, verbs }) {
   const at = activatedBy(el);
   return at && at !== el ? page.controlOf(at) : null;
 }
-
-/** An element that sends over a WebSocket when it hears such an event (hx-ws). Nothing can hold that. */
-const sendsMessage = (el, test) => el._htmx?.ws?.sendInitialized === true
-  && el._htmx.triggerSpecs.some(spec => test(spec.name.replace(/\[.*$/, '')) && reaches(spec, el));

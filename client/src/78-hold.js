@@ -7,7 +7,6 @@ function prepare(link) {
   const { call } = step;
   if (ctx.request.method === 'DIALOG') return true;
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
-  link.asked = ctx.confirm;
   link.cover = coverOf(step, { owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp });
   link.fields = fieldsFor(ctx);
   link.isPrivate = isPrivateUse(step.control, owner);
@@ -98,24 +97,10 @@ async function decide(link) {
   if (answer === 'approve' && ruleMayApprove(call)) return approve(link, 'rule');
   if (!call.rules.confirm) return deny(link, 'needs-person', 'It needs a person\'s approval, and this page has no way to ask.');
   hold(link);
-  const { control, value, ...asking } = subject;
-  asking.control = step.short;
-  return settleWith(link, await askPerson(call, asking, link.cover.shown, stopper.signal));
+  const { value, ...asking } = subject; // the entries show what is sent
+  const why = await whyNotApproved(step, asking, link.cover.shown, stopper.signal);
+  return why ? deny(link, ...why) : approve(link, 'person');
 }
-
-function settleWith(link, answer) {
-  if (answer === 'yes') return approve(link, 'person');
-  if (answer === 'no') declined.add(link.step.key);
-  const [code, text] = refusals[answer] ?? [answer, 'The request was cancelled.'];
-  return deny(link, code, text);
-}
-
-/** What a person's answer other than yes comes to. */
-const refusals = {
-  no: ['declined', 'The person declined.'],
-  threw: ['declined', 'The page\'s confirm handler failed, which counts as a no.'],
-  slow: ['needs-person', 'Nobody answered in time.']
-};
 
 /** The request is now waiting for an answer. Its step's clock stops, and a field it came from gets its old value. */
 function hold(link) {

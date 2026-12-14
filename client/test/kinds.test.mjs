@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { control, controls, labels, open, snapshot } from './helpers.mjs';
+import { controls, labels, open, snapshot } from './helpers.mjs';
 
 test('§5.1 every kind, with its verbs, in document order', async t => {
   const types = ['text', 'email', 'search', 'tel', 'url', 'password', 'date', 'time', 'datetime-local', 'month', 'week',
@@ -95,14 +95,6 @@ test('§5.1 asking whether htmx initialized an element does not create its _htmx
   const page = await open(t, '<button>Plain</button>');
   await snapshot(page);
   assert.equal(await page.evaluate(() => '_htmx' in document.querySelector('button')), false);
-});
-
-test('§5.1 a field named after a form property does not confuse the form', async t => {
-  const page = await open(t, `<form id="f" aria-label="Odd" method="post" action="/real">
-    <input name="id" aria-label="i"><input name="action" aria-label="a"><input name="method" aria-label="m">
-    <input name="elements" aria-label="e"><input name="title" aria-label="t"><button>Go</button></form>`);
-  assert.equal((await control(page, 'Odd')).request, 'POST /real');
-  assert.equal((await control(page, 'Go')).request, 'POST /real');
 });
 
 test('§2 controls in shadow roots and iframes are not listed', async t => {

@@ -1,9 +1,6 @@
 // 64-owners: what a step is likely to set off, read from the page before anything is dispatched (§9.2, §10.3).
 // This is a prediction. It decides when to ask early and what to wait for, never that no approval is needed.
 
-// These reach a listener on an ancestor only in the capture phase.
-const QUIET_EVENTS = ['toggle', 'close', 'cancel'];
-
 const summaryOf = details => details.querySelector(':scope > summary');
 
 /** What a step operates: the control, or what pressing it activates (30-activates.js). */
@@ -61,22 +58,6 @@ function requestSpecs(owner) {
   }
 }
 
-const eventName = ({ name }) => name.replace(/\[[^]*$/, '');
-
-/** An event called `name` that starts at `start` reaches this trigger of owner's. */
-function hears(spec, owner, name, start) {
-  if (eventName(spec) !== name) return false;
-  if (spec.from === 'self' && start !== owner) return false;
-  try { // start can be window, which has neither
-    if (spec.from === 'outside' && domOf(owner).contains(start)) return false;
-    if (spec.target && !domOf(start).matches(spec.target)) return false;
-  } catch {
-    return false;
-  }
-  return (spec.listeners ?? []).some(({ fromElt, capture }) => fromElt === start
-    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(domOf(fromElt).contains?.(start))))));
-}
-
 /** The likely owners of requests that a step makes: [{ owner, specs }]. */
 function likelyOwners(step) {
   const events = eventsOf(step);
@@ -91,7 +72,7 @@ function likelyOwners(step) {
 /** Elements that will send a WebSocket message because of a step. Nothing holds one, so it is a direct action (§10.3). */
 function likelySenders(step) {
   const events = eventsOf(step);
-  return [...document.querySelectorAll('[data-htmx-powered]')].filter(el => el._htmx?.ws?.sendInitialized === true
+  return [...document.querySelectorAll('[data-htmx-powered]')].filter(el => isSender(el)
     && el._htmx.triggerSpecs.some(spec => events.some(([name, start]) => hears(spec, el, name, start))));
 }
 

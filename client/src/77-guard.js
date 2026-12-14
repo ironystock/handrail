@@ -154,7 +154,7 @@ function isUnasked(control) {
   if (!confirmMark(control)) return false;
   const { el, request } = control;
   const form = isSubmitButton(el) ? formOf(el) : null;
-  return !takesClick(el) && !(form && listensOn(requestSpecs(form), 'submit', form)) && !(isField(el) && request?.live);
+  return !(takesClick(el) && markOf(el)) && !(form && listensOn(requestSpecs(form), 'submit', form)) && !(isField(el) && request?.live);
 }
 
 function guardSubmit(event, cause) {

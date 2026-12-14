@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, sent } from './helpers.mjs';
-import { ASK, act, answer, assertOk, begin, cancel, codeOf, openAsking, pause, question, result, settled } from './acting.mjs';
+import { ASK, act, answer, assertOk, begin, cancel, codeOf, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const MARKED = '<button hx-post="/x" hx-handrail:confirm="Sure?">Go</button>';
 /** A page whose rule is the body of `allow`. `seen` holds what it was given. */
 const ruled = (t, body, rule, { use = '', ...options } = {}) => open(t, body, { ...options, scripts: {
@@ -65,14 +64,19 @@ test('§10.4 one of two primary requests is refused: the step fails, and the oth
 });
 
 test('§10.4 only true and "approve" permit, at once or as a promise', async t => {
-  for (const [rule, ok] of [['return true', true], ['return "approve"', true], ['return Promise.resolve(true)', true], ['return new Promise(r => setTimeout(r, 20, "approve"))', true],
+  const rules = [['return true', true], ['return "approve"', true], ['return Promise.resolve(true)', true], ['return new Promise(r => setTimeout(r, 20, "approve"))', true],
     ['return 1', false], ['return "true"', false], ['return undefined', false], ['return {}', false], ['return Promise.resolve(1)', false],
     ['throw new Error("rule broke")', false], ['return Promise.reject(new Error("rule broke"))', false],
-    ['return { get then() { throw new Error("rule broke"); } }', false]]) {
-    for (const when of ['true', '!about.request', 'about.request']) {
-      const page = await ruled(t, '<button hx-post="/x">Go</button>', `if (!(${when})) return true; ${rule};`, { allow: /rule broke/ });
+    ['return { get then() { throw new Error("rule broke"); } }', false]];
+  for (const when of ['true', '!about.request', 'about.request']) {
+    const page = await open(t, '<button hx-post="/x">Go</button>', { allow: /rule broke/ });
+    let before = 0;
+    for (const [rule, ok] of rules) {
+      await page.evaluate(`htmx.handrail.use({ allow: about => { if (!(${when})) return true; ${rule}; } })`);
       assert.equal(codeOf(await act(page, press('Go'))), ok ? 'ok' : 'refused/not-done', `${rule}, ${when}`);
-      assert.equal((await settled(page)).length, ok ? 1 : 0, rule);
+      const now = (await settled(page)).length;
+      assert.equal(now - before, ok ? 1 : 0, `${rule}, ${when}`);
+      before = now;
     }
   }
 });

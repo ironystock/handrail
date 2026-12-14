@@ -1,8 +1,10 @@
 package main
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -15,7 +17,7 @@ func TestSearch(t *testing.T) {
 
 func TestDetail(t *testing.T) {
 	h := newTest(t)
-	send(t, h, "GET", "/issues/2", nil).check(t, 200, "<h1>#2 ", "Nobody is assigned.")
+	send(t, h, "GET", "/issues/2", nil).check(t, 200, "<h1>#2 ", "Labelled docs.")
 	for _, path := range []string{"/issues/99", "/issues/x", "/issues/-1"} {
 		send(t, h, "GET", path, nil).check(t, 404)
 	}
@@ -66,17 +68,31 @@ func TestRename(t *testing.T) {
 	send(t, h, "POST", "/issues/1/title", url.Values{"title": {"EXAMPLE: renamed"}}).check(t, 200)
 }
 
-func TestLabelAndAssignee(t *testing.T) {
+// A rename answers with the title it gave, even while someone else renames the
+// same issue.
+func TestRenameAnswersWithItsOwnTitle(t *testing.T) {
+	h := newTest(t)
+	var wg sync.WaitGroup
+	for who := range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for n := range 1000 {
+				title := fmt.Sprintf("Example: %d by %d", n, who)
+				send(t, h, "POST", "/issues/1/title", url.Values{"title": {title}}).check(t, 200, ">"+title+"</a>")
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestLabel(t *testing.T) {
 	h := newTest(t)
 	send(t, h, "POST", "/issues/1/label", url.Values{"label": {"docs"}}).
 		check(t, 200, "<option selected>docs", "Labelled #1 docs.")
 	send(t, h, "POST", "/issues/1/label", url.Values{"label": {"other"}}).
 		check(t, 422, "<option selected>docs", "Not changed")
-	send(t, h, "POST", "/issues/1/assignee", url.Values{"assignee": {"Kim Example"}}).
-		check(t, 200, "<option selected>Kim Example", "Assigned #1 to Kim Example.")
-	send(t, h, "POST", "/issues/1/assignee", url.Values{}).check(t, 422, "<option selected>Kim Example")
-	send(t, h, "POST", "/issues/1/assignee", url.Values{"assignee": {""}}).
-		check(t, 200, "Unassigned #1.", "!<option selected>Kim")
+	send(t, h, "POST", "/issues/1/label", url.Values{}).check(t, 422, "<option selected>docs")
 }
 
 func TestCloseReopenDelete(t *testing.T) {
@@ -95,7 +111,7 @@ func TestCloseReopenDelete(t *testing.T) {
 func TestRowActionsOnAMissingIssue(t *testing.T) {
 	h := newTest(t)
 	for _, a := range [][2]string{
-		{"GET", "/row"}, {"GET", "/edit"}, {"POST", "/title"}, {"POST", "/label"}, {"POST", "/assignee"},
+		{"GET", "/row"}, {"GET", "/edit"}, {"POST", "/title"}, {"POST", "/label"},
 		{"POST", "/close"}, {"POST", "/reopen"}, {"DELETE", ""},
 	} {
 		res := send(t, h, a[0], "/issues/99"+a[1], url.Values{})

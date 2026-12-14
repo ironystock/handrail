@@ -2,7 +2,7 @@
 
 function makeStep(call, spec, number) {
   const { do: verb, value, state } = spec;
-  return { call, spec, number, do: verb, value, state, control: null, submitter: null, links: [], events: [],
+  return { call, spec, number, do: verb, value, state, control: null, submitter: null, mark: null, links: [], events: [],
     toggling: [], coming: new Set(), change: null, plan: null, grant: null, approvedBy: null,
     closed: null, over: false, endedAt: null, isDispatched: false, unchanged: false,
     // For 77-guard.js: what may still be clicked, left by or sent once, and what it had to stop.
@@ -40,16 +40,9 @@ async function runStep(step) {
     if (answer === 'approve' && mayApprove) step.approvedBy = 'rule';
     else if (!call.rules.confirm) return needsPerson(step);
     else {
-      const { control, value, ...asking } = step.subject;
-      asking.control = step.short;
-      // Nothing is sent, so the entries can't show the new value.
-      if (step.do === 'set') asking.value = value;
-      const said = await pausing(step, askPerson(call, asking, ask.shown, call.stopper.signal));
+      const why = await pausing(step, whyNotApproved(step, step.subject, ask.shown, call.stopper.signal));
       if (call.stop) return null;
-      if (said !== 'yes') {
-        if (said === 'no') declined.add(step.key);
-        return stepError(step, ...(refusals[said] ?? ['aborted', 'It was cancelled.']));
-      }
+      if (why) return stepError(step, ...why);
       step.approvedBy = 'person';
     }
   }
@@ -115,6 +108,7 @@ function identify(step, spec) {
   step.ref = refFor(isListed ? found.control : submitter ?? found.control);
   step.short = describeShort(found.control);
   step.description = describe(found.control);
+  step.mark = confirmMark(found.control); // what the description's `confirm` comes from
   step.plain = plainWords(step);
   return null;
 }

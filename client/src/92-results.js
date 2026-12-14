@@ -83,7 +83,7 @@ function resultOf(call, { error = null, stopped = null }) {
 function valuesIn(call, page) {
   const forms = new Set(call.forms.map(noted => formNow(noted, page)).filter(Boolean));
   return page.listed.filter(control => isFieldKind(control)
-    && (forms.has(formOf(control.el)) || (!formOf(control.el) && control.els.some(el => wasSetBy(call, el)))))
+    && (forms.has(formOf(control.el)) || (!formOf(control.el) && control.els.some(el => call.setFields.has(el)))))
     .slice(0, Math.max(1, Math.floor(configured('limit'))))
     .map(control => ({ ref: refFor(control), label: control.label, value: valueOf(control) ?? null }));
 }

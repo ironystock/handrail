@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, requests, sent } from './helpers.mjs';
-import { EVENTS, act, assertOk, begin, gate, pause, result, settled } from './acting.mjs';
+import { EVENTS, act, assertOk, begin, gate, pause, result, settled, warned } from './acting.mjs';
 
 const go = { do: 'press', label: 'Go' };
 const paths = done => done.steps.flatMap(step => step.requests.map(({ path, followUp }) => path + (followUp ? ' later' : '')));
-const warned = done => done.steps.flatMap(step => (step.warnings ?? []).map(({ code }) => code));
 /** Waits until the first request has its answer but the page isn't finished with it: the follow-up window is open. */
 const windowOpen = page => page.waitForFunction(() => document.querySelector('.htmx-swapping'));
 const SLOW_SWAP = 'hx-swap="innerHTML swap:400ms"';

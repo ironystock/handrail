@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { open, sent } from './helpers.mjs';
 
+export const press = (label, more) => ({ do: 'press', label, ...more });
+
 /** Runs act with these steps and gives its result. */
 export const act = (page, ...steps) => page.evaluate(given => htmx.handrail.act({ steps: given }), steps);
 
@@ -45,6 +47,14 @@ export async function question(page, n = 1) {
 }
 export const answer = (page, yes) => page.evaluate(given => window.answer(given), yes);
 
+/** Runs a marked press through to a yes. */
+export async function approve(page, step = press('Go')) {
+  await begin(page, step);
+  await question(page);
+  await answer(page, true);
+  return result(page);
+}
+
 /** Sends a request that isn't handrail's, so that everything sent before it has reached the server. */
 export async function settled(page) {
   await page.evaluate(() => fetch('/sentinel', { method: 'POST' }));
@@ -55,6 +65,9 @@ export const pause = (page, ms) => page.evaluate(wait => new Promise(done => set
 
 /** The result's error code, or 'ok', with the outcome if there is one. */
 export const codeOf = ({ ok, error }) => ok ? 'ok' : `${error?.code}/${error?.outcome}`;
+
+/** The codes of every warning in a result. */
+export const warned = ({ steps }) => steps.flatMap(step => (step.warnings ?? []).map(({ code }) => code));
 
 export function assertOk(given, requests = null) {
   assert.equal(given.ok, true, JSON.stringify(given.error ?? given.stopped));

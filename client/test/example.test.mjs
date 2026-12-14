@@ -83,15 +83,15 @@ const activity = async () => (await page.evaluate(() => fetch('/activity').then(
   .split('<li>').slice(1).map(line => line.replace(/<[^>]*>/g, '').trim());
 const titles = () => page.locator('#issue-rows th').allInnerTexts();
 
-test('a task of many steps: search, label, assign, rename, create, settings', options, async () => {
+test('a task of many steps: search, label, rename, create, settings', options, async () => {
   let done = await act(page,
     set('Search issues', 'report'), { do: 'expect', label: 'Rename', row: SECOND }, { do: 'expect', label: 'Rename', row: FIRST, state: 'absent' },
-    set('Label', 'question', { row: SECOND }), set('Assignee', 'Kim Example', { row: SECOND }),
+    set('Label', 'question', { row: SECOND }),
     press('Rename', SECOND), set('New title', 'Example: how to export a report'), press('Save title'),
     { do: 'expect', label: 'Label', row: 'Example: how to export a report', value: 'question' },
     press('Close', 'Example: how to export a report'));
   assertOk(done);
-  assert.deepEqual(own(done), ['GET /issues 200', 'POST /issues/2/label 200', 'POST /issues/2/assignee 200', 'GET /issues/2/edit 200', 'POST /issues/2/title 200', 'POST /issues/2/close 200']);
+  assert.deepEqual(own(done), ['GET /issues 200', 'POST /issues/2/label 200', 'GET /issues/2/edit 200', 'POST /issues/2/title 200', 'POST /issues/2/close 200']);
   assert.equal(done.steps.flatMap(step => step.warnings ?? []).length, 0);
 
   done = await act(page, press('New issue'), set('Title', 'Example: made by an agent', { section: 'New issue' }), set('Description', 'Two\nlines'), set('Label', 'docs', { section: 'New issue' }),

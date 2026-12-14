@@ -147,6 +147,22 @@ test('§7.1 at most 10 messages', async t => {
   assert.equal((await snapshot(page)).messages.length, 10);
 });
 
+test('§7.2 each searched text is normalized once for a search, however many there are', async t => {
+  const page = await open(t, `<section aria-label="Team"><table>${'<tr><th scope="row">Sam</th><td><button>Edit</button></td></tr>'.repeat(12)}</table></section><button>+</button><button>−</button>`);
+  const [total, counts] = await page.evaluate(() => {
+    const counted = { 'edit!': 0, 'sam!': 0, 'team!': 0 };
+    const { normalize } = String.prototype;
+    String.prototype.normalize = function (form) {
+      if (this in counted) counted[this] += 1;
+      return normalize.call(this, form);
+    };
+    const { total } = htmx.handrail.query({ text: 'edit!', row: 'sam!', section: 'team!' });
+    return [total, Object.values(counted)];
+  });
+  assert.deepEqual([total, counts], [12, [1, 1, 1]]);
+  assert.equal((await query(page, { text: '+' })).total, 1, 'a text with no letters matches only itself');
+});
+
 test('§7.2 query by text, row, section and kind', async t => {
   const page = await open(t, `
     <section aria-label="Project members"><table>
@@ -194,6 +210,7 @@ test('§7.2, §11.2 a malformed query returns an error and never throws', async 
     assert.deepEqual([result.controls, result.total, result.next, result.error.code, result.error.outcome],
       [[], 0, null, 'bad-call', 'not-done'], JSON.stringify(input));
   }
+  assert.equal(await page.evaluate(() => htmx.handrail.query({ text: 'save', row: undefined, other: undefined }).total), 1, 'undefined is as good as absent');
 });
 
 test('§7.2 snapshot and query change nothing on the page and fire no events', async t => {

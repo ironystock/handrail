@@ -48,22 +48,16 @@ function match(controls, step) {
 
 /**
  * Resolve a step's name. Returns { control }, for submit { control: the form, submitter: its default button or null },
- * or { error }, with the code, message, outcome and lists of §6.2 and §11.2. It checks the naming fields and the
- * verb's fit. It doesn't check whether the control can be used now (see whyUnusable) or any value.
+ * or { error }, with the code, message, outcome and lists of §6.2 and §11.2. It checks the verb's fit. It
+ * doesn't check the naming fields, which stepProblem has done, whether the control can be used now (see whyUnusable), or
+ * any value.
  */
 function resolveStep(step, page = readPage()) {
   const { do: verb, ref, label } = step;
-  const names = ['label', 'row', 'section', 'kind'].filter(key => step[key] != null);
-  if ([...names, ...(ref == null ? [] : ['ref'])].some(key => typeof step[key] !== 'string')) {
-    return fail('bad-call', 'ref, label, row, section and kind must be strings.');
-  }
   if (ref != null) {
-    if (names.length) return fail('bad-call', `Give either ref or ${names.join(', ')}, not both.`);
-    if (!REF.test(ref)) return fail('bad-call', `${quote(ref)} is not a ref. Use label to name a control by its text.`);
     const found = resolveRef(ref, page);
     return found.error ? found : finish(found.control, verb);
   }
-  if (label == null) return fail('bad-call', 'Name the control with ref or label.');
   if (REF.test(label.trim())) {
     return fail('not-found', `${quote(label)} looks like a ref, not a label. Give it as ref.`, { near: [], closed: [] });
   }
@@ -129,11 +123,13 @@ function blockedByModal({ modal, controlOf }) {
  */
 function notFound(step, page) {
   const { label } = step;
-  const wanted = new Set(normalize(label).split(' ').filter(Boolean));
+  const words = normalize(label);
+  const wanted = new Set(words.split(' ').filter(Boolean));
   const near = page.listed.map(control => {
     if (control.label === null) return { control, rank: 0 };
-    const byWords = hasWords(control.label, label) || hasWords(label, control.label);
-    const shared = new Set(normalize(control.label).split(' ').filter(word => wanted.has(word)));
+    const own = normalize(control.label);
+    const byWords = words && own ? hasRun(own, words) || hasRun(words, own) : sameText(control.label, label);
+    const shared = new Set(own.split(' ').filter(word => wanted.has(word)));
     return { control, rank: (byWords ? 1000 : 0) + shared.size };
   }).filter(({ rank }) => rank > 0).sort((a, b) => b.rank - a.rank).slice(0, NEAR_MAX);
   const closed = page.listed.filter(({ kind, el }) =>

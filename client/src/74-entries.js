@@ -24,7 +24,7 @@ const readFields = (elements, submitter) => [...elements].filter(el => domOf(el)
   name: domOf(el).getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
   options: el.localName === 'select' ? [...el.selectedOptions].map(one => ({ label: clean(one.label), value: one.value })) : [],
   secret: isSecret(el) || (el.localName === 'select' && [...el.selectedOptions].some(isSecretOption)),
-  agent: isAgents(el), isSent: isSentField(el, submitter)
+  agent: agents.has(el), isSent: isSentField(el, submitter)
 }));
 
 /** The browser and htmx both send a field like this. A button only when it is the one that was used. */

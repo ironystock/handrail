@@ -113,10 +113,9 @@ func (s *server) row(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) rename(w http.ResponseWriter, r *http.Request) {
 	id, title := pathID(r), field(r, "title")
-	problem, found := s.store.rename(id, title, hx.ClaimsAgent(r))
-	i, ok := s.store.get(id)
+	i, problem, ok := s.store.rename(id, title, hx.ClaimsAgent(r))
 	switch {
-	case !found || !ok:
+	case !ok:
 		gone(w, r)
 	case problem != "":
 		render(w, http.StatusUnprocessableEntity, "row", rowView{issue: i, Editing: true, Draft: title, Problem: problem})
@@ -126,36 +125,19 @@ func (s *server) rename(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) label(w http.ResponseWriter, r *http.Request) {
-	s.choose(w, r, "label", labels, func(i *issue, v string) string {
-		i.Label = v
-		return "Labelled " + ref(i.ID) + " " + v
-	})
-}
-
-func (s *server) assign(w http.ResponseWriter, r *http.Request) {
-	s.choose(w, r, "assignee", append([]string{""}, people...), func(i *issue, v string) string {
-		i.Assignee = v
-		if v == "" {
-			return "Unassigned " + ref(i.ID)
+	id, label := pathID(r), field(r, "label")
+	if !slices.Contains(labels, label) {
+		i, ok := s.store.get(id)
+		if !ok {
+			gone(w, r)
+			return
 		}
-		return "Assigned " + ref(i.ID) + " to " + v
-	})
-}
-
-// choose sets a field that must be one of allowed. set returns what it did.
-func (s *server) choose(w http.ResponseWriter, r *http.Request, name string, allowed []string, set func(*issue, string) string) {
-	i, ok := s.store.get(pathID(r))
-	if !ok {
-		gone(w, r)
-		return
-	}
-	v := field(r, name)
-	if !r.PostForm.Has(name) || !slices.Contains(allowed, v) {
 		render(w, http.StatusUnprocessableEntity, "row", rowView{issue: i, Status: "Not changed: choose one of the listed options."})
 		return
 	}
-	done := set(&i, v) // on the copy, for the sentence
-	if i, ok = s.store.change(i.ID, hx.ClaimsAgent(r), done, func(i *issue) { set(i, v) }); !ok {
+	done := "Labelled " + ref(id) + " " + label
+	i, ok := s.store.change(id, hx.ClaimsAgent(r), done, func(i *issue) { i.Label = label })
+	if !ok {
 		gone(w, r)
 		return
 	}

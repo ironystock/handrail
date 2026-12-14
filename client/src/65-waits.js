@@ -12,7 +12,6 @@ const waitingIn = new Map();
 const slowNames = new Set();
 
 const waitOf = ({ delay, throttle }) => window.htmx.parseInterval(delay ?? throttle) ?? 0;
-const isSender = el => el._htmx?.ws?.sendInitialized === true;
 
 /** Called for every event that the client hears, before htmx gets it. `cause` is null when no step caused it. */
 function noteWaiting(event, cause) {

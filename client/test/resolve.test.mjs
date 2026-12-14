@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { act, codeOf } from './acting.mjs';
 import { control, open, resolve } from './helpers.mjs';
 
 const MEMBERS = `<section aria-label="Team members"><table>
@@ -13,10 +14,10 @@ test('§6.1 a ref with any other name, no name, or a name that is not text is a 
   const { ref } = await control(page, 'Save');
   assert.equal(outcome(await resolve(page, { do: 'press', ref })), 'b');
   for (const extra of [{ label: 'Save' }, { row: 'x' }, { section: 'x' }, { kind: 'button' }]) {
-    assert.equal(outcome(await resolve(page, { do: 'press', ref, ...extra })), 'bad-call');
+    assert.equal(codeOf(await act(page, { do: 'press', ref, ...extra })), 'bad-call/not-done');
   }
   for (const step of [{}, { row: 'x' }, { label: 5 }, { ref: 'Save' }, { ref: 'h1' }, { label: 'Save', kind: 1 }]) {
-    assert.equal(outcome(await resolve(page, { do: 'press', ...step })), 'bad-call', JSON.stringify(step));
+    assert.equal(codeOf(await act(page, { do: 'press', ...step })), 'bad-call/not-done', JSON.stringify(step));
   }
 });
 
@@ -97,6 +98,9 @@ test('§6.2 not-found: near matches, those by words first, at most 10', async t 
   assert.ok(error.near.every(c => c.label !== 'Other'));
   assert.ok(error.near.every(c => /^h\d+-/.test(c.ref)));
   assert.equal((await resolve(page, { do: 'press', label: 'zzz' })).error.near.length, 0);
+  assert.equal((await resolve(page, { do: 'press', label: 'draft notes' })).error.near[0].label, 'Delete old draft notes');
+  const signs = await open(t, '<button>+</button><button>−</button>', { exposed: true });
+  assert.deepEqual((await resolve(signs, { do: 'press', label: '+', row: 'x' })).error.near.map(c => c.label), ['+']);
 });
 
 test('§6.2 not-found says when only the row or section was wrong, and nothing of a hidden one', async t => {

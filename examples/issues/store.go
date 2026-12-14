@@ -21,12 +21,11 @@ var (
 )
 
 type issue struct {
-	ID       int
-	Title    string
-	Body     string
-	Label    string
-	Assignee string // "" for nobody
-	Closed   bool
+	ID     int
+	Title  string
+	Body   string
+	Label  string
+	Closed bool
 }
 
 type settings struct {
@@ -54,11 +53,11 @@ type state struct {
 func seed() state {
 	return state{
 		issues: []issue{
-			{ID: 1, Title: "Example: sign-in page shows a blank error", Body: "Steps: enter a wrong password.", Label: "bug", Assignee: "Sam Example"},
+			{ID: 1, Title: "Example: sign-in page shows a blank error", Body: "Steps: enter a wrong password.", Label: "bug"},
 			{ID: 2, Title: "Example: explain how to export a report", Body: "The guide stops at the second step.", Label: "docs"},
-			{ID: 3, Title: "Example: keyboard shortcut for search", Body: "Press / to search.", Label: "feature", Assignee: "Alex Example"},
+			{ID: 3, Title: "Example: keyboard shortcut for search", Body: "Press / to search.", Label: "feature"},
 			{ID: 4, Title: "Example: which time zone do reports use?", Body: "Asked twice this week.", Label: "question"},
-			{ID: 5, Title: "Example: report totals are off by one", Body: "Fixed in the example release.", Label: "bug", Assignee: "Kim Example", Closed: true},
+			{ID: 5, Title: "Example: report totals are off by one", Body: "Fixed in the example release.", Label: "bug", Closed: true},
 		},
 		nextID:   6,
 		settings: settings{Name: "Example project", DefaultLabel: "bug", Visibility: "private"},
@@ -143,19 +142,20 @@ func (s *store) create(in issue, agent bool) (issue, string) {
 	return in, ""
 }
 
-func (s *store) rename(id int, title string, agent bool) (problem string, found bool) {
+// rename returns the issue as it is afterwards, which is unchanged if there is a
+// problem with the title.
+func (s *store) rename(id int, title string, agent bool) (after issue, problem string, found bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.index(id)
 	if i < 0 {
-		return "", false
+		return issue{}, "", false
 	}
-	if p := s.titleProblem(id, title); p != "" {
-		return p, true
+	if problem = s.titleProblem(id, title); problem == "" {
+		s.st.issues[i].Title = title
+		s.log(agent, "Renamed "+ref(id))
 	}
-	s.st.issues[i].Title = title
-	s.log(agent, "Renamed "+ref(id))
-	return "", true
+	return s.st.issues[i], problem, true
 }
 
 // change applies edit to an issue and logs what was done.

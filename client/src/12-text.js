@@ -44,6 +44,9 @@ function copyOf(input) {
 }
 
 const isLong = text => typeof text === 'string' && text.length > INPUT_MAX;
+/** A name or searched text that the client accepts. */
+const isName = text => typeof text === 'string' && !isLong(text);
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Two texts match exactly (§6.2). */
 function sameText(a, b) {
@@ -52,15 +55,25 @@ function sameText(a, b) {
   return normal !== '' && normal === normalize(b);
 }
 
-/** The last searched words, normalized. One search compares them with everything on the page. */
-let searched = ['', ''];
+/** The last few searched words and their normal form. One search compares them with everything on the page (§7.2). */
+const searched = new Map();
+
+function searchForm(words) {
+  if (!searched.has(words)) {
+    if (searched.size >= 8) searched.clear();
+    searched.set(words, normalize(words));
+  }
+  return searched.get(words);
+}
+
+/** The same, for two normal forms that aren't empty. */
+const hasRun = (text, words) => ` ${text} `.includes(` ${words} `);
 
 /** words is in text as a run of whole words, or they match exactly (§6.2). */
 function hasWords(text, words) {
-  if (searched[0] !== words) searched = [words, normalize(words)];
-  const [, normal] = searched;
-  if (normal === '') return sameText(text, words);
-  return ` ${normalize(text)} `.includes(` ${normal} `);
+  const normal = searchForm(words);
+  if (normal === '') return text.trim() === words.trim();
+  return hasRun(normalize(text), normal);
 }
 
 // Elements whose content isn't text a person reads in place. Fields are here because their text is a value

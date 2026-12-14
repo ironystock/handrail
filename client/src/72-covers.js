@@ -1,8 +1,8 @@
 // 72-covers: whether a request or a direct action has a confirm, and what it says (§10.3 "What has a confirm").
 
-/** The form whose mark covers a request of owner's: for the form itself and what is in it, but not for its fields. */
+/** The form whose mark covers a request of owner's: for the form itself and what is in it, but not its fields and links. */
 function coveringForm(owner) {
-  if (isField(owner) || owner.localName === 'a') return null;
+  if (isField(owner) || (owner.localName === 'a' && owner.hasAttribute('href'))) return null;
   const form = formOf(owner) ?? domOf(owner).closest('form');
   return form && hasMark(form, 'confirm') ? form : null;
 }
@@ -14,21 +14,18 @@ const markOf = (owner, submitter = null) => [submitter, owner].find(el => el && 
 /**
  * The confirm of one htmx request, as { sentence, shown }, or null. `asked` is what htmx itself would ask. The nearest
  * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark on the control that
- * the step names covers every primary request of the step, whoever owns it.
+ * the step names covers every primary request of the step, whoever owns it. The mark that the control was described
+ * with covers the request that using it makes, also when something outside that mark owns it.
  */
 function coverOf(step, { owner, submitter = null, asked, primary }) {
   const named = primary ? [...step.control.els, step.control.acted?.el, step.submitter?.el] : [];
-  const mark = named.find(el => el && hasMark(el, 'confirm')) ?? markOf(owner, submitter);
+  const mark = named.find(el => el && hasMark(el, 'confirm')) ?? markOf(owner, submitter)
+    ?? (primary && isUseOf(step, owner) ? step.mark : null);
   return saying(mark, asked, primary ? step.plain : `Send a request that follows from this? ${step.plain}`, owner);
 }
 
-/** `shown` is for the agent, who may not read what a hidden or secret region says (§10.1). */
-function saying(mark, asked, plain, owner) {
-  const sentence = joinSentence(mark, asked, plain);
-  if (!sentence) return null;
-  const isPrivate = (mark && isUnreadable(mark)) || (asked && isUnreadable(owner));
-  return { sentence, shown: isPrivate ? plain : sentence };
-}
+/** A request of owner's is what using the step's control makes. A `set` makes only the field's own. */
+const isUseOf = (step, owner) => step.do === 'set' ? step.control.els.includes(owner) : isOwnOwner(step, owner);
 
 /**
  * The confirm of a step's direct action, or null. For a native action this is the mark that 40-confirm.js finds. An
@@ -40,9 +37,7 @@ function directCover(step, { script }) {
     const cover = predictedCover(step, script);
     return cover && { sentence: `${cover.sentence} ${RUNS_CODE}`, shown: `${cover.shown} ${RUNS_CODE}` };
   }
-  const { request } = control;
-  const asked = request?.live ? api.attributeValue(request.owner, 'hx-confirm') : null;
-  return saying(confirmMark(control), asked, step.plain, request?.owner ?? control.el);
+  return controlCover(control, step.plain);
 }
 
 const RUNS_CODE = 'This runs code on the page.';

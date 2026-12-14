@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
 import { open, sent, snapshot } from './helpers.mjs';
-import { ASK, EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, question, result, settled } from './acting.mjs';
+import { ASK, EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 /**
  * Runs a script that can start calls with run(name, ...steps), and gives their results. They are kept in sessionStorage,
  * because the document they resolve in is about to go, and what it tells this process on the way out can be lost.
@@ -76,7 +75,7 @@ test('§9.6 a link whose default a page script prevents isn\'t navigation either
 const comeBack = page => page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
 
 test('§9.6 pageshow with persisted: questions and held requests are dropped, every call ends, and the next one runs', async t => {
-  const page = await openAsking(t, '<button hx-post="/x" hx-confirm="Sure?">Go</button><button hx-post="/y">Next</button>', { exposed: true });
+  const page = await openAsking(t, '<button hx-post="/x" hx-confirm="Sure?">Go</button><button hx-post="/y">Next</button>');
   // The first is being asked about, and the second is queued behind it before the question opens.
   await page.evaluate(() => {
     const run = label => htmx.handrail.act({ steps: [{ do: 'press', label }, { do: 'press', label: 'Next' }] });

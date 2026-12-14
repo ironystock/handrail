@@ -83,43 +83,28 @@ Reading:
 - **§5.4** A heading also counts when its container is reached through `<header>` or `<hgroup>`. A row's own form is not
   treated as a control when its text is read.
 - **§5.6** `problem` uses only text that is showing. Options with the `hidden` attribute or mark are left out, and
-  `value` is absent when the chosen option is marked hidden. Under a secret mark, `confirm` is the client's own
-  sentence, because the page's could hold the secret. The person is still shown the page's.
+  `value` is absent when the chosen option is marked hidden.
 
 Acting:
 
 - **§8.2** A toggle that the page turns back is `refused`.
 - **§8** A `value` or `state` on a verb that takes none is `bad-call`. `expect` with `absent` holds for a ref that is
   `gone`.
-- **§9.1** An `HX-Trigger` header that htmx can't read stops its request from ever finishing. The client then stops
-  treating later events as follow-ups.
 - **§9.1** New content that arrives as an open `<details>` is linked but not waited for. Any other `toggle` or `close`
   event is waited for at most a second.
 - **§9.4** `invalid` is used only when the step tried to submit something, not when a page script happens to validate.
-- **§9.5** After a timeout or a cancellation, a request of the step that hasn't gone out is cancelled, so `not-done`
-  stays true.
-- **§9.2** A step that waits for a queue fails as `busy` as soon as a question is open.
 - **§9.6** Once a navigation starts, a new call isn't refused. The document may stay, as it does for a download.
-- **§10.2** In a request from under a secret mark, an entry that comes from no field, such as one from `hx-vals`, is
-  `[secret]`.
 - **§10.1** The words of a mark in a hidden region are shown to the person. The agent gets the client's own sentence.
-- **§10.3** A mark on a form covers neither its fields' requests nor those of links inside it.
+- **§10.3** A mark on a form doesn't cover the requests of a link with an `href` inside it, unless a button in that link is
+  pressed.
 - **§10.3** A yes for a native form also covers one `form.submit()` of it by the page, at once or later, in place of the
   submit that was judged.
 - **§10.3** A WebSocket message is asked about only when the control or what covers it has the mark. A sender elsewhere
   with a mark of its own is stopped as `needs-person`.
-- **§10.3** A field that isn't sent never lends its label, but if it is secret it still hides the values of its name.
-- **§10.3** For a native `set`, what the handler gets also has `value`, and the client's own sentence includes it.
-  Nothing is sent, so the person couldn't otherwise see what they approve.
+- **§10.3** A secret field that isn't sent still hides the values of its name.
+- **§10.3** For a native `set`, the client's own sentence includes the value.
 - **§10.3** Pressing a form's submit button and submitting the form count as the same step after a decline.
-- **§10.3** The comparison before sending is made twice, the second time as htmx calls `fetch`, because a page listener
-  can stop the event before it reaches `window`.
-- **§10.3** An `hx-confirm` on a `js:` action counts as a confirm.
-- **§10.3, §10.4** A `js:` action without a confirm is `refused` when `allow` answers with a promise, even if its answer
-  for the step was `true`.
-- **§11.1** `steps` has an entry for a step only once it was dispatched, or for an `expect` that held. `requests` lists
-  only what was sent. An error about the whole call has no `step`. `after:step` fires for every step, and its
-  `control` is `null` when none was found.
+- **§4.6** `after:step` fires for every step, and its `control` is `null` when none was found.
 
 ## Build and test
 

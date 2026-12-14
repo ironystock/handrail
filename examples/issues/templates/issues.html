@@ -4,7 +4,7 @@
         hx-get="/issues" hx-trigger="input changed delay:300ms" hx-sync="this:replace" hx-target="#issue-rows">{{end}}
 
 {{define "rows"}}
-{{range .Issues}}{{template "row" (rowOf .)}}{{else}}<tr id="no-issues"><td colspan="6">No issues match.</td></tr>
+{{range .Issues}}{{template "row" (rowOf .)}}{{else}}<tr id="no-issues"><td colspan="5">No issues match.</td></tr>
 {{end}}{{end}}
 
 {{define "results"}}{{template "rows" .}}{{template "status" .Status}}{{end}}
@@ -17,10 +17,6 @@
   <td><select id="issue-{{.ID}}-label" name="label" aria-label="Label"
               hx-post="/issues/{{.ID}}/label" hx-target="closest tr" hx-swap="outerHTML">
     {{- $label := .Label}}{{range labels}}<option{{if eq . $label}} selected{{end}}>{{.}}</option>{{end -}}
-  </select></td>
-  <td><select id="issue-{{.ID}}-assignee" name="assignee" aria-label="Assignee"
-              hx-post="/issues/{{.ID}}/assignee" hx-target="closest tr" hx-swap="outerHTML">
-    {{- $who := .Assignee}}<option value="">Nobody</option>{{range people}}<option{{if eq . $who}} selected{{end}}>{{.}}</option>{{end -}}
   </select></td>
   <td>{{if .Closed}}Closed{{else}}Open{{end}}</td>
   <td>{{if .Editing}}{{template "rename-form" .}}{{else}}{{template "row-actions" .}}{{end}}</td>

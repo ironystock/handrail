@@ -10,15 +10,8 @@ members.internals = {
       : { control: plain(found.control) };
   },
   whyUnusable: step => whyUnusable(resolveStep(step).control),
-  describe: (selector, options) => {
-    const page = readPage();
-    return describe(page.controlOf(document.querySelector(selector)), options);
-  },
-  confirm: (selector, verb) => confirmOf(readPage().controlOf(document.querySelector(selector)), verb),
   /** act as it will be called for a browser's agent. Level 2 isn't built, so nothing else can do this. */
   actAs: (via, input, options) => startCall(input, options?.signal, via),
-  normalize,
   countRefs: () => entries.size,
-  settings,
-  later
+  settings
 };

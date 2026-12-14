@@ -44,14 +44,22 @@ function confirmMark(control) {
   return nearestMarkedContainer(el) ?? (acted && nearestMarkedContainer(acted)) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
 }
 
-/** The whole sentence, or null when nothing asks. Words from a secret region are for the person only (§10.2). */
-function confirmOf(control, verb) {
+/** The whole sentence as an agent may read it, or null when nothing asks. */
+const confirmOf = (control, verb) => controlCover(control, plainSentence(control, verb))?.shown ?? null;
+
+/** The confirm of using the control, as { sentence, shown }, or null. */
+function controlCover(control, plain) {
   const { request } = control;
-  const mark = confirmMark(control);
   const asked = request?.live ? api.attributeValue(request.owner, 'hx-confirm') : null;
-  const plain = plainSentence(control, verb);
+  return saying(confirmMark(control), asked, plain, request?.owner);
+}
+
+/** `shown` is for the agent, who may not read what a hidden or secret region says (§10.1, §10.2). */
+function saying(mark, asked, plain, owner) {
   const sentence = joinSentence(mark, asked, plain);
-  return sentence && ((mark && isUnreadable(mark)) || (asked && isUnreadable(request.owner))) ? plain : sentence;
+  if (!sentence) return null;
+  const isPrivate = (mark && isUnreadable(mark)) || (asked && isUnreadable(owner));
+  return { sentence, shown: isPrivate ? plain : sentence };
 }
 
 /** The mark's words, then those of hx-confirm if they differ. `plain` stands in for an empty mark and for code. */

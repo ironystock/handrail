@@ -15,7 +15,6 @@ const VERB_NAMES = ['press', 'set', 'open', 'close', 'follow', 'submit', 'expect
 const STATES = ['present', 'absent', 'enabled', 'disabled', 'open', 'closed', 'filled', 'empty'];
 const NAMES = ['ref', 'label', 'row', 'section', 'kind'];
 
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const extraKey = (object, known) => Object.keys(object).find(key => !known.includes(key));
 
 /** What is wrong with a call's shape: { text, step?, code? }, or null. Every step is checked before any runs (§7.3). */
@@ -42,7 +41,7 @@ function stepProblem(step) {
   if (extra) return `${quote(extra)} is not something a step accepts.`;
   const { do: verb, ref, label, value, state } = step;
   if (!VERB_NAMES.includes(verb)) return `do must be one of ${VERB_NAMES.join(', ')}.`;
-  const wrong = NAMES.find(name => step[name] !== undefined && (typeof step[name] !== 'string' || isLong(step[name])));
+  const wrong = NAMES.find(name => step[name] !== undefined && !isName(step[name]));
   if (wrong) return `${wrong} must be a string of at most ${INPUT_MAX} characters.`;
   if (ref === undefined && label === undefined) return 'name the control with ref or label.';
   if (ref !== undefined && !REF.test(ref)) return `${quote(ref)} is not a ref. Use label to name a control by its text.`;
@@ -66,7 +65,7 @@ function stepProblem(step) {
  * are the ones in force now, and they stay with everything the call causes (§9.1).
  */
 function startCall(given, options, via) {
-  const call = { via, rules: { ...settings }, results: [], forms: [], setFields: new WeakSet(), setNames: new Set(),
+  const call = { via, rules: { ...settings }, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     call.settle = resolve;

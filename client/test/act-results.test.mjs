@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, requests, sent, snapshot } from './helpers.mjs';
-import { EVENTS, act, answer, assertOk, begin, codeOf, openAsking, question, result, settled } from './acting.mjs';
+import { EVENTS, act, answer, assertOk, begin, codeOf, openAsking, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const short = ({ ref, ...rest }) => rest;
 
 test('§7.3 the whole call\'s shape is checked before any step runs', async t => {
   const page = await open(t, '<button hx-post="/x">Go</button><label>Name <input></label>');
   const good = press('Go');
   const bad = [null, undefined, [], 'press Go', {}, { steps: [] }, { steps: good }, { steps: [good], via: 'page' }, { steps: Array(51).fill(good) }];
-  const badSteps = [null, 'Go', [], {}, { do: 'press' }, { label: 'Go' }, { do: 'click', label: 'Go' }, { do: 'toString', label: 'Go' }, { ...good, label: 1 }, { ...good, row: 1 },
+  const badSteps = [null, 'Go', [], {}, { do: 'press' }, { label: 'Go' }, { do: 'click', label: 'Go' }, { do: 'toString', label: 'Go' }, { ...good, label: 1 }, { ...good, row: 1 }, { ...good, section: 1 }, { ...good, kind: 1 },
     { do: 'press', ref: 'Go' }, { do: 'press', ref: 'h1-abcd', label: 'Go' }, { ...good, extra: 1 }, { ...good, value: 'x' }, { ...good, state: 'open' },
     { do: 'set', label: 'Name' }, { do: 'set', label: 'Name', value: 1 }, { do: 'set', label: 'Name', value: null }, { do: 'set', label: 'Name', value: ['a', 1] },
     { do: 'expect', label: 'Go', state: 'happy' }, { do: 'expect', label: 'Go', state: 'absent', value: 'x' }];
@@ -66,6 +65,9 @@ test('§11.1 appeared, gone, values, messages and url', async t => {
   assert.equal(JSON.stringify(done.messages).includes('Saved'), true);
   assert.match(done.url, /^http:\/\/127\.0\.0\.1:\d+\/app$/);
   assert.ok(!JSON.stringify(done).includes('hunter2') && !JSON.stringify(done).includes('abc'));
+  const values = async step => (await act(page, step)).values.map(({ label, value }) => [label, value]);
+  assert.deepEqual(await values({ do: 'set', label: 'Elsewhere', value: 'x' }), [['Elsewhere', 'x']], 'a field in no form, when this call set it');
+  assert.deepEqual(await values({ do: 'expect', label: 'Elsewhere' }), []);
 });
 
 test('§11.1 more than 20 new controls are counted', async t => {

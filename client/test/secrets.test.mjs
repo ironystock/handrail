@@ -35,8 +35,7 @@ test('§10.2 what makes a field secret, and what it shows', async t => {
 test('§5.6, §10.2 a secret field has no invalid and no problem: the browser and the page quote the value there', async t => {
   const page = await open(t, `<input id="a" type="password" aria-label="a" value="${VALUE}">
     <input type="password" aria-label="b" value="${VALUE}" pattern="[0-9]+" title="b">
-    <input type="password" aria-label="c" value="${VALUE}" aria-invalid="true" aria-describedby="m"><p id="m">${VALUE} is too short</p>`,
-  { exposed: true });
+    <input type="password" aria-label="c" value="${VALUE}" aria-invalid="true" aria-describedby="m"><p id="m">${VALUE} is too short</p>`);
   const message = await page.evaluate(value => {
     const field = document.querySelector('#a');
     field.setCustomValidity(`${value} is in a list of leaked passwords`);

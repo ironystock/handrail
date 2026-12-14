@@ -104,14 +104,3 @@ function planChoice(control, value) {
   if (isRadio(el)) return { target: chosen[0], wanted: chosen[0] };
   return { wanted: isMany ? [...el.options].filter(option => chosen.includes(option)) : chosen[0] };
 }
-
-/** Fields that a call has set, by element and by form and name, because a swap can replace the element. */
-function noteSet(call, control) {
-  for (const el of control.els) {
-    call.setFields.add(el);
-    const key = fieldKey(el);
-    if (key) call.setNames.add(key);
-  }
-}
-
-const wasSetBy = (call, el) => call.setFields.has(el) || (call.setNames.size > 0 && call.setNames.has(fieldKey(el)));

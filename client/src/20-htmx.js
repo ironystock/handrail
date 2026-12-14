@@ -18,24 +18,37 @@ function isLive(el) {
   return el._htmx?.initialized === true;
 }
 
-/** An event that starts at el reaches the listener of this trigger spec. */
-function reaches(spec, el) {
-  try {
-    if (spec.target && !el.matches(spec.target)) return false;
+// These reach a listener on an ancestor only in the capture phase.
+const QUIET_EVENTS = ['toggle', 'close', 'cancel'];
+
+/** The event that a trigger spec is for, without its filter. */
+const eventName = ({ name }) => name.replace(/\[[^]*$/, '');
+
+/** An event called `name` that starts at `start` reaches this trigger of owner's. */
+function hears(spec, owner, name, start) {
+  if (eventName(spec) !== name) return false;
+  if (spec.from === 'self' && start !== owner) return false;
+  try { // start can be window, which has neither
+    if (spec.from === 'outside' && domOf(owner).contains(start)) return false;
+    if (spec.target && !domOf(start).matches(spec.target)) return false;
   } catch {
     return false;
   }
-  if (!spec.from || spec.from === 'self') return true;
-  if (spec.from === 'outside') return false;
-  return (spec.listeners ?? []).some(({ fromElt }) =>
-    fromElt === window || (fromElt instanceof Node && domOf(fromElt).contains(el)));
+  return (spec.listeners ?? []).some(({ fromElt, capture }) => fromElt === start
+    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(domOf(fromElt).contains?.(start))))));
 }
 
-/** htmx listens for an event called `test(name)` that starts at el, on el's own behalf. */
-function listensFor(el, test) {
-  return isLive(el) && (el._htmx.triggerSpecs ?? []).some(spec =>
-    test(spec.name.replace(/\[.*$/, '')) && reaches(spec, el));
-}
+/** One of el's triggers is for an event called `test(name)` that starts at el itself. */
+const hearsOwn = (el, test) => (el._htmx.triggerSpecs ?? []).some(spec =>
+  test(eventName(spec)) && hears(spec, el, eventName(spec), el));
+
+/** htmx makes a request of el's when such an event starts at el. */
+const listensFor = (el, test) => isLive(el) && hearsOwn(el, test);
+
+/** An element that sends over a WebSocket when it hears one of its triggers (hx-ws). Nothing can hold that. */
+const isSender = el => el._htmx?.ws?.sendInitialized === true;
+
+const sendsMessage = (el, test) => isSender(el) && hearsOwn(el, test);
 
 const isClick = name => name === 'click';
 const isSubmit = name => name === 'submit';

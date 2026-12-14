@@ -113,6 +113,21 @@ async function askPerson({ rules }, subject, shown, stop) {
 /** Steps that a person has said no to since they last touched the page (§10.3). */
 const declined = new Set();
 
+/** What a person's answer other than yes comes to. */
+const refusals = {
+  no: ['declined', 'The person declined.'],
+  threw: ['declined', 'The page\'s confirm handler failed, which counts as a no.'],
+  slow: ['needs-person', 'Nobody answered in time.']
+};
+
+/** Ask the person about a step or one of its requests. Gives null for a yes, else why not, as [code, text]. */
+async function whyNotApproved({ call, key, short }, subject, shown, stop) {
+  const said = await askPerson(call, { ...subject, control: short }, shown, stop);
+  if (said === 'yes') return null;
+  if (said === 'no') declined.add(key);
+  return refusals[said] ?? [said, 'The request was cancelled.'];
+}
+
 /** A form, its submit button and that button's label are one action, so naming another doesn't get a second question. */
 function stepKey({ do: verb, control, submitter, value }) {
   const used = control.acted ?? control;

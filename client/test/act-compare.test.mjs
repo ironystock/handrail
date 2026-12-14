@@ -3,17 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { join } from '../build.mjs';
 import { open, sent } from './helpers.mjs';
-import { ASK, act, answer, assertOk, begin, codeOf, openAsking, pause, question, result, settled } from './acting.mjs';
+import { ASK, act, answer, approve, assertOk, begin, codeOf, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const MARKED = '<button hx-post="/x" hx-vals=\'{"a": "1"}\' hx-target="#t" hx-handrail:confirm="Sure?">Go</button><p id="t"></p>';
-/** Runs a marked press through to a yes. */
-async function approve(page, step = press('Go')) {
-  await begin(page, step);
-  await question(page);
-  await answer(page, true);
-  return result(page);
-}
 const extension = hooks => `htmx.registerExtension('other', { ${hooks} });`;
 
 test('§10.3 step 6 the request is compared before it is sent: method, address and body', async t => {

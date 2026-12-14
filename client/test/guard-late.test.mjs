@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, requests } from './helpers.mjs';
-import { act, answer, assertOk, attempt, begin, codeOf, openAsking, pause, question, ready, result, settled } from './acting.mjs';
+import { act, answer, assertOk, attempt, begin, codeOf, openAsking, pause, press, question, ready, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const follow = { do: 'follow', label: 'Go' };
 const FALL = '<style>#d{opacity:0;transition:opacity 60ms} details[open]+#d{opacity:1}</style><details><summary>Go</summary><div>x</div></details>';
 const SPIN = '<style>@keyframes k{to{opacity:1}} details[open]+#d{animation:k 60ms}</style><details><summary>Go</summary><div>x</div></details>';
@@ -43,6 +42,21 @@ test('§9.1 … and an allow rule is asked about it, also when nothing is marked
     await pause(page, 150);
     assert.deepEqual(await settled(page), [], trigger);
   }
+});
+
+test('§9.1 … and what a page script does on a transition is the step\'s, though nothing is triggered by one', async t => {
+  // Longer than rule 5 reaches, so only the transition itself shows whose doing it is.
+  const slow = `${FALL.replace('60ms', '1500ms')}<div id="d">d</div>`;
+  const click = 'd.addEventListener("transitionend", () => b.click());';
+  let page = await openAsking(t, `${slow}<button id="b" hx-post="/danger" hx-swap="none" hx-handrail:confirm="Really?">Danger</button>`, { scripts: ready(`${click} d.addEventListener("transitionend", () => { window.isOver = true; });`) });
+  assertOk(await act(page, { do: 'open', label: 'Go' }));
+  await page.waitForFunction(() => window.isOver);
+  assert.deepEqual([await settled(page), await page.evaluate(() => asked.map(({ sentence }) => sentence))], [[], ['Really?']]);
+  page = await open(t, `${slow}<form action="/danger" method="post"><button id="b">Send</button></form>`, { scripts: {
+    ...ready(`${click} document.addEventListener("htmx:handrail:late", ({ detail }) => { window.late = detail; });`), '/rule.js': 'htmx.handrail.use({ allow: ({ request }) => !request });' } });
+  assertOk(await act(page, { do: 'open', label: 'Go' }));
+  await page.waitForFunction(() => window.late, null, { timeout: 5000 });
+  assert.deepEqual([await page.evaluate(() => [late.code, late.request]), await settled(page)], [['needs-person', { method: 'POST', path: '/danger' }], []]);
 });
 
 const MARKED = 'hx-post="/danger" hx-swap="none" hx-trigger="boom" hx-handrail:confirm="Really?"';

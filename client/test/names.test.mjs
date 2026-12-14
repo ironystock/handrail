@@ -6,7 +6,7 @@ import { act, answer, begin, openAsking, question, result, settled } from './act
 import { controls, open, query } from './helpers.mjs';
 
 const source = readFileSync(new URL('../hx-handrail.js', import.meta.url), 'utf8');
-const read = [...new Set([...source.matchAll(/\.([a-z_]\w+)/gi)].map(([, name]) => name))];
+const read = [...new Set([...source.matchAll(/\.([a-z_]\w+)/gi)].map(([, name]) => name).concat('id', 'action', 'method', 'elements', 'title'))];
 
 /** A browser's own form. htmx 4.0.2 itself fails on one with any of the three names left out below, and on more if it is htmx's. */
 const form = (name, mark = '') => `<section aria-label="S"><form aria-label="Form ${name}" method="post" action="/${name}" ${mark}>

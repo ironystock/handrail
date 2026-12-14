@@ -1,6 +1,7 @@
 // 60-tools: snapshot and query (§7.1, §7.2), their definitions, and use() (§4.5).
 
 const QUERY_PAGE = 50;
+const FILTERS = ['text', 'row', 'section', 'kind'];
 
 /** The definitions of §7. 96-act.js adds handrail_act. */
 const TOOLS = [
@@ -49,14 +50,14 @@ function snapshot() {
 
 /** What is wrong with a query's input, or null. Nothing else checks it against the schema (§7.3). */
 function queryProblem(input) {
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) return 'The input must be an object.';
+  if (!isObject(input)) return 'The input must be an object.';
   for (const [key, value] of Object.entries(input)) {
     if (value === undefined) continue;
     if (key === 'from') {
       if (!Number.isInteger(value) || value < 0) return 'from must be a whole number, 0 or more.';
-    } else if (!['text', 'row', 'section', 'kind'].includes(key)) {
+    } else if (!FILTERS.includes(key)) {
       return `${quote(key)} is not something query accepts.`;
-    } else if (typeof value !== 'string' || isLong(value)) return `${key} must be a string of at most ${INPUT_MAX} characters.`;
+    } else if (!isName(value)) return `${key} must be a string of at most ${INPUT_MAX} characters.`;
   }
   return null;
 }
@@ -70,7 +71,7 @@ function query(given = {}) {
   const input = copyOf(given);
   const problem = queryProblem(input);
   if (problem) return { controls: [], total: 0, next: null, ...fail('bad-call', problem) };
-  const [text, row, section, kind] = ['text', 'row', 'section', 'kind'].map(key => input[key]?.trim() ? input[key] : null);
+  const [text, row, section, kind] = FILTERS.map(key => input[key]?.trim() ? input[key] : null);
   const from = input.from ?? 0;
   // For text, a row is its name. Its cells hold the labels of its controls, so one button would match them all.
   const matchesText = control => !REF.test(text.trim()) && (labelMatches(control, text, hasWords)

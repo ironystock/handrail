@@ -7,9 +7,9 @@ it names a control, what each action does, how the extension waits for htmx, whe
 published to WebMCP, and what a server can do with a request an agent caused.
 
 **This is partly built, and nothing is released.** The [client](../client/README.md) has Level 1: it reads a page (§5 to
-§7) and acts on it, with approvals (§8 to §12). It is on a branch, under review, and reviews of it have added rules that
-it is still being changed to follow (§21.1). The Go package [`hx`](../hx/hx.go) helps a server with §15. Publishing to
-WebMCP (§13) and named tools (§14) aren't built.
+§7) and acts on it, with approvals (§8 to §12). It is on a branch, under review, and its README lists
+[where it differs](../client/README.md#departures-from-the-spec) from this document. The Go package
+[`hx`](../hx/hx.go) helps a server with §15. Publishing to WebMCP (§13) and named tools (§14) aren't built.
 
 The names the maintainer has decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also
 settled, on 2026-12-13, that an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are
@@ -914,12 +914,15 @@ A **mark** is `hx-handrail:confirm`, and where it stands decides what it covers:
 
 - on a control, that control, the action it takes, and every primary request of a step that names it;
 - on a form, submitting it, the requests the form owns, and the requests its buttons own, but not those its fields
-  own. Validating a field as it is filled in doesn't ask "Send payment?";
+  own. Validating a field as it is filled in doesn't ask "Send payment?". Anything in the form that is pressed is one of
+  its buttons, such as an element with `role="button"` or an `<a>` without `href`;
 - on any other container, every request owned by an element inside it, and every native action of one except
   `set`, `open` and `close`.
 
 From those:
 
+- When a control's description carries a `confirm` (§5.6), the request that using it makes MUST be asked about, whoever
+  owns that request.
 - A **linked request** has a confirm when a mark covers it, its owner or its submitter, or when htmx would ask for it
   because `ctx.confirm` isn't empty (htmx.js:401, 567). An empty `hx-confirm=""` asks nothing, as in htmx.
 - A **direct action** is one htmx won't hold: a native link, form, button or field, an owner's `js:` code, or an

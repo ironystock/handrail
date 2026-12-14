@@ -7,8 +7,8 @@
  * - isOut: the old value is back in the field
  */
 const makeChange = ({ target, state, wanted }) => ({
-  target, state, wanted, old: state.read(), now: wanted, holds: new Set(), approvals: new Set(), isDenied: false,
-  isOut: false, isWritten: false, wasAgents: isAgents(target)
+  target, state, old: state.read(), now: wanted, holds: new Set(), approvals: new Set(), isDenied: false,
+  isOut: false, isWritten: false, wasAgents: agents.has(target)
 });
 
 /** Set the field as a person would, with the events that follow. Gives an { error } or null. */
@@ -17,8 +17,10 @@ function writeField(step, plan) {
   const { target, state, wanted } = plan;
   const change = makeChange(plan);
   step.change = change;
-  noteSet(step.call, control);
-  noteAgent(control);
+  for (const el of control.els) {
+    step.call.setFields.add(el);
+    agents.add(el);
+  }
   let error = null;
   if (target.type === 'checkbox' || target.type === 'radio') {
     target.click();

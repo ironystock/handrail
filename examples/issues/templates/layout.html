@@ -44,7 +44,7 @@
 <main>
   <p><a href="/">All issues</a></p>
   {{with .Issue}}<h1>{{ref .ID}} {{.Title}}</h1>
-  <p>{{if .Closed}}Closed{{else}}Open{{end}}. Labelled {{.Label}}. {{if .Assignee}}Assigned to {{.Assignee}}.{{else}}Nobody is assigned.{{end}}</p>
+  <p>{{if .Closed}}Closed{{else}}Open{{end}}. Labelled {{.Label}}.</p>
   <p class="body">{{if .Body}}{{.Body}}{{else}}No description.{{end}}</p>{{end}}
 </main>
 {{template "foot" .}}{{end}}

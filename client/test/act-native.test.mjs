@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, sent, without } from './helpers.mjs';
-import { act, answer, assertOk, begin, codeOf, gate, openAsking, pause, question, result, settled } from './acting.mjs';
+import { act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 /** Runs code from strings for htmx's js: attributes, which a page under script-src 'self' needs an extension for. */
 const RUN = `window.ran = 0; htmx.registerExtension('run', { init: api => api.initSecurity(null, null, function () { return () => { ran += 1; }; }) });`;
 const PAY = `<form aria-label="Pay" method="post" action="/pay" hx-handrail:confirm="Pays."><label>Amount <input name="amount" value="1"></label>

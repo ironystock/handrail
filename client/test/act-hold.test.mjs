@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, requests, sent, swap } from './helpers.mjs';
-import { act, answer, assertOk, begin, cancel, codeOf, gate, openAsking, pause, question, result, settled } from './acting.mjs';
+import { act, answer, approve, assertOk, begin, cancel, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const MARKED = '<button hx-post="/x" hx-vals=\'{"a": "1"}\' hx-target="#t" hx-handrail:confirm="Sure?">Go</button><p id="t"></p>';
-/** Runs a marked press through to a yes. */
-async function approve(page, step = press('Go')) {
-  await begin(page, step);
-  await question(page);
-  await answer(page, true);
-  return result(page);
-}
 
 const rows = names => names.map(([id, name]) => `<tr id="m${id}"><td>${name}</td><td><button hx-post="/m/${id}" hx-target="closest tr" hx-swap="outerHTML"
   hx-handrail:confirm="Removes ${name}.">Remove</button></td></tr>`).join('');
@@ -58,7 +50,8 @@ const value = page => page.inputValue('#p');
 test('§8.2 a held set: the old value comes back, and the new one after a yes, both without events', async t => {
   const page = await openAsking(t, PLAN, { scripts: { '/seen.js': 'window.seen = []; for (const n of ["input", "change"]) addEventListener(n, e => seen.push(n), true);' } });
   await begin(page, paid);
-  assert.deepEqual((await question(page)).entries, [{ label: 'Plan', name: 'plan', value: 'paid', setByAgent: true }]);
+  const asked = await question(page);
+  assert.deepEqual([asked.entries, 'value' in asked], [[{ label: 'Plan', name: 'plan', value: 'paid', setByAgent: true }], false]);
   assert.equal(await value(page), 'free');
   await answer(page, true);
   assertOk(await result(page), ['POST /plan 204']);

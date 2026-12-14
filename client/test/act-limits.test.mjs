@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { control, marks, open, query } from './helpers.mjs';
-import { act, answer, assertOk, begin, codeOf, gate, openAsking, pause, question, ready, result, settled } from './acting.mjs';
+import { act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, ready, result, settled } from './acting.mjs';
 
-const press = (label, more) => ({ do: 'press', label, ...more });
 const LONG = 'a'.repeat(1001);
 
 test('§7.3 an over-long name or text is a bad-call, and an over-long value is invalid, before any step runs', async t => {

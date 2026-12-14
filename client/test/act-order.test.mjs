@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, sent, snapshot } from './helpers.mjs';
-import { ASK, EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, question, result, settled } from './acting.mjs';
+import { ASK, EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
-const press = label => ({ do: 'press', label });
 const MARKED = '<button hx-post="/x" hx-handrail:confirm="Sure?">Go</button><button id="next" hx-post="/y" hx-swap="none">Next</button>';
 const waitingFor = async page => (await snapshot(page)).waitingFor;
 

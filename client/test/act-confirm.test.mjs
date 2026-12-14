@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, sent, snapshot, without } from './helpers.mjs';
-import { act, answer, assertOk, begin, cancel, codeOf, openAsking, pause, question, result, settled } from './acting.mjs';
+import { act, answer, assertOk, begin, cancel, codeOf, openAsking, pause, question, ready, result, settled } from './acting.mjs';
 
 const REMOVE = `<table><tr id="m1"><th scope="row">Sam</th><td><button hx-delete="/m/1?soft=1" hx-target="closest tr" hx-swap="delete"
   hx-handrail:confirm="Removes Sam.">Remove</button></td></tr></table>`;
@@ -140,6 +140,71 @@ test('§10.3 where a mark stands decides what it covers', async t => {
   assert.deepEqual(await covered('<button hx-post="/p" hx-handrail:confirm="Mine." hx-confirm="Theirs?">Go</button>', press), ['Mine. Theirs?'], 'both sentences');
   assert.deepEqual(await covered('<button hx-post="/p" hx-confirm="">Go</button>', press), [], 'an empty hx-confirm asks nothing');
   assert.deepEqual(await covered('<ul><li>Sam <button hx-post="/p" hx-handrail:confirm>Go</button></li></ul>', press), ['Press "Go" for "Sam"?'], 'an empty mark is still a mark');
+});
+
+/** A handler that says no, and what it was asked. */
+const NO = { '/no.js': 'window.asked = []; window.no = async ({ sentence }) => { asked.push(sentence); return false; };' };
+
+test('§5.6, §10.3 what is described with a confirm is asked about, whoever owns the request', async t => {
+  const form = (inner, more = '') => `<form aria-label="F" ${more} hx-handrail:confirm="Sure?">${inner}</form>`;
+  const section = inner => `<section hx-handrail:confirm="Sure?">${inner}</section>`;
+  const PAY = 'hx-post="/pay" hx-swap="none"';
+  const go = { do: 'press', label: 'Go' };
+  const cases = [
+    // A link without an address is one of the form's buttons.
+    [form(`<a role="button" ${PAY}>Go</a>`), go],
+    [form(`<a ${PAY}>Go</a>`), go],
+    [form(`<span role="button" ${PAY}>Go</span>`), go],
+    // A button inside a link whose request htmx makes.
+    [form(`<a href="/leave" ${PAY}><span role="button">Go</span></a>`), go],
+    [form(`<a href="/leave" ${PAY}><button type="button">Go</button></a>`), go],
+    // A control inside a button of the marked form.
+    [`${form('', 'id="f"')}<button type="button" form="f" aria-label="B"><span role="button" ${PAY}>Go</span></button>`, go],
+    // A button in a marked container, when the request belongs to something outside the container.
+    [`<form ${PAY} hx-trigger="click">${section('<button type="button">Go</button>')}</form>`, go],
+    [`<form ${PAY} hx-trigger="reset">${section('<button type="reset">Go</button>')}</form>`, go],
+    [`${section('<label role="button" for="b">Go</label>')}<button type="button" id="b" aria-label="B" ${PAY}>b</button>`, go],
+    [`${section('<label role="button" for="b">Go</label>')}<input type="checkbox" id="b" aria-label="B" ${PAY}>`, go],
+    [`<details ${PAY} hx-trigger="toggle"><summary>${section('<span role="button">Go</span>')}</summary>x</details>`, go],
+    // Half of a radio group.
+    [`<fieldset><legend>Go</legend>${section('<input type="radio" name="r" value="a">')}<input type="radio" name="r" value="b" ${PAY}></fieldset>`, { do: 'set', label: 'Go', value: 'b' }]
+  ];
+  for (const [html, step] of cases) {
+    const page = await open(t, html, { scripts: NO });
+    const described = (await snapshot(page)).controls.find(one => one.label === 'Go' && one.do.includes(step.do));
+    assert.equal(described.confirm, 'Sure?', html);
+    assert.equal(codeOf(await act(page, step)), 'needs-person/not-done', html);
+    await page.evaluate(() => htmx.handrail.use({ confirm: window.no }));
+    assert.equal(codeOf(await act(page, step)), 'declined/not-done', html);
+    assert.deepEqual([await page.evaluate(() => window.asked), await settled(page)], [['Sure?'], []], html);
+  }
+});
+
+test('§10.3 … also when a script of the step clicks it, and a form\'s mark still doesn\'t cover its links and fields', async t => {
+  const PAY = 'hx-post="/pay" hx-swap="none"';
+  const clicked = async html => {
+    const page = await open(t, `<button type="button" id="go">Go</button>${html}`, { scripts: { ...NO, ...ready('htmx.handrail.use({ confirm: window.no }); go.onclick = () => x.click();') }, routes: { '/leave': 'left' } });
+    return [codeOf(await act(page, { do: 'press', label: 'Go' })), await page.evaluate(() => window.asked), await settled(page)];
+  };
+  assert.deepEqual(await clicked(`<form hx-handrail:confirm="Sure?"><a id="x" role="button" ${PAY}>X</a></form>`), ['declined/not-done', ['Sure?'], []]);
+  // Nothing would ask about the request of this one, so the click is stopped.
+  assert.deepEqual(await clicked(`<form id="f" hx-handrail:confirm="Sure?"></form><button type="button" form="f"><span id="x" role="button" ${PAY}>X</span></button>`), ['needs-person/not-done', [], []]);
+  assert.deepEqual(await clicked(`<form hx-handrail:confirm="Sure?"><a id="x" href="/leave" ${PAY}>X</a></form>`), ['ok', [], ['POST /pay']]);
+  const section = inner => `<section hx-handrail:confirm="Sure?">${inner}</section>`;
+  const asked = async (html, step, yes, options) => {
+    const page = await open(t, html, { scripts: NO, ...options });
+    await page.evaluate(is => htmx.handrail.use({ confirm: async about => (await window.no(about), is) }), yes);
+    await act(page, step);
+    return [await page.evaluate(() => window.asked), await settled(page)];
+  };
+  const go = { do: 'press', label: 'Go' };
+  assert.deepEqual(await asked(`<form ${PAY} hx-trigger="change">${section('<label>Name <input name="n" hx-post="/check" hx-swap="none"></label>')}</form>`, { do: 'set', label: 'Name', value: 'x' }, false),
+    [['Sure?'], ['POST /pay n=x']], 'a set makes only the field\'s own request');
+  assert.deepEqual(await asked(`${section(`<button id="b" type="button" ${PAY}>Go</button>`)}<p hx-post="/other" hx-swap="none" hx-trigger="click from:#b"></p>`, go, false),
+    [['Sure?'], ['POST /other']], 'what another element makes of the press isn\'t in the container');
+  let count = 0;
+  assert.deepEqual(await asked(`<form ${PAY} hx-trigger="click, more from:body">${section('<button type="button">Go</button>')}</form>`, go, true,
+    { routes: { '/pay': () => ({ headers: count++ ? {} : { 'HX-Trigger': 'more' } }) } }), [['Sure?'], ['POST /pay', 'POST /pay']], 'and neither is a request that follows');
 });
 
 test('§10.3 a mark that a swap adds is read at the time', async t => {
