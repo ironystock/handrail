@@ -302,7 +302,8 @@ A `ref` is `h`, a number, a hyphen and four characters the client picks at rando
 - A ref names a control **as it was described**. Its fingerprint is the element with its kind, label, row name, row
   element `id`, form-control name, a button's `value`, `href`, request method, full request URL, and `hx-vals` as
   written. Two submit buttons can differ only in the `value` they send, and two links within the page only in `href`.
-  For a control in a row, it also has the names and values of the hidden inputs that the control's own form would send.
+  For a control in a row, it also has the names and values of the hidden inputs that the control's own form would send,
+  except those in another row.
 - If any of those has changed since the ref was issued, using the ref MUST fail as `changed` and return the current
   description with its new ref.
 - The reason is htmx's morph. It matches an element without an `id` by tag name (htmx.js:2136-2137, 2154-2161), so
@@ -363,12 +364,12 @@ seen" time changes. Two rows that differ only in that look the same to a ref, so
 - `request` omits the query string because query strings can carry tokens. It is present for a field or a `<select>`
   that makes its own request, as well as for buttons, links and forms. An element with `hx-ws:send` has none, because
   its message isn't an HTTP request.
-- `invalid` is `true` when the field fails constraint validation or has `aria-invalid="true"`. A secret checkbox or radio
-  group never has it, because it would reveal the state (§10.2).
+- `invalid` is `true` when the field fails constraint validation or has `aria-invalid="true"`. A secret field
+  never has it, and so never has a `problem`, because either would say something about its value (§10.2).
 - In a choice that isn't secret, an option under a secret mark is listed without its label and value.
 - `problem` is the text that `aria-errormessage` points to, else `aria-describedby`, else the browser's
   `validationMessage`, cut at 200 characters. Inline messages in a 422 response often appear nowhere else an agent
-  can read. For a secret field it is always `"Not accepted."`, because a message can quote the value.
+  can read.
 - `busy` is `true` while the control's request queue is occupied (§9.2).
 
 ## 6. Addressing (Level 1)
@@ -474,8 +475,8 @@ It returns `{ controls, total, next }`, where `next` is the `from` value for the
 - `text` searches labels, row names and options, not every cell of a row. The cells hold the labels of the row's
   controls, so one button's label would match them all. `row` does search the cells (§5.4). The options of a secret
   control aren't searched, because a match would confirm a guess (§10.2).
-- Input that doesn't fit the schema returns no controls and an `error` with the code `bad-call` (§11.2), not an
-  exception. Input that is too long or can't be read gives `invalid` in the same way (§7.3).
+- Input that doesn't fit the schema, is too long or can't be read (§7.3) returns no controls and an `error` with the
+  code `bad-call` (§11.2), not an exception.
 - The client normalizes each searched text (§6.2) once for a search, not once for each control.
 
 `snapshot` and `query` MUST NOT change the page, so they don't join the queue in §10.5.
@@ -536,10 +537,10 @@ It returns `{ controls, total, next }`, where `next` is the `from` value for the
   another name (§6.1), or a `set` without a `value`. This is the only check there is: neither the WebMCP polyfill nor
   Edge's flagged implementation tested the input against the schema (§21.1).
 - The client MUST copy the input once, before anything else reads it. Input that can't be copied, such as an object with
-  a getter, a proxy or a `toString` that throws, gives `invalid`. It MUST NOT make `snapshot`, `query`, `act` or `call`
+  a getter, a proxy or a `toString` that throws, gives `bad-call`. It MUST NOT make `snapshot`, `query`, `act` or `call`
   throw.
-- A string of more than 1,000 characters fails as `invalid`, before any step runs. For the `value` of a `set` the limit
-  is 10,000. Otherwise one call could freeze the page.
+- A string of more than 1,000 characters fails as `bad-call`, before any step runs. The `value` of a `set` may have
+  10,000, and a longer one fails as `invalid`. Otherwise one call could freeze the page.
 - Steps run in order, and the client MUST stop at the first failure.
 - The client MUST NOT try to undo earlier steps.
 
@@ -1058,9 +1059,14 @@ request that follows from it is held and asked about on its own.
   `not-done` unless something else was sent.
 - The client MUST also prevent a click that the step causes on another control, if a confirm mark covers that control and
   the click wasn't judged.
-- A link to a fragment in the same document is exempt, because htmx lets those through on purpose (htmx.js:729-731). A
-  page listener that stops propagation can hide an event from the guard, so it is a second line of defence, not a
-  guarantee.
+- A page script's `form.submit()` fires no `submit` event, and a listener that calls `stopImmediatePropagation()` can
+  hide a `submit` or a click. Where the browser has the Navigation API's `sourceElement`, the client MUST judge these in
+  the `navigate` event, by the same rule. It sees none that go to another tab or frame. Without that API it can't stop
+  them, so the guard is a second line of defence, not a guarantee.
+- After a confirm was answered, the client MUST compare a native form's entries again when the form is submitted, and,
+  with that API, once more as the browser leaves. A difference fails as `changed`. When `allow` alone permitted the form,
+  only the method and URL count.
+- A link to a fragment in the same document is exempt, because htmx lets those through on purpose (htmx.js:729-731).
 
 #### What confirm doesn't cover
 
@@ -1069,9 +1075,10 @@ without a mark:
 
 - **A page script that sends its own request,** with `fetch()` or any other API, in response to a step. It isn't linked,
   held, waited for or put to `allow`, and it has no header.
-- **A page script that calls `form.submit()`.** It fires no `submit` event, so the guard doesn't see it. For example, a
-  native `<select onchange="this.form.submit()">` in a marked form submits without asking. Authors MUST put the mark on
-  that field itself.
+- **A page script that calls `form.submit()`, where the client can't stop it:** into another tab or frame, or in a
+  browser without the Navigation API's `sourceElement`. Elsewhere it is stopped, not asked about. A native
+  `<select onchange="this.form.submit()">` in a marked form therefore fails as `needs-person`, or submits without asking.
+  For a person to be asked, authors MUST put the mark on that field, and not on the form.
 - **A page script that navigates by setting `location`.** The result doesn't report it as `navigating` either.
 - **A request that isn't linked:** the exceptions in §9.1, and an event that an `HX-Trigger` fires when an event stream
   ends. So a page script's own timer that runs out more than a second after the step ended escapes a mark.
@@ -1082,8 +1089,8 @@ And where there is a question, the answer covers less than it may seem:
 
 - The person isn't shown an unticked checkbox, or the value of an entry that is withheld as secret (§10.2).
 - An `hx-ws:send` message is asked about before dispatch. It can't be held, so what is sent isn't shown or compared.
-- For a native form, the guard compares the form, the button, the method and the URL when the browser submits. It doesn't
-  compare the values again, so a listener for `submit` or `formdata` can still change them.
+- What a `formdata` listener changes in a native form only as the browser leaves goes unseen without the Navigation API's
+  `sourceElement`, and on a page that isn't UTF-8.
 - What the page's own listeners did before the question has been done. `declined` doesn't undo it.
 - An extension or script that works around the client's checks, as steps 5 and 6 say, can still change a request.
 
@@ -1239,7 +1246,7 @@ If a step made several primary requests and any of them succeeded, a failure's `
 
 | Code | When | `outcome` | What the agent should do |
 |---|---|---|---|
-| `bad-call` | the call doesn't match the schema or the rules in §6.1 and §8 | not-done | fix the call |
+| `bad-call` | the call doesn't match the schema or the rules in §6.1, §7.3 and §8, or can't be read | not-done | fix the call |
 | `busy` | a person, or an `allow`, is deciding about something else, or 20 calls are already waiting | not-done | wait for the answer, then try again |
 | `not-found` | no control matches | not-done | use a near match's ref, or `query` |
 | `ambiguous` | several match | not-done | add `row` or `section`, or use a candidate's ref |
@@ -1248,7 +1255,7 @@ If a step made several primary requests and any of them succeeded, a failure's `
 | `unreachable` | it is inert or behind a modal dialog | not-done | deal with the named dialog first |
 | `disabled` | it is disabled or read-only | not-done | look for what enables it |
 | `unsupported` | the verb doesn't apply | not-done | use a verb in `do` |
-| `invalid` | the value or the form fails validation, or the input is too long or can't be read (§7.3) | not-done | correct the `fields` |
+| `invalid` | the value or the form fails validation, or the `value` of a `set` is too long (§7.3) | not-done | correct the `fields` |
 | `rejected` | the browser changed the value written | not-done | use the field's format |
 | `refused` | `allow`, the page or another extension said no | not-done | stop, and tell the person |
 | `needs-person` | a person must act or approve, and hasn't | not-done, unless another request of the step was sent (§10.3) | ask the person; look for no other way |
@@ -1511,8 +1518,9 @@ Vary: HX-Handrail
   the hidden confirm UI and `busy` keep an agent from approving its own step through handrail. An agent that can click in
   the browser by other means can still press the button. So can a page script.
 - **What approvals miss.** A mark isn't a barrier around an action. A page script that answers a step with its own
-  `fetch()`, `form.submit()` or a longer timer acts without a question (§10.3). Authors MUST NOT rely on a mark for an
-  action that such a script takes, and the server MUST authorize every request whatever the page asked (§15.1).
+  `fetch()`, a longer timer, or a `form.submit()` that the client can't see acts without a question (§10.3). Authors MUST
+  NOT rely on a mark for an action that such a script takes, and the server MUST authorize every request whatever the
+  page asked (§15.1).
 - **What `allow` misses.** It judges steps, linked requests and native actions. It isn't asked about what page scripts
   send themselves, nor about a request that a script makes an unmarked element send after its own `await` or timer
   (§9.1).
@@ -1728,23 +1736,12 @@ parts of the design:
 - view transitions, and holds longer than 65 seconds;
 - whether an extension that re-encodes bodies does so in `htmx:before:request`. The comparison in §10.3 would then fail
   every approved request it touches as `changed`;
-- a `<details>` that opens and closes in one dispatch. It has no `beforetoggle`, so §9.1 may miss its `toggle`;
-- whether any event lets the client stop `form.submit()` (§10.3).
+- a `<details>` that opens and closes in one dispatch. It has no `beforetoggle`, so §9.1 may miss its `toggle`.
 
-The client has its own browser tests. They cover `hx-disable` timing, multipart bodies, the linking and state-change
-rules in §9.1, the cancelled poll in §8.2, the row check in §10.3 and the `pageshow` rule in §9.6, as they were in the
-first client. They passed in Edge and in Playwright's Chromium on 2026-12-13
-([client README](../client/README.md#build-and-test)).
-
-**Newer than the client, and untested.** Two reviews of the first client, on 2026-12-13, added or changed these rules.
-The client is being changed to follow them, so it can still differ:
-
-- acting: what a click activates (§8.1); secret checkboxes and radio buttons (§8.2, §8.7, §10.2); later events, delayed
-  triggers, rule 5 and a person's `change` (§9.1); `no-request` (§9.3); the guard on every dispatch, `hx-ws:send`,
-  `setByAgent` and the text of a question (§10.3); a foreign origin under a secret mark (§10.2); pauses and the length of
-  the queue (§10.5); the message of an `http` error (§11.2); copying and limiting input (§7.3);
-- reading: names of rows with only a link (§5.4); forgetting refs, hidden inputs in a row, and twins (§5.5); `name` for a
-  field without a label (§5.6); what `not-found` says about a row or section (§6.2).
+The client has its own browser tests. Besides its rules of §5 to §12, they cover `hx-disable` timing, multipart bodies,
+the cancelled poll in §8.2, the `pageshow` rule in §9.6, and stopping `form.submit()` in the `navigate` event (§10.3).
+They passed in Edge and in Playwright's Chromium on 2026-12-14. Where the client still differs from this document, its
+README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
 
 Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with
 several modal dialogs open, a top one that can't be hit, such as one with `pointer-events: none`, can be mistaken for

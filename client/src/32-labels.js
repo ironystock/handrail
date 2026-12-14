@@ -5,17 +5,17 @@
  * mark itself keeps its name, because the author wrote both on it.
  */
 function namingAttribute(el, name) {
-  return markedBy(el.parentElement, 'secret') ? '' : clean(el.getAttribute(name));
+  return markedBy(domOf(el).parentElement, 'secret') ? '' : clean(domOf(el).getAttribute(name));
 }
 
 function idList(el, attribute) {
-  return (el.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean)
+  return (domOf(el).getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean)
     .map(id => document.getElementById(id)).filter(Boolean);
 }
 
 function labelledBy(el) {
   return clean(idList(el, 'aria-labelledby').map(target =>
-    (isUnreadable(target) ? '' : clean(target.getAttribute('aria-label'))) || readText(target)).join(' '));
+    (isUnreadable(target) ? '' : clean(domOf(target).getAttribute('aria-label'))) || readText(target)).join(' '));
 }
 
 function labelElements(el) {
@@ -32,9 +32,9 @@ function regionLabel(el) {
 
 /** The element that names a radio group: the nearest fieldset or radiogroup around all its buttons. */
 function groupBox(els) {
-  let box = els[0].parentElement?.closest('fieldset,[role="radiogroup"]');
-  while (box && !els.every(el => box.contains(el))) box = box.parentElement?.closest('fieldset,[role="radiogroup"]');
-  return box ?? null;
+  let box = around(els[0], 'fieldset,[role="radiogroup"]');
+  while (box && !els.every(el => domOf(box).contains(el))) box = around(box, 'fieldset,[role="radiogroup"]');
+  return box;
 }
 
 function ownText(el) {
@@ -53,7 +53,7 @@ function ownText(el) {
 
 /** The label of one element: a control that isn't a radio group, or one radio button. */
 function elementLabel(el) {
-  if (el.localName === 'form' || el.localName === 'dialog') return regionLabel(el);
+  if (['form', 'dialog'].includes(domOf(el).localName)) return regionLabel(el);
   return labelledBy(el)
     || namingAttribute(el, 'aria-label')
     || labelElements(el)

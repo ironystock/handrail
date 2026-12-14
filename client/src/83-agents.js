@@ -26,6 +26,6 @@ function forgetAgent(el) {
 onStart(() => window.addEventListener('reset', event => {
   if (agentNames.size === 0) return;
   setTimeout(() => { // a listener may still cancel it
-    if (!event.defaultPrevented) for (const el of event.target.elements ?? []) forgetAgent(el);
+    if (!event.defaultPrevented) for (const el of domOf(event.target).elements ?? []) forgetAgent(el);
   });
 }, true));

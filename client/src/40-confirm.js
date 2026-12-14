@@ -15,9 +15,9 @@ function plainSentence(control, verb = control.verbs[0]) {
 const isPressable = ({ kind }) => kind === 'button' || kind === 'action' || kind.startsWith('role-');
 
 function nearestMarkedContainer(el) {
-  let at = markedBy(el.parentElement, 'confirm');
-  while (at?.localName === 'form') at = markedBy(at.parentElement, 'confirm');
-  return at ?? null;
+  let at = markedBy(domOf(el).parentElement, 'confirm');
+  while (at instanceof HTMLFormElement) at = markedBy(domOf(at).parentElement, 'confirm');
+  return at;
 }
 
 /**
@@ -34,7 +34,7 @@ function confirmMark(control) {
 
   let form = kind === 'form' ? el : null;
   if (isPressable(control) && (request || isSubmitButton(acted ?? el))) {
-    form = formOf(acted ?? el) ?? (acted ?? el).closest('form');
+    form = formOf(acted ?? el) ?? domOf(acted ?? el).closest('form');
     if (acted && isField(acted)) form = null; // its form doesn't cover a field's own request
   }
   if (form && hasMark(form, 'confirm')) return form;

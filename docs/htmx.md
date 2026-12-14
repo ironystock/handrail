@@ -5,7 +5,7 @@
 | Part | State |
 |---|---|
 | Go server helpers (`hx/`) and the example page (`examples/issues`) | built, on a branch, under review |
-| The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on a branch, under review. Its [README](../client/README.md) lists its limits and where it differs from the spec. Some rules in this guide are newer than it (spec §21.1) |
+| The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on a branch, under review. Its [README](../client/README.md) lists its limits and where it differs from the spec |
 | Publishing to WebMCP and named tools (`hx-handrail:tool`) | not built |
 | npm package, CDN file | not published |
 
@@ -45,7 +45,8 @@ everyone should be asked.
 
 - Write the confirm sentence for the person who will read it, and say what happens.
 - A mark on a form covers submitting it, but not requests that its fields make on their own.
-- If a field's script submits the form, put the mark on that field too.
+- If a field's script submits the form, put the mark on that field and not on the form. With one on the form, the agent
+  is stopped and the person isn't asked.
 - An agent can't set a checkbox or radio button that is under `hx-handrail:secret`. It has to ask the person.
 - `hidden` isn't access control: the element is still in the page, so the server must check every request.
 - handrail doesn't read UI SDK's `data-agent-*` attributes.
@@ -111,7 +112,9 @@ htmx.handrail?.use({
 
 A mark is not a wall around an action. These go ahead without a question of their own:
 
-- a page script that sends its own `fetch()`, or calls `form.submit()`, because an agent pressed or set something;
+- a page script that sends its own `fetch()` because an agent pressed or set something;
+- a page script that calls `form.submit()` into another tab or frame, or in a browser without the Navigation API's
+  `sourceElement`. Elsewhere handrail stops it if the form is marked or you have set `allow`;
 - a page script that makes a marked element send its request by a timer, more than a second after the step ended;
 - for an element without a mark or `hx-confirm`, a request that a script makes it send after an `await` or a timer. Your
   `allow` isn't asked about it either.

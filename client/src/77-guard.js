@@ -107,8 +107,8 @@ function lookLast(event, look) {
     look();
   };
   for (const at of event.composedPath()) {
-    if (at !== window) at.addEventListener(event.type, check, { capture: true, signal: done.signal });
-    at.addEventListener(event.type, check, { signal: done.signal });
+    if (at !== window) domOf(at).addEventListener(event.type, check, { capture: true, signal: done.signal });
+    domOf(at).addEventListener(event.type, check, { signal: done.signal });
   }
   setTimeout(() => done.abort());
 }
@@ -129,7 +129,7 @@ function guardClick(event, cause) {
   if (link) departures.delete(link);
   if (!cause && recentSteps.size === 0) return null;
   const page = makePage();
-  const used = [...new Set([target.closest(candidateSelector()), at])].filter(Boolean).map(page.controlOf);
+  const used = [...new Set([domOf(target).closest(candidateSelector()), at])].filter(Boolean).map(page.controlOf);
   cause ??= used.some(control => confirmMark(control)) ? lateCause(event) : null;
   if (!cause) return null;
   const isOwn = !cause.followUp && cause.step.clicks.delete(target);

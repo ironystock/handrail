@@ -3,7 +3,7 @@
 /** The form whose mark covers a request of owner's: for the form itself and what is in it, but not for its fields. */
 function coveringForm(owner) {
   if (isField(owner) || owner.localName === 'a') return null;
-  const form = owner.localName === 'form' ? owner : formOf(owner) ?? owner.closest('form');
+  const form = formOf(owner) ?? domOf(owner).closest('form');
   return form && hasMark(form, 'confirm') ? form : null;
 }
 
@@ -65,8 +65,8 @@ function plainWords({ do: verb, control, value }) {
  * row, and the answer then lands there (§10.3 step 3).
  */
 function placeOf(el) {
-  if (!(el instanceof Element) || !el.isConnected) return null;
-  const row = el.closest(ROW);
+  if (!(el instanceof Element) || !domOf(el).isConnected) return null;
+  const row = domOf(el).closest(ROW);
   if (!row) return 'no row';
   const { id, name } = readRow(row);
   return JSON.stringify([id, name]);

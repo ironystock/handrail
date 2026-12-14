@@ -99,6 +99,21 @@ test('§6.2 not-found: near matches, those by words first, at most 10', async t 
   assert.equal((await resolve(page, { do: 'press', label: 'zzz' })).error.near.length, 0);
 });
 
+test('§6.2 not-found says when only the row or section was wrong, and nothing of a hidden one', async t => {
+  const page = await open(t, `<table><tr><th scope="row">Kim</th><td><button>Remove</button></td></tr>
+    <tr><th scope="row">Sam</th><td><button hx-handrail:hidden>Remove</button><button hx-handrail:hidden>Ban</button></td></tr></table>`, { exposed: true });
+  const message = async step => {
+    const { error } = await resolve(page, { do: 'press', label: 'Remove', ...step });
+    assert.equal(error.code, 'not-found');
+    return error.message;
+  };
+  assert.match(await message({ row: 'Jo' }), /"Remove" matches, but not in that row\./);
+  assert.match(await message({ row: 'Kim', section: 'Staff' }), /not in that row and section\./);
+  assert.equal(await message({ row: 'Sam' }), await message({ row: 'Jo' }));
+  assert.match(await message({ label: 'Ban', row: 'Jo' }), /^No control matches/);
+  assert.match(await message({ label: 'Ban', row: 'Sam' }), /^No control matches/);
+});
+
 test('§6.2 not-found names closed details and unselected tabs, and opens nothing', async t => {
   const page = await open(t, `<details id="d"><summary>Advanced</summary><button>Reset keys</button></details>
     <details open><summary>Basics</summary></details>

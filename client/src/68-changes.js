@@ -11,7 +11,7 @@ const expectedEvents = new Set();
 function isOpen(el) {
   if (el.open === true) return true;
   try {
-    return el.matches(':popover-open');
+    return domOf(el).matches(':popover-open');
   } catch {
     return false;
   }
@@ -54,7 +54,7 @@ function expectEvent(el, name, cause, waits, ms = CHANGE_WAIT) {
   if (waits) cause.step.coming.add(expected);
   const over = () => {
     clearTimeout(timer);
-    el.removeEventListener(name, arrived, true);
+    domOf(el).removeEventListener(name, arrived, true);
     expectedEvents.delete(expected);
     if (cause.step.coming.delete(expected)) changed();
   };
@@ -66,7 +66,7 @@ function expectEvent(el, name, cause, waits, ms = CHANGE_WAIT) {
     setTimeout(over); // after the page's own listeners have run
   };
   const timer = setTimeout(over, timerMs(ms));
-  el.addEventListener(name, arrived, true);
+  domOf(el).addEventListener(name, arrived, true);
 }
 
 /** The cause of an event that a state change was going to send, or null. */

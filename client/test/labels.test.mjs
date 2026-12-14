@@ -63,10 +63,11 @@ test('§5.3 whitespace, control and direction characters, block boundaries, and 
   assert.deepEqual(await labels(page), ['Save now', 'abcde', 'One Two', 'Save', `${'y'.repeat(119)}\u{1F600}`]);
 });
 
-test('§5.4 the row name: th scope=row, else the first cell without a control, else the text without controls', async t => {
+test('§5.4 the row name: th scope=row, else the first cell with no control but a link, else the text without controls', async t => {
   const page = await open(t, `<table>
       <tr id="r1"><td>7</td><th scope="row">Sam Example</th><td><button>a</button></td></tr>
-      <tr><td><input type="checkbox" aria-label="b"></td><td></td><td>Alex Example</td><td>editor</td></tr></table>
+      <tr><td><input type="checkbox" aria-label="b"></td><td></td><td>Alex Example</td><td>editor</td></tr>
+      <tr><td><button>k</button></td><td><a href="/4">Issue 4</a></td><td>open</td></tr></table>
     <ul><li>Milk <button>c</button> 2 litres</li><li><a href="/">d</a></li></ul>
     <ul><li><form hx-post="/x">Bread <button>h</button></form></li>
       <li><details open><summary>i</summary>Eggs <button>j</button></details></li></ul>
@@ -75,7 +76,7 @@ test('§5.4 the row name: th scope=row, else the first cell without a control, e
     <button>g</button>`);
   const rows = Object.fromEntries((await controls(page)).map(c => [c.label, c.row]));
   assert.deepEqual(rows, { a: 'Sam Example', b: 'Alex Example', c: 'Milk 2 litres', d: undefined, e: 'Post', f: 'Jo',
-    g: undefined, h: 'Bread', i: 'Eggs', j: 'Eggs', null: 'Bread' });
+    g: undefined, h: 'Bread', i: 'Eggs', j: 'Eggs', k: 'Issue 4', 'Issue 4': 'Issue 4', null: 'Bread' });
 });
 
 test('§5.4 row names leave out hidden and secret text, and are cut at 80', async t => {
@@ -100,6 +101,19 @@ test('§5.4 the section: the nearest labelled region, else the closest heading b
   const sections = Object.fromEntries((await controls(page)).filter(c => c.kind === 'button').map(c => [c.label, c.section]));
   assert.deepEqual(sections, { a: 'Members', b: 'Access', c: 'Members', d: 'Side', e: 'Billing', f: 'Billing',
     g: 'In a header', h: undefined, i: 'Edit' });
+});
+
+test('§5.4 on a page of 1,000 cards, finding the sections doesn\'t look at every heading for every control', async t => {
+  const page = await open(t, Array.from({ length: 1000 }, (_, n) => `<div><h3>Card ${n}</h3><button>Open ${n}</button></div>`).join(''));
+  await page.evaluate(() => {
+    const { compareDocumentPosition } = Node.prototype;
+    window.compared = 0;
+    Node.prototype.compareDocumentPosition = function (other) { window.compared += 1; return compareDocumentPosition.call(this, other); };
+  });
+  const found = await page.evaluate(() => htmx.handrail.query({ section: 'Card 998' }).controls.map(c => c.label));
+  assert.deepEqual(found, ['Open 998']);
+  const compared = await page.evaluate(() => window.compared);
+  assert.ok(compared < 20000, `${compared} comparisons`);
 });
 
 test('§5.4 sections leave out hidden and secret text', async t => {

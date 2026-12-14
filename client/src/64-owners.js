@@ -68,13 +68,13 @@ function hears(spec, owner, name, start) {
   if (eventName(spec) !== name) return false;
   if (spec.from === 'self' && start !== owner) return false;
   try { // start can be window, which has neither
-    if (spec.from === 'outside' && owner.contains(start)) return false;
-    if (spec.target && !start.matches(spec.target)) return false;
+    if (spec.from === 'outside' && domOf(owner).contains(start)) return false;
+    if (spec.target && !domOf(start).matches(spec.target)) return false;
   } catch {
     return false;
   }
   return (spec.listeners ?? []).some(({ fromElt, capture }) => fromElt === start
-    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(fromElt.contains?.(start))))));
+    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(domOf(fromElt).contains?.(start))))));
 }
 
 /** The likely owners of requests that a step makes: [{ owner, specs }]. */

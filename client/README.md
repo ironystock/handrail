@@ -80,16 +80,14 @@ Reading:
 
 - **§4.3** `:append` spellings of a mark count, and so does the colon when a `metaCharacter` is set.
 - **§5.3** An element that isn't rendered still gives its text when it is a label or is named by `aria-labelledby`.
-- **§5.4** A row's name never comes from a cell that holds a link, unless it is `th[scope="row"]`. The spec now allows
-  it, and the client hasn't caught up. A heading also counts when its container is reached through `<header>` or
-  `<hgroup>`. A row's own form is not treated as a control when its text is read.
+- **§5.4** A heading also counts when its container is reached through `<header>` or `<hgroup>`. A row's own form is not
+  treated as a control when its text is read.
 - **§5.6** `problem` uses only text that is showing. Options with the `hidden` attribute or mark are left out, and
   `value` is absent when the chosen option is marked hidden. Under a secret mark, `confirm` is the client's own
   sentence, because the page's could hold the secret. The person is still shown the page's.
 
 Acting:
 
-- **§7.3** Over-long input, and input that can't be read, is `bad-call`. Only an over-long `value` of a `set` is `invalid`.
 - **§8.2** A toggle that the page turns back is `refused`.
 - **§8** A `value` or `state` on a verb that takes none is `bad-call`. `expect` with `absent` holds for a ref that is
   `gone`.
@@ -106,11 +104,8 @@ Acting:
   `[secret]`.
 - **§10.1** The words of a mark in a hidden region are shown to the person. The agent gets the client's own sentence.
 - **§10.3** A mark on a form covers neither its fields' requests nor those of links inside it.
-- **§10.3** After a yes, a native form's entries are compared again as it is submitted and as the browser leaves, and a
-  difference is `changed`. A permission from `allow` alone covers the method and address, not the entries.
 - **§10.3** A yes for a native form also covers one `form.submit()` of it by the page, at once or later, in place of the
   submit that was judged.
-- **§10.3** `form.submit()` is stopped through the `navigate` event, where the browser has it.
 - **§10.3** A WebSocket message is asked about only when the control or what covers it has the mark. A sender elsewhere
   with a mark of its own is stopped as `needs-person`.
 - **§10.3** A field that isn't sent never lends its label, but if it is secret it still hides the values of its name.

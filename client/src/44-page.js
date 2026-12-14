@@ -18,7 +18,7 @@ function readPage() {
 
 /** A page whose controls haven't been collected: enough to look at one element with controlOf. */
 function makePage(modal = null) {
-  const page = { rows: new Map(), modal, all: [], listed: [] };
+  const page = { rows: new Map(), hiddenIn: new Map(), modal, all: [], listed: [] };
   lazy(page, 'headings', () => [...document.querySelectorAll(HEADING)]);
   lazy(page, 'defaults', readDefaultButtons);
   lazy(page, 'prints', countPrints);

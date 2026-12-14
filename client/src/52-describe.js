@@ -15,8 +15,10 @@ function describeShort(control) {
 function describe(control, { optionText = null } = {}) {
   const { el, kind } = control;
   const out = describeShort(control);
+  const name = control.label === null && isFieldKind(control) && cut(clean(el.getAttribute('name')), LABEL_MAX);
+  if (name) out.name = name;
   out.do = [...control.verbs];
-  // Its default button can't be named, so submitting fails as not-found (§8.5).
+  // It can't be submitted without its default button, which an agent may not use (§8.5).
   if (kind === 'form' && hasHiddenSubmitter(control)) out.do = [];
   if (control.acted && isHidden(control.acted.el)) out.do = [];
   if (kind === 'text') out.type = el.localName === 'textarea' ? 'textarea' : el.type;
@@ -96,9 +98,9 @@ function describeOptions(control, optionText) {
   return out;
 }
 
-const isTrue = (el, attribute) => el.getAttribute(attribute)?.toLowerCase() === 'true';
+const isTrue = (el, attribute) => domOf(el).getAttribute(attribute)?.toLowerCase() === 'true';
 
-const isDisabled = el => el.matches(':disabled') || isTrue(el, 'aria-disabled');
+const isDisabled = el => domOf(el).matches(':disabled') || isTrue(el, 'aria-disabled');
 
 function isInvalid(el) {
   return isTrue(el, 'aria-invalid') || (el.matches(FIELDS) && el.willValidate && !el.validity.valid);
@@ -136,7 +138,7 @@ function liveMessages() {
   const selector = '[role="status"],[role="alert"],[aria-live]:not([aria-live="off" i])';
   const messages = [];
   for (const region of document.querySelectorAll(selector)) {
-    if (region.parentElement?.closest(selector)) continue;
+    if (around(region, selector)) continue;
     const text = readText(region, { visible: true });
     if (text) messages.push(cut(text, MESSAGE_MAX));
     if (messages.length === MESSAGES_MAX) break;

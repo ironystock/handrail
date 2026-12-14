@@ -36,7 +36,7 @@ function outcomeOf(link) {
   }
   if (hasFailed) return failure('not-shown', 'done', 'The server accepted it, but the page couldn\'t show the answer.');
   if (isStream(ctx)) return success('streaming');
-  if (status === 'issuing' && !ctx.keepIndicators && ctx.target?.isConnected === false) return success('detached');
+  if (status === 'issuing' && !ctx.keepIndicators && domOf(ctx.target)?.isConnected === false) return success('detached');
   if (ctx.keepIndicators && hx?.location) return success(link.detached ? 'detached' : null);
   if (status !== 'swapped' || swap?.defaultPrevented || swap?.detail.cancelled) return success('not-swapped');
   return success(link.detached ? 'detached' : null);

@@ -18,6 +18,7 @@ members.internals = {
   /** act as it will be called for a browser's agent. Level 2 isn't built, so nothing else can do this. */
   actAs: (via, input, options) => startCall(input, options?.signal, via),
   normalize,
+  countRefs: () => entries.size,
   settings,
   later
 };

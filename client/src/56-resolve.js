@@ -127,7 +127,8 @@ function blockedByModal({ modal, controlOf }) {
  * has the closed <details> and unselected tabs that might hold it. Hidden controls are in neither, and nothing here
  * says that one exists (§10.1).
  */
-function notFound({ label }, page) {
+function notFound(step, page) {
+  const { label } = step;
   const wanted = new Set(normalize(label).split(' ').filter(Boolean));
   const near = page.listed.map(control => {
     if (control.label === null) return { control, rank: 0 };
@@ -136,9 +137,12 @@ function notFound({ label }, page) {
     return { control, rank: (byWords ? 1000 : 0) + shared.size };
   }).filter(({ rank }) => rank > 0).sort((a, b) => b.rank - a.rank).slice(0, NEAR_MAX);
   const closed = page.listed.filter(({ kind, el }) =>
-    (kind === 'details' && !el.open) || (el.matches('[role="tab" i]') && !isTrue(el, 'aria-selected')));
+    (kind === 'details' && !el.open) || (domOf(el).matches('[role="tab" i]') && !isTrue(el, 'aria-selected')));
   const hint = near.length ? 'Use the ref of a near match, or query the page.' : 'Query the page for what is there.';
-  return fail('not-found', `No control matches ${quote(label)}. ${hint}`, {
+  const place = ['row', 'section'].filter(key => step[key] != null);
+  const found = place.length && match(page.listed, { ...step, row: null, section: null }).length
+    ? `${quote(label)} matches, but not in that ${place.join(' and ')}.` : `No control matches ${quote(label)}.`;
+  return fail('not-found', `${found} ${hint}`, {
     near: near.map(({ control }) => describeShort(control)),
     closed: closed.slice(0, PLACES_MAX).map(describeShort)
   });

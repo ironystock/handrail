@@ -14,13 +14,13 @@ const hasSecretToken = autocomplete =>
 
 /** A key for "the same name in the same form": the form by its id, else by the URL it goes to. */
 function fieldKey(el) {
-  const name = el.getAttribute('name');
-  if (!name || !el.matches(FIELDS)) return null;
+  const name = domOf(el).getAttribute('name');
+  if (!name || !domOf(el).matches(FIELDS)) return null;
   const form = formOf(el);
   if (!form) return JSON.stringify(['', name]);
-  const id = form.getAttribute('id');
+  const id = domOf(form).getAttribute('id');
   if (id) return JSON.stringify([`#${id}`, name]);
-  const action = api.determineMethodAndAction(form, {}).action ?? form.getAttribute('action') ?? '';
+  const action = api.determineMethodAndAction(domOf(form), {}).action ?? domOf(form).getAttribute('action') ?? '';
   return JSON.stringify([toUrl(action)?.href ?? action, name]);
 }
 
@@ -36,7 +36,7 @@ function isSecret(el) {
   const form = formOf(el);
   const secret = markedBy(el, 'secret') !== null
     || (form !== null && markedBy(form, 'secret') !== null)
-    || (el.matches(FIELDS) && (el.type === 'password' || hasSecretToken(el.getAttribute('autocomplete'))))
+    || (domOf(el).matches(FIELDS) && (el.type === 'password' || hasSecretToken(el.getAttribute('autocomplete'))))
     || (secretNames.size > 0 && secretNames.has(fieldKey(el)));
   if (secret) rememberSecret(el);
   return secret;
@@ -45,11 +45,12 @@ function isSecret(el) {
 /** Note every secret control under root. */
 function noteSecrets(root) {
   flushTypeChanges();
-  if (root.matches?.(FIELDS)) isSecret(root);
-  for (const el of root.querySelectorAll(FIELDS)) isSecret(el);
-  for (const region of root.querySelectorAll(spellings('secret').selector)) {
-    if (region.matches(candidateSelector())) isSecret(region);
-    for (const el of region.querySelectorAll(candidateSelector())) isSecret(el);
+  const within = domOf(root);
+  if (within.matches?.(FIELDS)) isSecret(root);
+  for (const el of within.querySelectorAll(FIELDS)) isSecret(el);
+  for (const region of within.querySelectorAll(spellings('secret').selector)) {
+    if (domOf(region).matches(candidateSelector())) isSecret(region);
+    for (const el of domOf(region).querySelectorAll(candidateSelector())) isSecret(el);
   }
 }
 

@@ -12,7 +12,7 @@ function scrollPlaces() {
     }
   }
   return [...places].map(el => {
-    const box = el === document ? document.scrollingElement ?? document.documentElement : el;
+    const box = el === document ? document.scrollingElement ?? document.documentElement : domOf(el);
     return [el, box.scrollLeft, box.scrollTop];
   });
 }

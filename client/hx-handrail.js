@@ -142,33 +142,33 @@ function readText(root, { visible = false, skip = null } = {}) {
   const rendered = hasBox(root);
   if (!rendered && visible) return '';
   const out = [];
-  if (root.matches(NO_TEXT)) return '';
+  if (domOf(root).matches(NO_TEXT)) return '';
   readInto(out, root, !rendered, skip, rendered ? getComputedStyle(root) : null);
   return clean(out.join(''));
 }
 
 function readInto(out, el, everything, skip, style) {
   const shows = everything || style.visibility === 'visible';
-  const closed = !everything && el.matches('details:not([open])');
+  const closed = !everything && domOf(el).matches('details:not([open])');
   const summary = closed ? el.querySelector(':scope > summary') : null;
-  for (const node of el.childNodes) {
-    if (node.nodeType === Node.TEXT_NODE) {
+  for (const node of domOf(el).childNodes) {
+    if (domOf(node).nodeType === Node.TEXT_NODE) {
       if (shows && !closed) out.push(node.data);
-    } else if (node.nodeType === Node.ELEMENT_NODE && (!closed || node === summary)) {
+    } else if (domOf(node).nodeType === Node.ELEMENT_NODE && (!closed || node === summary)) {
       readElement(out, node, everything, skip);
     }
   }
 }
 
 function readElement(out, el, everything, skip) {
-  if (el.matches(NO_TEXT) || el.matches(unreadableSelector()) || everSecret.has(el) || skip?.(el)) {
+  if (domOf(el).matches(`${NO_TEXT},${unreadableSelector()}`) || everSecret.has(el) || skip?.(el)) {
     out.push(' ');
     return;
   }
   const style = getComputedStyle(el);
   if (!everything && (style.display === 'none' || style.contentVisibility === 'hidden')) return;
   const shows = everything || style.visibility === 'visible';
-  const name = el.localName;
+  const name = domOf(el).localName;
   if (name === 'br') out.push(' ');
   else if (name === 'img') out.push(' ', shows ? el.getAttribute('alt') ?? '' : '', ' ');
   else if (name === 'svg') {
@@ -207,28 +207,42 @@ function spellings(mark) {
   return found;
 }
 
+/** Gives a form's own members. A field called `matches` hides form.matches, so that a script gets the field. */
+const PAST_FIELDS = {
+  get(form, name) {
+    const member = Reflect.get(HTMLFormElement.prototype, name, form);
+    return typeof member === 'function' ? member.bind(form) : member;
+  }
+};
+
+/** el, only to read a DOM member from, wherever el can be a form. It isn't the same object. */
+const domOf = el => el instanceof HTMLFormElement ? new Proxy(el, PAST_FIELDS) : el;
+
+/** The nearest ancestor that matches, or null. */
+const around = (el, selector) => domOf(domOf(el).parentElement)?.closest(selector) ?? null;
+
 /** el itself carries the mark. Its value doesn't matter (§4.3). */
 function hasMark(el, mark) {
-  return el.matches(spellings(mark).selector);
+  return domOf(el).matches(spellings(mark).selector);
 }
 
 /** The nearest element, el or an ancestor, that carries the mark, or null. */
 function markedBy(el, mark) {
-  return el?.closest(spellings(mark).selector) ?? null;
+  return domOf(el)?.closest(spellings(mark).selector) ?? null;
 }
 
 /** The mark's value on el itself, or null. */
 function markValue(el, mark) {
   for (const name of spellings(mark).names) {
-    const value = el.getAttribute(name);
+    const value = domOf(el).getAttribute(name);
     if (value != null) return value;
   }
   return null;
 }
 
-/** The form that owns el, or null. A form's own properties can be shadowed by its fields' names, so forms are out. */
+/** The form that owns el, or null. */
 function formOf(el) {
-  return el.localName !== 'form' && el.form instanceof HTMLFormElement ? el.form : null;
+  return !(el instanceof HTMLFormElement) && el.form instanceof HTMLFormElement ? el.form : null;
 }
 
 /** el, an ancestor, or its form owner is marked hidden (§10.1). */
@@ -247,7 +261,7 @@ function unreadableSelector() {
 
 /** el's text may not be read, because of itself or an ancestor. */
 function isUnreadable(el) {
-  return everSecret.has(el) || el.closest(unreadableSelector()) !== null;
+  return everSecret.has(el) || domOf(el).closest(unreadableSelector()) !== null;
 }
 
 // 16-secrets: which controls are secret, and remembering that they were (§10.2).
@@ -266,13 +280,13 @@ const hasSecretToken = autocomplete =>
 
 /** A key for "the same name in the same form": the form by its id, else by the URL it goes to. */
 function fieldKey(el) {
-  const name = el.getAttribute('name');
-  if (!name || !el.matches(FIELDS)) return null;
+  const name = domOf(el).getAttribute('name');
+  if (!name || !domOf(el).matches(FIELDS)) return null;
   const form = formOf(el);
   if (!form) return JSON.stringify(['', name]);
-  const id = form.getAttribute('id');
+  const id = domOf(form).getAttribute('id');
   if (id) return JSON.stringify([`#${id}`, name]);
-  const action = api.determineMethodAndAction(form, {}).action ?? form.getAttribute('action') ?? '';
+  const action = api.determineMethodAndAction(domOf(form), {}).action ?? domOf(form).getAttribute('action') ?? '';
   return JSON.stringify([toUrl(action)?.href ?? action, name]);
 }
 
@@ -288,7 +302,7 @@ function isSecret(el) {
   const form = formOf(el);
   const secret = markedBy(el, 'secret') !== null
     || (form !== null && markedBy(form, 'secret') !== null)
-    || (el.matches(FIELDS) && (el.type === 'password' || hasSecretToken(el.getAttribute('autocomplete'))))
+    || (domOf(el).matches(FIELDS) && (el.type === 'password' || hasSecretToken(el.getAttribute('autocomplete'))))
     || (secretNames.size > 0 && secretNames.has(fieldKey(el)));
   if (secret) rememberSecret(el);
   return secret;
@@ -297,11 +311,12 @@ function isSecret(el) {
 /** Note every secret control under root. */
 function noteSecrets(root) {
   flushTypeChanges();
-  if (root.matches?.(FIELDS)) isSecret(root);
-  for (const el of root.querySelectorAll(FIELDS)) isSecret(el);
-  for (const region of root.querySelectorAll(spellings('secret').selector)) {
-    if (region.matches(candidateSelector())) isSecret(region);
-    for (const el of region.querySelectorAll(candidateSelector())) isSecret(el);
+  const within = domOf(root);
+  if (within.matches?.(FIELDS)) isSecret(root);
+  for (const el of within.querySelectorAll(FIELDS)) isSecret(el);
+  for (const region of within.querySelectorAll(spellings('secret').selector)) {
+    if (domOf(region).matches(candidateSelector())) isSecret(region);
+    for (const el of domOf(region).querySelectorAll(candidateSelector())) isSecret(el);
   }
 }
 
@@ -367,7 +382,7 @@ function reaches(spec, el) {
   if (!spec.from || spec.from === 'self') return true;
   if (spec.from === 'outside') return false;
   return (spec.listeners ?? []).some(({ fromElt }) =>
-    fromElt === window || (fromElt instanceof Node && fromElt.contains(el)));
+    fromElt === window || (fromElt instanceof Node && domOf(fromElt).contains(el)));
 }
 
 /** htmx listens for an event called `test(name)` that starts at el, on el's own behalf. */
@@ -414,9 +429,9 @@ function submitRequest(form, submitter) {
 
 /** The same, when the browser submits it. */
 function nativeSubmit(form, submitter) {
-  const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toUpperCase();
+  const method = (submitter?.getAttribute('formmethod') || domOf(form).getAttribute('method') || 'get').toUpperCase();
   return makeRequest(form, false, ['GET', 'POST', 'DIALOG'].includes(method) ? method : 'GET',
-    submitter?.getAttribute('formaction') || form.getAttribute('action') || location.href);
+    submitter?.getAttribute('formaction') || domOf(form).getAttribute('action') || location.href);
 }
 
 function followRequest(link) {
@@ -462,24 +477,24 @@ function requestText(control) {
 // 24-visible: rendered, inert, and which modal dialog is in the way (§5.2).
 
 function isRendered(el) {
-  return el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
+  return domOf(el).checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
 }
 
 /** Like isRendered, but for text: display: contents has no box of its own, and its text still shows. */
 function hasBox(el) {
   let at = el;
-  while (at.parentElement && getComputedStyle(at).display === 'contents') at = at.parentElement;
+  while (domOf(at).parentElement && getComputedStyle(at).display === 'contents') at = domOf(at).parentElement;
   return isRendered(at);
 }
 
 /** Rendered, and not hidden from assistive technology. */
 function isShown(el) {
-  return isRendered(el) && el.closest(ARIA_HIDDEN) === null;
+  return isRendered(el) && domOf(el).closest(ARIA_HIDDEN) === null;
 }
 
 /** Inert by attribute or by CSS. A modal dialog escapes the inertness of what it stands in. */
 function isInert(el) {
-  for (let at = el; at; at = at.parentElement) {
+  for (let at = domOf(el); at; at = domOf(at.parentElement)) {
     if (at.hasAttribute('inert')) return true;
     if (at.matches('dialog:modal')) break;
   }
@@ -532,7 +547,7 @@ function candidateSelector() {
 function kindOf(el) {
   // An SVG element has no click(), so no verb could work on it.
   if (!(el instanceof HTMLElement)) return null;
-  switch (el.localName) {
+  switch (domOf(el).localName) {
     case 'a':
       if (el.hasAttribute('href')) return 'link';
       break;
@@ -552,7 +567,7 @@ function kindOf(el) {
 }
 
 /** A field, as opposed to a button. A mark on its form doesn't cover its own requests. */
-const isField = el => el.matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
+const isField = el => domOf(el).matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
 
 function inputKind(type) {
   switch (type) {
@@ -584,7 +599,7 @@ const isLink = el => (el.localName === 'a' || el.localName === 'area') && el.has
  */
 function activatedBy(el) {
   let button = null;
-  for (let at = el; at; at = at.parentElement) {
+  for (let at = el; at; at = domOf(at).parentElement) {
     if (isLink(at)) return at;
     if (at.localName === 'input' || at.localName === 'select' || at.localName === 'textarea') return at;
     if (at.localName === 'button') {
@@ -616,17 +631,17 @@ const sendsMessage = (el, test) => el._htmx?.ws?.sendInitialized === true
  * mark itself keeps its name, because the author wrote both on it.
  */
 function namingAttribute(el, name) {
-  return markedBy(el.parentElement, 'secret') ? '' : clean(el.getAttribute(name));
+  return markedBy(domOf(el).parentElement, 'secret') ? '' : clean(domOf(el).getAttribute(name));
 }
 
 function idList(el, attribute) {
-  return (el.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean)
+  return (domOf(el).getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean)
     .map(id => document.getElementById(id)).filter(Boolean);
 }
 
 function labelledBy(el) {
   return clean(idList(el, 'aria-labelledby').map(target =>
-    (isUnreadable(target) ? '' : clean(target.getAttribute('aria-label'))) || readText(target)).join(' '));
+    (isUnreadable(target) ? '' : clean(domOf(target).getAttribute('aria-label'))) || readText(target)).join(' '));
 }
 
 function labelElements(el) {
@@ -643,9 +658,9 @@ function regionLabel(el) {
 
 /** The element that names a radio group: the nearest fieldset or radiogroup around all its buttons. */
 function groupBox(els) {
-  let box = els[0].parentElement?.closest('fieldset,[role="radiogroup"]');
-  while (box && !els.every(el => box.contains(el))) box = box.parentElement?.closest('fieldset,[role="radiogroup"]');
-  return box ?? null;
+  let box = around(els[0], 'fieldset,[role="radiogroup"]');
+  while (box && !els.every(el => domOf(box).contains(el))) box = around(box, 'fieldset,[role="radiogroup"]');
+  return box;
 }
 
 function ownText(el) {
@@ -664,7 +679,7 @@ function ownText(el) {
 
 /** The label of one element: a control that isn't a radio group, or one radio button. */
 function elementLabel(el) {
-  if (el.localName === 'form' || el.localName === 'dialog') return regionLabel(el);
+  if (['form', 'dialog'].includes(domOf(el).localName)) return regionLabel(el);
   return labelledBy(el)
     || namingAttribute(el, 'aria-label')
     || labelElements(el)
@@ -690,29 +705,29 @@ const REGION = 'section,fieldset,dialog,[role="region"]';
 const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
 
 function cellsOf(row) {
-  return [...row.querySelectorAll(CELL)].filter(cell => cell.parentElement.closest(ROW) === row);
+  return [...domOf(row).querySelectorAll(CELL)].filter(cell => around(cell, ROW) === row);
 }
 
-/** A hidden control counts as absent, as it does everywhere else. */
+/** Other than a link, which is often the name. A hidden control counts as absent, as it does everywhere else. */
 function holdsControl(el) {
-  return [...el.querySelectorAll(candidateSelector())].some(one => kindOf(one) && !isHidden(one));
+  return [...domOf(el).querySelectorAll(candidateSelector())].some(one => ![null, 'link'].includes(kindOf(one)) && !isHidden(one));
 }
 
 /** el's text is a control's own. A form's isn't: it often wraps the whole row. For <details> that is the summary. */
-const isControlText = el => el.localName === 'form' || el.localName === 'details' ? false
+const isControlText = el => el instanceof HTMLFormElement || el.localName === 'details' ? false
   : el.matches('details > summary') || (el.matches(candidateSelector()) && kindOf(el) !== null);
 
 /** { el, id, name, cells }: name is uncut, cells holds the whole text of each cell. */
 function readRow(el) {
   const cells = cellsOf(el).map(cell => ({ cell, text: readText(cell, { visible: true }) }));
-  const name = cells.find(({ cell, text }) => text && cell.matches('th[scope="row" i]'))?.text
+  const name = cells.find(({ cell, text }) => text && domOf(cell).matches('th[scope="row" i]'))?.text
     ?? cells.find(({ cell, text }) => text && !holdsControl(cell))?.text
     ?? readText(el, { visible: true, skip: isControlText });
-  return { el, id: el.getAttribute('id') ?? '', name, cells: cells.map(({ text }) => text).filter(Boolean) };
+  return { el, id: domOf(el).getAttribute('id') ?? '', name, cells: cells.map(({ text }) => text).filter(Boolean) };
 }
 
 function rowOf({ el, page }) {
-  const row = el.parentElement?.closest(ROW);
+  const row = around(el, ROW);
   if (!row) return null;
   if (!page.rows.has(row)) page.rows.set(row, readRow(row));
   return page.rows.get(row);
@@ -725,7 +740,7 @@ function rowMatches(row, text, test) {
 
 /** The section's label, uncut, or ''. */
 function sectionOf({ el, page }) {
-  for (let at = el.parentElement?.closest(REGION); at; at = at.parentElement?.closest(REGION)) {
+  for (let at = around(el, REGION); at; at = around(at, REGION)) {
     const label = regionLabel(at);
     if (label) return label;
   }
@@ -737,13 +752,19 @@ function sectionOf({ el, page }) {
  * count. A <header> or <hgroup> isn't a container: its heading speaks for what it stands in. A dialog is a boundary.
  */
 function headingBefore(el, page) {
-  const dialog = el.parentElement?.closest('dialog');
-  for (let i = page.headings.length - 1; i >= 0; i--) {
+  const dialog = around(el, 'dialog');
+  let count = 0; // of the headings before el, by binary search
+  for (let end = page.headings.length; count < end;) {
+    const middle = (count + end) >> 1;
+    if (page.headings[middle].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) count = middle + 1;
+    else end = middle;
+  }
+  for (let i = count - 1; i >= 0; i--) {
     const heading = page.headings[i];
-    if (!(heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) || heading.contains(el)) continue;
+    if (heading.contains(el)) continue;
     if (dialog && !dialog.contains(heading)) return '';
-    let container = heading.parentElement;
-    while (container?.matches('header,hgroup')) container = container.parentElement;
+    let container = domOf(heading.parentElement);
+    while (container?.matches('header,hgroup')) container = domOf(container.parentElement);
     if (!container?.contains(el)) continue;
     const text = readText(heading, { visible: true });
     if (text) return text;
@@ -768,9 +789,9 @@ function plainSentence(control, verb = control.verbs[0]) {
 const isPressable = ({ kind }) => kind === 'button' || kind === 'action' || kind.startsWith('role-');
 
 function nearestMarkedContainer(el) {
-  let at = markedBy(el.parentElement, 'confirm');
-  while (at?.localName === 'form') at = markedBy(at.parentElement, 'confirm');
-  return at ?? null;
+  let at = markedBy(domOf(el).parentElement, 'confirm');
+  while (at instanceof HTMLFormElement) at = markedBy(domOf(at).parentElement, 'confirm');
+  return at;
 }
 
 /**
@@ -787,7 +808,7 @@ function confirmMark(control) {
 
   let form = kind === 'form' ? el : null;
   if (isPressable(control) && (request || isSubmitButton(acted ?? el))) {
-    form = formOf(acted ?? el) ?? (acted ?? el).closest('form');
+    form = formOf(acted ?? el) ?? domOf(acted ?? el).closest('form');
     if (acted && isField(acted)) form = null; // its form doesn't cover a field's own request
   }
   if (form && hasMark(form, 'confirm')) return form;
@@ -838,7 +859,7 @@ function readPage() {
 
 /** A page whose controls haven't been collected: enough to look at one element with controlOf. */
 function makePage(modal = null) {
-  const page = { rows: new Map(), modal, all: [], listed: [] };
+  const page = { rows: new Map(), hiddenIn: new Map(), modal, all: [], listed: [] };
   lazy(page, 'headings', () => [...document.querySelectorAll(HEADING)]);
   lazy(page, 'defaults', readDefaultButtons);
   lazy(page, 'prints', countPrints);
@@ -915,8 +936,10 @@ const NONCE = [...crypto.getRandomValues(new Uint32Array(4))]
   .map(n => 'abcdefghijklmnopqrstuvwxyz0123456789'[n % 36]).join('');
 const ENTRIES_MAX = 5000;
 
+/** How many refs there may be before the next look for some to forget. */
+let forgetAt = ENTRIES_MAX;
 let lastNumber = 0;
-/** ref -> { ref, el: WeakRef, print, twin }. `twin` means another control has been seen with the same print. */
+/** ref -> { ref, el: WeakRef, print, twin }. `twin` means another control has been seen with the same print since. */
 const entries = new Map();
 const entriesByPrint = new Map();
 /** element -> its newest entry */
@@ -926,15 +949,30 @@ const entryOf = new WeakMap();
 function printOf(control) {
   const { el, kind, fullLabel, row, request } = control;
   return JSON.stringify([
-    kind, fullLabel, row?.name ?? '', row?.id ?? '', el.getAttribute('name') ?? '',
-    request?.method ?? '', request?.url.href ?? '', el.getAttribute('href') ?? '',
+    kind, fullLabel, row?.name ?? '', row?.id ?? '', domOf(el).getAttribute('name') ?? '',
+    request?.method ?? '', request?.url.href ?? '', domOf(el).getAttribute('href') ?? '',
     request?.live ? api.attributeValue(request.owner, 'hx-vals') ?? '' : '',
     // Two submit buttons can differ only in what they send.
-    kind === 'button' ? el.getAttribute('value') ?? '' : ''
+    kind === 'button' ? el.getAttribute('value') ?? '' : '',
+    row && hiddenInputs(control)
   ]);
 }
 
-/** Group every control by print, and note which refs have a twin now. */
+/** What the control's form would send from hidden inputs, but for those in other rows. It can be all that tells rows apart. */
+function hiddenInputs({ el, page }) {
+  const form = formOf(el) ?? domOf(el).closest('form');
+  if (!form) return null;
+  if (!page.hiddenIn.has(form)) {
+    page.hiddenIn.set(form, [...domOf(form).elements].filter(one => one.type === 'hidden' && one.name && !one.matches(':disabled'))
+      .map(one => ({ row: one.closest(ROW), sent: [one.name, one.value] })));
+  }
+  return page.hiddenIn.get(form).filter(one => !one.row || one.row.contains(el)).map(({ sent }) => sent);
+}
+
+/**
+ * Group every control by print. A ref whose element has left moves to the only control with its print, unless there has
+ * been another one since the ref was issued, at the same time or after it.
+ */
 function countPrints(page) {
   const prints = new Map();
   for (const control of page.all) {
@@ -942,38 +980,33 @@ function countPrints(page) {
     prints.get(control.print).push(control);
   }
   for (const [print, controls] of prints) {
-    if (controls.length > 1) for (const entry of entriesByPrint.get(print) ?? []) entry.twin = true;
+    const [{ el, els }] = controls;
+    for (const entry of entriesByPrint.get(print) ?? []) {
+      const at = elementOf(entry);
+      if (controls.length > 1 || (at && !els.includes(at))) entry.twin = true;
+      if (!at && !entry.twin) entry.el = new WeakRef(el);
+    }
   }
   return prints;
 }
 
 const elementOf = entry => {
   const el = entry.el.deref();
-  return el?.isConnected ? el : null;
+  return domOf(el)?.isConnected ? el : null;
 };
-
-/** Point an entry at the control its element was replaced by, if there is exactly one and never was a twin. */
-function moveEntry(entry, page) {
-  const matches = page.prints.get(entry.print) ?? [];
-  if (entry.twin || matches.length !== 1) return null;
-  const [control] = matches;
-  entry.el = new WeakRef(control.el);
-  entryOf.set(control.el, entry);
-  return control;
-}
 
 /** The control's ref, issued now if it has none that still describes it. */
 function refFor(control) {
   const { page, print } = control;
-  const twins = page.prints.get(print)?.length ?? 1; // before the lookups: counting marks the twins
+  const twins = page.prints.get(print)?.length ?? 1; // before the lookups: counting moves refs
   for (const el of control.els) {
     const entry = entryOf.get(el);
     if (entry?.print === print) return entry.ref;
   }
   for (const entry of entriesByPrint.get(print) ?? []) {
     const at = elementOf(entry);
-    if (at && control.els.includes(at)) entryOf.set(at, entry); // it is again what it was
-    else if (at || moveEntry(entry, page) !== control) continue;
+    if (!at || !control.els.includes(at)) continue;
+    entryOf.set(at, entry); // it has moved here, or is again what it was
     return entry.ref;
   }
   const entry = { ref: `h${++lastNumber}-${NONCE}`, el: new WeakRef(control.el), print, twin: twins > 1 };
@@ -981,19 +1014,24 @@ function refFor(control) {
   if (!entriesByPrint.has(print)) entriesByPrint.set(print, new Set());
   entriesByPrint.get(print).add(entry);
   entryOf.set(control.el, entry);
-  if (entries.size > ENTRIES_MAX) forgetOldEntries();
+  if (entries.size > forgetAt) forgetEntries(page);
   return entry.ref;
 }
 
-/** Forget the older half of the refs whose element has left. Using one then fails as gone, which is still true. */
-function forgetOldEntries() {
-  const left = [...entries.values()].filter(entry => !elementOf(entry));
-  for (const entry of left.slice(0, Math.ceil(left.length / 2))) {
+/**
+ * Go down to half the limit by forgetting refs that match nothing on the page: first those whose element has a newer
+ * one, then those whose element has left. Using one then fails as gone. If that isn't enough, the limit gives way.
+ */
+function forgetEntries({ prints }) {
+  const unmatched = [...entries.values()].filter(({ print }) => !prints.has(print)).map(entry => [entry, elementOf(entry)]);
+  const old = [...unmatched.filter(([entry, el]) => el && entryOf.get(el) !== entry), ...unmatched.filter(([, el]) => !el)];
+  for (const [entry] of old.slice(0, entries.size - ENTRIES_MAX / 2)) {
     entries.delete(entry.ref);
     const same = entriesByPrint.get(entry.print);
     same.delete(entry);
     if (same.size === 0) entriesByPrint.delete(entry.print);
   }
+  forgetAt = Math.max(ENTRIES_MAX, entries.size + ENTRIES_MAX / 2);
 }
 
 /**
@@ -1004,9 +1042,9 @@ function resolveRef(ref, page) {
   const entry = entries.get(ref);
   const gone = () => fail('gone', `${quote(ref)} is not on this page any more. Look at the page again.`);
   if (!entry) return gone();
-  page.prints; // marks the twins, before entry.twin is read
+  page.prints; // counting moves the ref
   const el = elementOf(entry);
-  const control = el ? page.all.find(({ els }) => els.includes(el)) : moveEntry(entry, page);
+  const control = page.all.find(({ els }) => els.includes(el));
   if (!control) return gone();
   if (control.behind) return blockedByModal(page);
   if (control.print !== entry.print) {
@@ -1033,8 +1071,10 @@ function describeShort(control) {
 function describe(control, { optionText = null } = {}) {
   const { el, kind } = control;
   const out = describeShort(control);
+  const name = control.label === null && isFieldKind(control) && cut(clean(el.getAttribute('name')), LABEL_MAX);
+  if (name) out.name = name;
   out.do = [...control.verbs];
-  // Its default button can't be named, so submitting fails as not-found (§8.5).
+  // It can't be submitted without its default button, which an agent may not use (§8.5).
   if (kind === 'form' && hasHiddenSubmitter(control)) out.do = [];
   if (control.acted && isHidden(control.acted.el)) out.do = [];
   if (kind === 'text') out.type = el.localName === 'textarea' ? 'textarea' : el.type;
@@ -1114,9 +1154,9 @@ function describeOptions(control, optionText) {
   return out;
 }
 
-const isTrue = (el, attribute) => el.getAttribute(attribute)?.toLowerCase() === 'true';
+const isTrue = (el, attribute) => domOf(el).getAttribute(attribute)?.toLowerCase() === 'true';
 
-const isDisabled = el => el.matches(':disabled') || isTrue(el, 'aria-disabled');
+const isDisabled = el => domOf(el).matches(':disabled') || isTrue(el, 'aria-disabled');
 
 function isInvalid(el) {
   return isTrue(el, 'aria-invalid') || (el.matches(FIELDS) && el.willValidate && !el.validity.valid);
@@ -1154,7 +1194,7 @@ function liveMessages() {
   const selector = '[role="status"],[role="alert"],[aria-live]:not([aria-live="off" i])';
   const messages = [];
   for (const region of document.querySelectorAll(selector)) {
-    if (region.parentElement?.closest(selector)) continue;
+    if (around(region, selector)) continue;
     const text = readText(region, { visible: true });
     if (text) messages.push(cut(text, MESSAGE_MAX));
     if (messages.length === MESSAGES_MAX) break;
@@ -1294,7 +1334,8 @@ function blockedByModal({ modal, controlOf }) {
  * has the closed <details> and unselected tabs that might hold it. Hidden controls are in neither, and nothing here
  * says that one exists (§10.1).
  */
-function notFound({ label }, page) {
+function notFound(step, page) {
+  const { label } = step;
   const wanted = new Set(normalize(label).split(' ').filter(Boolean));
   const near = page.listed.map(control => {
     if (control.label === null) return { control, rank: 0 };
@@ -1303,9 +1344,12 @@ function notFound({ label }, page) {
     return { control, rank: (byWords ? 1000 : 0) + shared.size };
   }).filter(({ rank }) => rank > 0).sort((a, b) => b.rank - a.rank).slice(0, NEAR_MAX);
   const closed = page.listed.filter(({ kind, el }) =>
-    (kind === 'details' && !el.open) || (el.matches('[role="tab" i]') && !isTrue(el, 'aria-selected')));
+    (kind === 'details' && !el.open) || (domOf(el).matches('[role="tab" i]') && !isTrue(el, 'aria-selected')));
   const hint = near.length ? 'Use the ref of a near match, or query the page.' : 'Query the page for what is there.';
-  return fail('not-found', `No control matches ${quote(label)}. ${hint}`, {
+  const place = ['row', 'section'].filter(key => step[key] != null);
+  const found = place.length && match(page.listed, { ...step, row: null, section: null }).length
+    ? `${quote(label)} matches, but not in that ${place.join(' and ')}.` : `No control matches ${quote(label)}.`;
+  return fail('not-found', `${found} ${hint}`, {
     near: near.map(({ control }) => describeShort(control)),
     closed: closed.slice(0, PLACES_MAX).map(describeShort)
   });
@@ -1582,13 +1626,13 @@ function hears(spec, owner, name, start) {
   if (eventName(spec) !== name) return false;
   if (spec.from === 'self' && start !== owner) return false;
   try { // start can be window, which has neither
-    if (spec.from === 'outside' && owner.contains(start)) return false;
-    if (spec.target && !start.matches(spec.target)) return false;
+    if (spec.from === 'outside' && domOf(owner).contains(start)) return false;
+    if (spec.target && !domOf(start).matches(spec.target)) return false;
   } catch {
     return false;
   }
   return (spec.listeners ?? []).some(({ fromElt, capture }) => fromElt === start
-    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(fromElt.contains?.(start))))));
+    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(domOf(fromElt).contains?.(start))))));
 }
 
 /** The likely owners of requests that a step makes: [{ owner, specs }]. */
@@ -1763,7 +1807,7 @@ function noteTyped({ target }) {
 
 /** Listen for what the elements under root are triggered by. htmx never says which event it got. */
 function hearTriggers(root) {
-  const powered = [...root.querySelectorAll('[data-htmx-powered]')];
+  const powered = [...domOf(root).querySelectorAll('[data-htmx-powered]')];
   if (root._htmx) powered.push(root);
   for (const el of powered) {
     for (const spec of el._htmx?.triggerSpecs ?? []) {
@@ -1912,7 +1956,7 @@ function scrollPlaces() {
     }
   }
   return [...places].map(el => {
-    const box = el === document ? document.scrollingElement ?? document.documentElement : el;
+    const box = el === document ? document.scrollingElement ?? document.documentElement : domOf(el);
     return [el, box.scrollLeft, box.scrollTop];
   });
 }
@@ -1959,7 +2003,7 @@ const expectedEvents = new Set();
 function isOpen(el) {
   if (el.open === true) return true;
   try {
-    return el.matches(':popover-open');
+    return domOf(el).matches(':popover-open');
   } catch {
     return false;
   }
@@ -2002,7 +2046,7 @@ function expectEvent(el, name, cause, waits, ms = CHANGE_WAIT) {
   if (waits) cause.step.coming.add(expected);
   const over = () => {
     clearTimeout(timer);
-    el.removeEventListener(name, arrived, true);
+    domOf(el).removeEventListener(name, arrived, true);
     expectedEvents.delete(expected);
     if (cause.step.coming.delete(expected)) changed();
   };
@@ -2014,7 +2058,7 @@ function expectEvent(el, name, cause, waits, ms = CHANGE_WAIT) {
     setTimeout(over); // after the page's own listeners have run
   };
   const timer = setTimeout(over, timerMs(ms));
-  el.addEventListener(name, arrived, true);
+  domOf(el).addEventListener(name, arrived, true);
 }
 
 /** The cause of an event that a state change was going to send, or null. */
@@ -2178,7 +2222,7 @@ onHook('htmx_before_swap', (el, detail) => {
 /** The form whose mark covers a request of owner's: for the form itself and what is in it, but not for its fields. */
 function coveringForm(owner) {
   if (isField(owner) || owner.localName === 'a') return null;
-  const form = owner.localName === 'form' ? owner : formOf(owner) ?? owner.closest('form');
+  const form = formOf(owner) ?? domOf(owner).closest('form');
   return form && hasMark(form, 'confirm') ? form : null;
 }
 
@@ -2240,8 +2284,8 @@ function plainWords({ do: verb, control, value }) {
  * row, and the answer then lands there (§10.3 step 3).
  */
 function placeOf(el) {
-  if (!(el instanceof Element) || !el.isConnected) return null;
-  const row = el.closest(ROW);
+  if (!(el instanceof Element) || !domOf(el).isConnected) return null;
+  const row = domOf(el).closest(ROW);
   if (!row) return 'no row';
   const { id, name } = readRow(row);
   return JSON.stringify([id, name]);
@@ -2255,9 +2299,9 @@ function placeOf(el) {
  * sent are in it only for their secrecy.
  */
 function fieldsFor({ sourceElement, sourceEvent, request }) {
-  const found = new Set(request.form?.elements ?? []);
+  const found = new Set(domOf(request.form)?.elements ?? []);
   const add = el => {
-    if (el instanceof Element) for (const one of [el, ...el.querySelectorAll('[name]')]) found.add(one);
+    if (el instanceof Element) for (const one of [el, ...domOf(el).querySelectorAll('[name]')]) found.add(one);
   };
   if (sourceElement !== document.body) add(sourceElement);
   const include = api.attributeValue(sourceElement, 'hx-include');
@@ -2269,8 +2313,8 @@ function fieldsFor({ sourceElement, sourceEvent, request }) {
   return readFields(found, sourceEvent?.submitter ?? sourceElement);
 }
 
-const readFields = (elements, submitter) => [...elements].filter(el => el.getAttribute('name')).map(el => ({
-  name: el.getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
+const readFields = (elements, submitter) => [...elements].filter(el => domOf(el).getAttribute('name')).map(el => ({
+  name: domOf(el).getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
   options: el.localName === 'select' ? [...el.selectedOptions].map(one => ({ label: clean(one.label), value: one.value })) : [],
   secret: isSecret(el) || (el.localName === 'select' && [...el.selectedOptions].some(isSecretOption)),
   agent: isAgents(el), isSent: isSentField(el, submitter)
@@ -2278,9 +2322,9 @@ const readFields = (elements, submitter) => [...elements].filter(el => el.getAtt
 
 /** The browser and htmx both send a field like this. A button only when it is the one that was used. */
 function isSentField(el, submitter) {
-  if (el.matches(':disabled') || el.closest('datalist')) return false;
+  if (domOf(el).matches(':disabled') || domOf(el).closest('datalist')) return false;
   if (['checkbox', 'radio'].includes(el.type)) return el.checked;
-  return isField(el) || el === submitter || !el.matches('button,input');
+  return isField(el) || el === submitter || !domOf(el).matches('button,input');
 }
 
 /** A radio button's entry is named by its group, and its value says which one. */
@@ -2333,7 +2377,7 @@ function directPairs(step, { native, script, senders }) {
   return native?.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
 }
 
-const directFields = step => submits(step) ? readFields(new Set(stepForm(step).elements), stepSubmitter(step)) : [];
+const directFields = step => submits(step) ? readFields(new Set(domOf(stepForm(step)).elements), stepSubmitter(step)) : [];
 
 /** Method, path and any foreign origin. Never the query string, and not a path that may be the secret (§10.2). */
 function describeRequest(method, address, isPrivate) {
@@ -2614,8 +2658,8 @@ function lookLast(event, look) {
     look();
   };
   for (const at of event.composedPath()) {
-    if (at !== window) at.addEventListener(event.type, check, { capture: true, signal: done.signal });
-    at.addEventListener(event.type, check, { signal: done.signal });
+    if (at !== window) domOf(at).addEventListener(event.type, check, { capture: true, signal: done.signal });
+    domOf(at).addEventListener(event.type, check, { signal: done.signal });
   }
   setTimeout(() => done.abort());
 }
@@ -2636,7 +2680,7 @@ function guardClick(event, cause) {
   if (link) departures.delete(link);
   if (!cause && recentSteps.size === 0) return null;
   const page = makePage();
-  const used = [...new Set([target.closest(candidateSelector()), at])].filter(Boolean).map(page.controlOf);
+  const used = [...new Set([domOf(target).closest(candidateSelector()), at])].filter(Boolean).map(page.controlOf);
   cause ??= used.some(control => confirmMark(control)) ? lateCause(event) : null;
   if (!cause) return null;
   const isOwn = !cause.followUp && cause.step.clicks.delete(target);
@@ -3216,7 +3260,7 @@ function forgetAgent(el) {
 onStart(() => window.addEventListener('reset', event => {
   if (agentNames.size === 0) return;
   setTimeout(() => { // a listener may still cancel it
-    if (!event.defaultPrevented) for (const el of event.target.elements ?? []) forgetAgent(el);
+    if (!event.defaultPrevented) for (const el of domOf(event.target).elements ?? []) forgetAgent(el);
   });
 }, true));
 
@@ -3337,7 +3381,7 @@ function outcomeOf(link) {
   }
   if (hasFailed) return failure('not-shown', 'done', 'The server accepted it, but the page couldn\'t show the answer.');
   if (isStream(ctx)) return success('streaming');
-  if (status === 'issuing' && !ctx.keepIndicators && ctx.target?.isConnected === false) return success('detached');
+  if (status === 'issuing' && !ctx.keepIndicators && domOf(ctx.target)?.isConnected === false) return success('detached');
   if (ctx.keepIndicators && hx?.location) return success(link.detached ? 'detached' : null);
   if (status !== 'swapped' || swap?.defaultPrevented || swap?.detail.cancelled) return success('not-swapped');
   return success(link.detached ? 'detached' : null);
@@ -3484,11 +3528,11 @@ function leavesAsApproved({ method, href, entries }, { destination, formData }) 
 function guardNavigate(event) {
   const { sourceElement: source, userInitiated } = event;
   if (!(source instanceof Element) || !event.cancelable || event.hashChange) return;
-  const el = ['a', 'area'].includes(source.localName) ? source : source.localName === 'form' ? source : formOf(source);
+  const el = source instanceof HTMLFormElement || ['a', 'area'].includes(source.localName) ? source : formOf(source);
   let known = departures.get(el);
   departures.delete(el);
   if (!known && !userInitiated && el !== null) { // its own events were hidden from the client
-    const act = el.localName === 'form' ? submitAct(el, source === el ? null : source) : linkAct(el);
+    const act = el instanceof HTMLFormElement ? submitAct(el, source === el ? null : source) : linkAct(el);
     const cause = dispatching ? { step: dispatching, followUp: false } : runningCause(event) ?? (isCovered(act) ? lateCause(event) : null);
     known = cause && { cause, act, isJudged: false };
   }
@@ -3525,9 +3569,9 @@ function nativeAddress({ events }) {
     const from = event.type === 'submit' ? event.target : activatedBy(event.target);
     if (!from || (event.type === 'click' && !isLink(from)) || departures.get(from)?.isJudged === false) continue;
     const request = event.type === 'submit' ? nativeSubmit(from, event.submitter) : followRequest(from);
-    const target = event.submitter?.getAttribute('formtarget') ?? from.getAttribute('target') ?? '';
+    const target = event.submitter?.getAttribute('formtarget') ?? domOf(from).getAttribute('target') ?? '';
     const staysHere = target === '' || /^_(self|top|parent)$/i.test(target);
-    if (request && staysHere && !from.hasAttribute('download')) return request.url;
+    if (request && staysHere && !domOf(from).hasAttribute('download')) return request.url;
   }
   return null;
 }
@@ -3824,12 +3868,12 @@ const isFieldKind = ({ kind }) => ['text', 'file', 'toggle', 'choice'].includes(
 
 /** How to find a form again after a swap: { el, ref, id }. */
 function noteForm({ page }, form) {
-  return form && { el: form, ref: refFor(page.controlOf(form)), id: form.getAttribute('id') };
+  return form && { el: form, ref: refFor(page.controlOf(form)), id: domOf(form).getAttribute('id') };
 }
 
 function formNow(noted, page) {
   if (!noted) return null;
-  if (noted.el.isConnected) return noted.el;
+  if (domOf(noted.el).isConnected) return noted.el;
   const { control } = resolveRef(noted.ref, page);
   return control?.el ?? (noted.id ? document.getElementById(noted.id) : null);
 }
@@ -3914,7 +3958,7 @@ function stepEntry(step) {
 /** Dispatch one. Gives false if it was cancelled, or if an extension's hook for it failed. */
 function announce(el, name, detail) {
   try {
-    return api.triggerHtmxEvent(el?.isConnected ? el : document, `htmx:handrail:${name}`, structuredClone(detail));
+    return api.triggerHtmxEvent(domOf(el)?.isConnected ? el : document, `htmx:handrail:${name}`, structuredClone(detail));
   } catch (error) {
     report(error);
     return false;

@@ -19,7 +19,7 @@ function candidateSelector() {
 function kindOf(el) {
   // An SVG element has no click(), so no verb could work on it.
   if (!(el instanceof HTMLElement)) return null;
-  switch (el.localName) {
+  switch (domOf(el).localName) {
     case 'a':
       if (el.hasAttribute('href')) return 'link';
       break;
@@ -39,7 +39,7 @@ function kindOf(el) {
 }
 
 /** A field, as opposed to a button. A mark on its form doesn't cover its own requests. */
-const isField = el => el.matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
+const isField = el => domOf(el).matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
 
 function inputKind(type) {
   switch (type) {

@@ -23,28 +23,42 @@ function spellings(mark) {
   return found;
 }
 
+/** Gives a form's own members. A field called `matches` hides form.matches, so that a script gets the field. */
+const PAST_FIELDS = {
+  get(form, name) {
+    const member = Reflect.get(HTMLFormElement.prototype, name, form);
+    return typeof member === 'function' ? member.bind(form) : member;
+  }
+};
+
+/** el, only to read a DOM member from, wherever el can be a form. It isn't the same object. */
+const domOf = el => el instanceof HTMLFormElement ? new Proxy(el, PAST_FIELDS) : el;
+
+/** The nearest ancestor that matches, or null. */
+const around = (el, selector) => domOf(domOf(el).parentElement)?.closest(selector) ?? null;
+
 /** el itself carries the mark. Its value doesn't matter (§4.3). */
 function hasMark(el, mark) {
-  return el.matches(spellings(mark).selector);
+  return domOf(el).matches(spellings(mark).selector);
 }
 
 /** The nearest element, el or an ancestor, that carries the mark, or null. */
 function markedBy(el, mark) {
-  return el?.closest(spellings(mark).selector) ?? null;
+  return domOf(el)?.closest(spellings(mark).selector) ?? null;
 }
 
 /** The mark's value on el itself, or null. */
 function markValue(el, mark) {
   for (const name of spellings(mark).names) {
-    const value = el.getAttribute(name);
+    const value = domOf(el).getAttribute(name);
     if (value != null) return value;
   }
   return null;
 }
 
-/** The form that owns el, or null. A form's own properties can be shadowed by its fields' names, so forms are out. */
+/** The form that owns el, or null. */
 function formOf(el) {
-  return el.localName !== 'form' && el.form instanceof HTMLFormElement ? el.form : null;
+  return !(el instanceof HTMLFormElement) && el.form instanceof HTMLFormElement ? el.form : null;
 }
 
 /** el, an ancestor, or its form owner is marked hidden (§10.1). */
@@ -63,5 +77,5 @@ function unreadableSelector() {
 
 /** el's text may not be read, because of itself or an ancestor. */
 function isUnreadable(el) {
-  return everSecret.has(el) || el.closest(unreadableSelector()) !== null;
+  return everSecret.has(el) || domOf(el).closest(unreadableSelector()) !== null;
 }

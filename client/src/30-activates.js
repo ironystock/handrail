@@ -9,7 +9,7 @@ const isLink = el => (el.localName === 'a' || el.localName === 'area') && el.has
  */
 function activatedBy(el) {
   let button = null;
-  for (let at = el; at; at = at.parentElement) {
+  for (let at = el; at; at = domOf(at).parentElement) {
     if (isLink(at)) return at;
     if (at.localName === 'input' || at.localName === 'select' || at.localName === 'textarea') return at;
     if (at.localName === 'button') {

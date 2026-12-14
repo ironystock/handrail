@@ -14,12 +14,12 @@ const isFieldKind = ({ kind }) => ['text', 'file', 'toggle', 'choice'].includes(
 
 /** How to find a form again after a swap: { el, ref, id }. */
 function noteForm({ page }, form) {
-  return form && { el: form, ref: refFor(page.controlOf(form)), id: form.getAttribute('id') };
+  return form && { el: form, ref: refFor(page.controlOf(form)), id: domOf(form).getAttribute('id') };
 }
 
 function formNow(noted, page) {
   if (!noted) return null;
-  if (noted.el.isConnected) return noted.el;
+  if (domOf(noted.el).isConnected) return noted.el;
   const { control } = resolveRef(noted.ref, page);
   return control?.el ?? (noted.id ? document.getElementById(noted.id) : null);
 }
@@ -104,7 +104,7 @@ function stepEntry(step) {
 /** Dispatch one. Gives false if it was cancelled, or if an extension's hook for it failed. */
 function announce(el, name, detail) {
   try {
-    return api.triggerHtmxEvent(el?.isConnected ? el : document, `htmx:handrail:${name}`, structuredClone(detail));
+    return api.triggerHtmxEvent(domOf(el)?.isConnected ? el : document, `htmx:handrail:${name}`, structuredClone(detail));
   } catch (error) {
     report(error);
     return false;

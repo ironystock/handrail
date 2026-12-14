@@ -51,7 +51,7 @@ function noteTyped({ target }) {
 
 /** Listen for what the elements under root are triggered by. htmx never says which event it got. */
 function hearTriggers(root) {
-  const powered = [...root.querySelectorAll('[data-htmx-powered]')];
+  const powered = [...domOf(root).querySelectorAll('[data-htmx-powered]')];
   if (root._htmx) powered.push(root);
   for (const el of powered) {
     for (const spec of el._htmx?.triggerSpecs ?? []) {

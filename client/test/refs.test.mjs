@@ -90,6 +90,44 @@ test('§5.5 nor does it move to a twin that arrived after the ref was issued', a
   assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'gone');
 });
 
+test('§5.5 nor to one that was seen while the ref\'s own was still in the document', async t => {
+  const page = await open(t, '<button id="a">Go</button>', { exposed: true });
+  const { ref } = await control(page, 'Go');
+  await page.evaluate(() => {
+    document.querySelector('#a').hidden = true;
+    document.body.insertAdjacentHTML('beforeend', '<button>Go</button>');
+  });
+  await snapshot(page);
+  await page.evaluate(() => document.querySelector('#a').remove());
+  assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'gone');
+});
+
+test('§5.5 no ref is forgotten while its control is on the page, however many there are', async t => {
+  const rows = people => people.map(n => `<tr><th scope="row">P${n}</th>${['a', 'b', 'c'].map(to =>
+    `<td><button hx-post="/${to}/${n}">${to}</button></td>`).join('')}</tr>`).join('');
+  const people = Array.from({ length: 2000 }, (_, n) => n);
+  const page = await open(t, `<table><tbody id="t">${rows(people)}</tbody></table>`,
+    { exposed: true, config: '{"handrail": {"limit": 10000}}', routes: { '/rows': rows([9999, ...people]) } });
+  const before = (await controls(page)).map(c => c.ref);
+  await swap(page, '/rows', '#t', 'innerHTML');
+  assert.equal((await resolve(page, { do: 'press', ref: before[0] })).control?.row, 'P0');
+  assert.deepEqual((await controls(page)).slice(3).map(c => c.ref), before);
+});
+
+test('§5.5 refs that nothing on the page matches are forgotten', async t => {
+  const page = await open(t, '<button>Keep</button><button id="b"></button>', { exposed: true });
+  const { ref } = await control(page, 'Keep');
+  const kept = await page.evaluate(() => {
+    for (let n = 0; n < 10000; n++) {
+      document.querySelector('#b').textContent = `Seen ${n}`;
+      htmx.handrail.snapshot();
+    }
+    return htmx.handrail.internals.countRefs();
+  });
+  assert.ok(kept <= 5000, `${kept} refs are kept`);
+  assert.equal((await control(page, 'Keep')).ref, ref);
+});
+
 const CHANGES = {
   label: button => { button.textContent = 'Delete'; },
   kind: button => { button.outerHTML = '<a href="/x">Remove</a>'; },
@@ -100,27 +138,29 @@ const CHANGES = {
   path: button => { button.setAttribute('hx-delete', '/m/9?k=1'); },
   'query string': button => { button.setAttribute('hx-delete', '/m/2?k=2'); },
   'hx-vals': button => { button.setAttribute('hx-vals', '{"a": 2}'); },
-  'button value': button => { button.value = '3'; }
+  'button value': button => { button.value = '3'; },
+  'hidden inputs of its form': button => { button.form.elements.id.value = 'h3'; }
 };
 for (const [what, change] of Object.entries(CHANGES)) {
   test(`§5.5 the fingerprint includes the ${what}`, async t => {
-    const page = await open(t, `<table><tr id="r"><th scope="row">Sam</th><td>
-      <button name="n" value="2" hx-delete="/m/2?k=1" hx-vals='{"a": 1}'>Remove</button></td></tr></table>`, { exposed: true });
+    const page = await open(t, `<table><tr id="r"><th scope="row">Sam</th><td><form>
+      <input type="hidden" name="id" value="h2"><button name="n" value="2" hx-delete="/m/2?k=1" hx-vals='{"a": 1}'>Remove</button></form></td></tr></table>`, { exposed: true });
     const { ref } = await control(page, 'Remove');
     await page.evaluate(`(${change})(document.querySelector('button'))`);
     const { error } = await resolve(page, { do: 'press', ref });
     assert.equal(error.code, what === 'kind' ? 'gone' : 'changed');
     const text = JSON.stringify(error);
-    assert.ok(!/k=|\\"a\\"|hx-vals/.test(text), `leaks the fingerprint: ${text}`);
+    assert.ok(!/k=|\\"a\\"|hx-vals|h[23]"/.test(text), `leaks the fingerprint: ${text}`);
   });
 }
 
-test('§5.5 a value typed in, a hidden input and other row text do not change a ref', async t => {
-  const page = await open(t, `<form><input type="hidden" name="csrf" value="1"><ul><li>Sam <label>Note <input name="note"></label></li></ul></form>
-    <table><tr><th scope="row">Jo</th><td id="seen">1 minute ago</td><td><button>Ping</button></td></tr></table>`);
+test('§5.5 a value typed in, other row text, and a hidden input outside a row or in another one do not change a ref', async t => {
+  const page = await open(t, `<form><input type="hidden" name="csrf" value="1"><label>Note <input name="note"></label></form>
+    <form id="bulk"></form><table><tr><th scope="row">Al</th><td><input type="hidden" name="other" value="1" form="bulk"></td></tr><tr><th scope="row">Jo</th><td id="seen">1 minute ago</td><td><button form="bulk">Ping</button></td></tr></table>`);
   const before = (await controls(page)).map(c => c.ref);
   await page.evaluate(() => {
     document.querySelector('[name=csrf]').value = '2';
+    document.querySelector('[name=other]').value = '2';
     document.querySelector('[name=note]').value = 'typed';
     document.querySelector('#seen').textContent = '2 minutes ago';
   });

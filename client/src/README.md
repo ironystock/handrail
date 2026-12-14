@@ -8,7 +8,7 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
 |---|---|---|
 | `10-state.js` | shared state, `configured`, `onStart`, `onHook`, `later`, `members` | §4.4 |
 | `12-text.js` | cleaning, matching, and `readText`, the only function that reads page text | §5.3, §6.2 |
-| `14-marks.js` | `hasMark`, `markedBy`, `markValue`, `isHidden` | §4.3, §10.1 |
+| `14-marks.js` | `domOf`, `around`, `hasMark`, `markedBy`, `markValue`, `isHidden` | §4.3, §10.1 |
 | `16-secrets.js` | `isSecret`, `noteSecrets`, and remembering what was secret | §10.2 |
 | `20-htmx.js` | what htmx listens for, and the request a control would make | §5.1, §5.6 |
 | `24-visible.js` | rendered, inert, and the modal dialog on top | §5.2 |
@@ -56,6 +56,7 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
   `whyUnusable`.
 - **Read page text with `readText`, and values with `valueOf`.** They are where hidden and secret content is left out.
   `rawValue` is for comparing, and its result must not reach a result, an error, an event, `allow` or a confirm handler.
+- **Read a DOM member of what may be a form through `domOf`.** A field called `matches` hides `form.matches`.
 - **Only `approve` lets a held request go, and `maySend` checks it again.** A request that needed an answer and has none
   is cancelled. Code that throws on the way must end in `deny`.
 - **A prediction never lets anything through.** `foresee` and `activatedBy` read the markup for a better question. The

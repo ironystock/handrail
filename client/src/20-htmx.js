@@ -28,7 +28,7 @@ function reaches(spec, el) {
   if (!spec.from || spec.from === 'self') return true;
   if (spec.from === 'outside') return false;
   return (spec.listeners ?? []).some(({ fromElt }) =>
-    fromElt === window || (fromElt instanceof Node && fromElt.contains(el)));
+    fromElt === window || (fromElt instanceof Node && domOf(fromElt).contains(el)));
 }
 
 /** htmx listens for an event called `test(name)` that starts at el, on el's own behalf. */
@@ -75,9 +75,9 @@ function submitRequest(form, submitter) {
 
 /** The same, when the browser submits it. */
 function nativeSubmit(form, submitter) {
-  const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toUpperCase();
+  const method = (submitter?.getAttribute('formmethod') || domOf(form).getAttribute('method') || 'get').toUpperCase();
   return makeRequest(form, false, ['GET', 'POST', 'DIALOG'].includes(method) ? method : 'GET',
-    submitter?.getAttribute('formaction') || form.getAttribute('action') || location.href);
+    submitter?.getAttribute('formaction') || domOf(form).getAttribute('action') || location.href);
 }
 
 function followRequest(link) {

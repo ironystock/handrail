@@ -6,9 +6,9 @@
  * sent are in it only for their secrecy.
  */
 function fieldsFor({ sourceElement, sourceEvent, request }) {
-  const found = new Set(request.form?.elements ?? []);
+  const found = new Set(domOf(request.form)?.elements ?? []);
   const add = el => {
-    if (el instanceof Element) for (const one of [el, ...el.querySelectorAll('[name]')]) found.add(one);
+    if (el instanceof Element) for (const one of [el, ...domOf(el).querySelectorAll('[name]')]) found.add(one);
   };
   if (sourceElement !== document.body) add(sourceElement);
   const include = api.attributeValue(sourceElement, 'hx-include');
@@ -20,8 +20,8 @@ function fieldsFor({ sourceElement, sourceEvent, request }) {
   return readFields(found, sourceEvent?.submitter ?? sourceElement);
 }
 
-const readFields = (elements, submitter) => [...elements].filter(el => el.getAttribute('name')).map(el => ({
-  name: el.getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
+const readFields = (elements, submitter) => [...elements].filter(el => domOf(el).getAttribute('name')).map(el => ({
+  name: domOf(el).getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
   options: el.localName === 'select' ? [...el.selectedOptions].map(one => ({ label: clean(one.label), value: one.value })) : [],
   secret: isSecret(el) || (el.localName === 'select' && [...el.selectedOptions].some(isSecretOption)),
   agent: isAgents(el), isSent: isSentField(el, submitter)
@@ -29,9 +29,9 @@ const readFields = (elements, submitter) => [...elements].filter(el => el.getAtt
 
 /** The browser and htmx both send a field like this. A button only when it is the one that was used. */
 function isSentField(el, submitter) {
-  if (el.matches(':disabled') || el.closest('datalist')) return false;
+  if (domOf(el).matches(':disabled') || domOf(el).closest('datalist')) return false;
   if (['checkbox', 'radio'].includes(el.type)) return el.checked;
-  return isField(el) || el === submitter || !el.matches('button,input');
+  return isField(el) || el === submitter || !domOf(el).matches('button,input');
 }
 
 /** A radio button's entry is named by its group, and its value says which one. */
@@ -84,7 +84,7 @@ function directPairs(step, { native, script, senders }) {
   return native?.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
 }
 
-const directFields = step => submits(step) ? readFields(new Set(stepForm(step).elements), stepSubmitter(step)) : [];
+const directFields = step => submits(step) ? readFields(new Set(domOf(stepForm(step)).elements), stepSubmitter(step)) : [];
 
 /** Method, path and any foreign origin. Never the query string, and not a path that may be the secret (§10.2). */
 function describeRequest(method, address, isPrivate) {

@@ -46,11 +46,11 @@ function leavesAsApproved({ method, href, entries }, { destination, formData }) 
 function guardNavigate(event) {
   const { sourceElement: source, userInitiated } = event;
   if (!(source instanceof Element) || !event.cancelable || event.hashChange) return;
-  const el = ['a', 'area'].includes(source.localName) ? source : source.localName === 'form' ? source : formOf(source);
+  const el = source instanceof HTMLFormElement || ['a', 'area'].includes(source.localName) ? source : formOf(source);
   let known = departures.get(el);
   departures.delete(el);
   if (!known && !userInitiated && el !== null) { // its own events were hidden from the client
-    const act = el.localName === 'form' ? submitAct(el, source === el ? null : source) : linkAct(el);
+    const act = el instanceof HTMLFormElement ? submitAct(el, source === el ? null : source) : linkAct(el);
     const cause = dispatching ? { step: dispatching, followUp: false } : runningCause(event) ?? (isCovered(act) ? lateCause(event) : null);
     known = cause && { cause, act, isJudged: false };
   }
@@ -87,9 +87,9 @@ function nativeAddress({ events }) {
     const from = event.type === 'submit' ? event.target : activatedBy(event.target);
     if (!from || (event.type === 'click' && !isLink(from)) || departures.get(from)?.isJudged === false) continue;
     const request = event.type === 'submit' ? nativeSubmit(from, event.submitter) : followRequest(from);
-    const target = event.submitter?.getAttribute('formtarget') ?? from.getAttribute('target') ?? '';
+    const target = event.submitter?.getAttribute('formtarget') ?? domOf(from).getAttribute('target') ?? '';
     const staysHere = target === '' || /^_(self|top|parent)$/i.test(target);
-    if (request && staysHere && !from.hasAttribute('download')) return request.url;
+    if (request && staysHere && !domOf(from).hasAttribute('download')) return request.url;
   }
   return null;
 }

@@ -1,24 +1,24 @@
 // 24-visible: rendered, inert, and which modal dialog is in the way (§5.2).
 
 function isRendered(el) {
-  return el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
+  return domOf(el).checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true });
 }
 
 /** Like isRendered, but for text: display: contents has no box of its own, and its text still shows. */
 function hasBox(el) {
   let at = el;
-  while (at.parentElement && getComputedStyle(at).display === 'contents') at = at.parentElement;
+  while (domOf(at).parentElement && getComputedStyle(at).display === 'contents') at = domOf(at).parentElement;
   return isRendered(at);
 }
 
 /** Rendered, and not hidden from assistive technology. */
 function isShown(el) {
-  return isRendered(el) && el.closest(ARIA_HIDDEN) === null;
+  return isRendered(el) && domOf(el).closest(ARIA_HIDDEN) === null;
 }
 
 /** Inert by attribute or by CSS. A modal dialog escapes the inertness of what it stands in. */
 function isInert(el) {
-  for (let at = el; at; at = at.parentElement) {
+  for (let at = domOf(el); at; at = domOf(at.parentElement)) {
     if (at.hasAttribute('inert')) return true;
     if (at.matches('dialog:modal')) break;
   }

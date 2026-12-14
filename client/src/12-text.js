@@ -80,33 +80,33 @@ function readText(root, { visible = false, skip = null } = {}) {
   const rendered = hasBox(root);
   if (!rendered && visible) return '';
   const out = [];
-  if (root.matches(NO_TEXT)) return '';
+  if (domOf(root).matches(NO_TEXT)) return '';
   readInto(out, root, !rendered, skip, rendered ? getComputedStyle(root) : null);
   return clean(out.join(''));
 }
 
 function readInto(out, el, everything, skip, style) {
   const shows = everything || style.visibility === 'visible';
-  const closed = !everything && el.matches('details:not([open])');
+  const closed = !everything && domOf(el).matches('details:not([open])');
   const summary = closed ? el.querySelector(':scope > summary') : null;
-  for (const node of el.childNodes) {
-    if (node.nodeType === Node.TEXT_NODE) {
+  for (const node of domOf(el).childNodes) {
+    if (domOf(node).nodeType === Node.TEXT_NODE) {
       if (shows && !closed) out.push(node.data);
-    } else if (node.nodeType === Node.ELEMENT_NODE && (!closed || node === summary)) {
+    } else if (domOf(node).nodeType === Node.ELEMENT_NODE && (!closed || node === summary)) {
       readElement(out, node, everything, skip);
     }
   }
 }
 
 function readElement(out, el, everything, skip) {
-  if (el.matches(NO_TEXT) || el.matches(unreadableSelector()) || everSecret.has(el) || skip?.(el)) {
+  if (domOf(el).matches(`${NO_TEXT},${unreadableSelector()}`) || everSecret.has(el) || skip?.(el)) {
     out.push(' ');
     return;
   }
   const style = getComputedStyle(el);
   if (!everything && (style.display === 'none' || style.contentVisibility === 'hidden')) return;
   const shows = everything || style.visibility === 'visible';
-  const name = el.localName;
+  const name = domOf(el).localName;
   if (name === 'br') out.push(' ');
   else if (name === 'img') out.push(' ', shows ? el.getAttribute('alt') ?? '' : '', ' ');
   else if (name === 'svg') {
