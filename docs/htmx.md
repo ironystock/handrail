@@ -44,8 +44,11 @@ everyone should be asked.
 ```
 
 - Write the confirm sentence for the person who will read it, and say what happens.
-- A mark on a form covers submitting it and every button and link in it, such as "Cancel", but not requests that its
-  fields make on their own.
+- A mark on a form covers submitting it and every button in it, but not requests that its fields make on their own.
+- It doesn't cover a link in the form that only opens a page or fragment, such as "Cancel", with or without `hx-boost`.
+  It does cover a link with its own `hx-get` or `hx-post`, with `role="button"`, with a button inside, or whose click
+  sets off an htmx request. If your own script does something else when the link is clicked, such as `fetch()`, handrail
+  can't see that: put the mark on the link.
 - A mark covers every request that using the control makes at once, also one by another element or by `htmx.ajax()`.
 - In a radio group, put a mark on each button that needs one, with words for that choice.
 - If a field's script submits the form, put the mark on that field and not on the form. With one on the form, the agent

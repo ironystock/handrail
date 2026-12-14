@@ -927,9 +927,26 @@ A **mark** is `hx-handrail:confirm`, and where it stands decides what it covers:
 - on a form, submitting it, the requests the form owns, and what its buttons and links do, but not the requests its fields
   own. Validating a field as it is filled in doesn't ask "Send payment?". Anything in the form that is pressed is
   one of its buttons, such as an element with `role="button"` or an `<a>` without `href`. A `<details>` in it counts as
-  one for the requests that opening it makes;
+  one for the requests that opening it makes. **It doesn't cover an ordinary link**, such as "Cancel" (below);
 - on any other container, every request owned by an element inside it, and every native action of one except
   `set`, `open` and `close`. A container around only a form's submit button covers submitting by that button.
+
+An **ordinary link** only opens a page or a fragment when it is followed: the browser does it, or `hx-boost` with a plain
+`GET` of the link's own address. A boosted form isn't one. The client MUST treat a link in a marked form as covered when it
+can see that the link does more, and describe it so:
+
+- the link has an htmx request attribute, such as `hx-get`, on whatever event, or its boost has another method, adds
+  values (`hx-vals`, `hx-include`), or may do either by `hx-config`;
+- it has a `role` other than `link`, or a button or another control stands in it. This holds for `follow` as well as for a
+  press of that button, or one would be a way round the other;
+- it has an `onclick`, a `ping` or a `download`, or its address isn't `http(s)`;
+- a click on it triggers an htmx request of any owner, an `hx-ws:send` or `hx-on` code, also one around the link or with
+  `from:`.
+
+Some things show only in the act. A request that following an ordinary link makes, other than its own boost, is covered by
+the form's mark, so it is held and asked about. So is its boost, if a listener has changed the method, address or values. The
+browser MUST NOT follow the link while such a request is held: the step fails as `needs-person`. The exception is for the
+link that the step names. One that a page script clicks or follows is covered.
 
 **A mark that covers the control of a step covers every primary request that the step makes**, whoever owns it, and also
 one that a page script makes with `htmx.ajax()`. For a `set` only a mark on the field itself reaches that far. Any other
@@ -1082,7 +1099,8 @@ request that follows from it is held and asked about on its own.
   filters, `changed`, `delay` or `throttle` (htmx.js:804-821).
 - **Backstop.** The client MUST guard every dispatch. When the step causes a native submit or follows a link natively,
   the client lets it through only in two cases. Either it is the one that was judged and passed: the same form, submitter
-  or link, with the same method and URL. Or no `allow` is set and no confirm mark covers that form, submitter or link.
+  or link, with the same method and URL, where an ordinary link that the step names needs no judging by its form's mark. Or
+  no `allow` is set and no confirm mark covers that form, submitter or link.
   What `allow` alone has permitted MUST NOT let through one that a mark covers.
   Otherwise the client prevents it, drops any request being held, and the step fails as `needs-person`. The `outcome` is
   `not-done` unless something else was sent.
@@ -1108,6 +1126,9 @@ without a mark:
   browser without the Navigation API's `sourceElement`. Elsewhere it is stopped, not asked about. A native
   `<select onchange="this.form.submit()">` in a marked form therefore fails as `needs-person`, or submits without asking.
   For a person to be asked, authors MUST put the mark on that field, and not on the form.
+- **What a page script does by those means, or with `location`, when an ordinary link in a marked form is followed.** The
+  client can't see the listener, so it doesn't ask before the click. Authors MUST put the mark on such a link itself, or
+  give it `role="button"`.
 - **A page script that navigates by setting `location`.** The result doesn't report it as `navigating` either.
 - **A request that isn't linked:** the exceptions in §9.1, and an event that an `HX-Trigger` fires when an event stream
   ends. So a page script's own timer that runs out more than a second after the step ended escapes a mark.

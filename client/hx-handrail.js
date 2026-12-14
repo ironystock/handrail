@@ -837,9 +837,10 @@ function coveringForm(el) {
  * pressing it activates; then its form; then any other container. `target` is the radio button that is chosen.
  *
  * With `sends`, what is asked about is a request, whoever makes it. Without one, setting, opening and closing are
- * covered only by a mark on the control itself, and a form's mark only covers what submits it.
+ * covered only by a mark on the control itself, and a form's mark only covers what submits it. A link counts as sending
+ * also when it has no address of its own to fetch, if it does more than open a page (onlyOpens() in 72-covers.js).
  */
-function confirmMark(control, sends = control.request !== null, target = null) {
+function confirmMark(control, sends = control.request !== null || (isLink(control.el) && !onlyOpens(control)), target = null) {
   const { el, els, kind, page } = control;
   const seen = at => at && !isHidden(at) ? at : null;
   const submitter = seen(kind === 'form' ? page.defaultButton(el) : null);
@@ -2257,16 +2258,45 @@ const markOf = (owner, submitter = null) => [submitter, owner].find(el => el && 
   ?? coveringForm(owner) ?? (submitter && nearestMarkedContainer(submitter)) ?? nearestMarkedContainer(owner);
 
 /**
+ * The control is a link in a marked form, and following it only opens a page or fragment, as "Cancel" does. The form's
+ * mark then has no say in it (§10.3). It has where anything shows that the link acts as a button, sends something or runs
+ * code. What only a script knows is left to the guard and to coverOf().
+ */
+function onlyOpens(control) {
+  const { el, page } = control;
+  if (!isLink(el) || coveringForm(el) === null) return false;
+  if (!/^https?:$/.test(toUrl(el.getAttribute('href'))?.protocol)) return false;
+  if (!/^(link)?$/i.test((el.getAttribute('role') ?? '').trim())) return false;
+  if (el.onclick || el.matches(`[download],[ping],${requestSelector()}`)) return false;
+  // Following it would be a way round the button.
+  if ([...el.querySelectorAll(candidateSelector())].some(kindOf)) return false;
+  const boosted = el._htmx?.boosted;
+  const inherited = name => api.attributeValue(el, name) ?? '';
+  if (boosted && (htmxRequest(el)?.method !== 'GET' || inherited('hx-vals') || inherited('hx-include')
+    || /\b(request|method|action|values)\b/.test(`${boosted} ${inherited('hx-config')}`))) return false;
+  // What htmx does on the click, wherever it listens: requests, messages and hx-on code. Only one boost may be among it.
+  const heard = hearersOf([['click', el]], page.far).flatMap(at =>
+    (at._htmx.triggerSpecs ?? []).filter(spec => hears(spec, at, 'click', el)));
+  return heard.length === 0 || (Boolean(boosted) && heard.length === 1 && requestSpecs(el).includes(heard[0]));
+}
+
+/** This request of a link's fetches the page it names, and sends nothing along. */
+const isItsPage = (link, { method, action, body }) => method === 'GET' && [...body ?? []].length === 0
+  && toUrl(action)?.href === toUrl(link.getAttribute('href'))?.href.split('#')[0];
+
+/**
  * The confirm of one htmx request, as { sentence, shown }, or null. `asked` is what htmx itself would ask. The nearest
  * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark that covers the
  * step's control covers every primary request of the step, whoever owns it. For a `set` only a mark on the field itself
- * does, and any other covers just the field's own request.
+ * does, and any other covers just the field's own request. `opens`: the request is
+ * the boost of a link that onlyOpens().
  */
-function coverOf(step, { owner, submitter = null, asked, primary }) {
+function coverOf(step, { owner, submitter = null, asked, primary, opens = false }) {
   const { control } = step;
   const isOwn = [...control.els, control.acted?.el, step.submitter?.el].includes(step.mark);
   const reaches = primary && (isOwn || step.do !== 'set' || control.els.includes(owner));
-  const mark = (reaches && isOwn && step.mark) || markOf(owner, submitter) || (reaches ? step.mark : null);
+  const mark = opens ? confirmMark(control, false)
+    : (reaches && isOwn && step.mark) || markOf(owner, submitter) || (reaches ? step.mark : null);
   return sayingFor(step, mark, asked, owner, primary ? step.plain : `Send a request that follows from this? ${step.plain}`);
 }
 
@@ -2284,14 +2314,16 @@ function directCover(step, { script }) {
   }
   const owner = step.control.request?.owner;
   const asked = owner && isLive(owner) ? api.attributeValue(owner, 'hx-confirm') : null;
-  return sayingFor(step, confirmMark(step.control, undefined, step.plan?.target), asked, owner, step.plain);
+  const sends = onlyOpens(step.control) ? false : undefined; // then a form's mark doesn't count
+  return sayingFor(step, confirmMark(step.control, sends, step.plan?.target), asked, owner, step.plain);
 }
 
 const RUNS_CODE = 'This runs code on the page.';
 
 /** The confirm that a request of this likely owner will have, as the markup stands. */
 const predictedCover = (step, owner) => coverOf(step, {
-  owner, submitter: stepSubmitter(step), asked: api.attributeValue(owner, 'hx-confirm'), primary: true
+  owner, submitter: stepSubmitter(step), asked: api.attributeValue(owner, 'hx-confirm'), primary: true,
+  opens: owner === step.control.el && onlyOpens(step.control)
 });
 
 /**
@@ -2645,14 +2677,15 @@ const isCovered = ({ el, submitter }) => markOf(el, submitter) !== null
 
 /** What a step's approval or permission covers, for dispatch() to set just before it acts. */
 function grantFor(step, { native, direct, ask: cover }) {
-  if (!direct || !native || (step.call.rules.allow === null && !cover)) return null;
   const link = stepLink(step);
+  const opens = link === step.control.el && onlyOpens(step.control);
+  if (!direct || !native || (step.call.rules.allow === null && !cover && !opens)) return null;
   const el = link ?? stepForm(step);
   const submitter = link ? null : stepSubmitter(step);
   // A person, or a rule in their place, has seen the entries, so they are part of what was approved.
   // With the button and without, because form.submit() leaves it out.
   const entries = cover && !link ? [readForm(el, submitter), readForm(el, null)].map(wirePrint) : null;
-  return { el, submitter, method: native.method, href: native.url.href, entries, isAsked: cover !== null, isUsed: false };
+  return { el, submitter, method: native.method, href: native.url.href, entries, opens, isAsked: cover !== null, isUsed: false };
 }
 
 const CHANGED = 'Something on the page changed it after it was approved, so the browser was stopped.';
@@ -2662,12 +2695,13 @@ function whyStopped({ step, followUp }, act, data) {
   const { granted, call } = step;
   const { el, submitter, request } = act;
   const isGranted = granted && !granted.isUsed && granted.el === el && (submitter === granted.submitter || submitter === null);
-  if (isGranted && (granted.isAsked || !isCovered(act))) { // a rule's permission doesn't answer a mark
+  const isHolding = !followUp && (step.isHolding || step.links.some(link => link.guarded && !link.ended));
+  const opens = isGranted && granted.opens && !isHolding && confirmMark(step.control, false) === null;
+  if (isGranted && (granted.isAsked || opens || !isCovered(act))) { // a rule's permission doesn't answer a mark
     const isSame = request?.method === granted.method && request.url.href === granted.href
       && (!granted.entries || granted.entries.includes(wirePrint(data)));
     return isSame ? null : ['changed', CHANGED];
   }
-  const isHolding = !followUp && (step.isHolding || step.links.some(link => link.guarded && !link.ended));
   if (!isCovered(act) && !isHolding && (call.rules.allow === null || !request)) return null;
   return ['needs-person', 'It would have made the browser send something that nobody was asked about. Ask the person to do it.'];
 }
@@ -2812,13 +2846,16 @@ function prepare(link) {
   const { call } = step;
   if (ctx.request.method === 'DIALOG') return true;
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
-  link.cover = coverOf(step, { owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp });
+  link.opens = !followUp && owner === step.control.el && onlyOpens(step.control) && isItsPage(owner, ctx.request);
+  link.cover = coverOf(step, {
+    owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp, opens: link.opens
+  });
   link.fields = fieldsFor(ctx);
   link.written = writtenNames(ctx);
   link.isPrivate = isPrivateUse(step.control, owner);
   link.places = [placeOf(step.control.el), placeOf(ctx.target)];
   link.target = ctx.target;
-  link.guarded = link.cover !== null || call.rules.allow !== null;
+  link.guarded = link.cover !== null || call.rules.allow !== null || link.opens; // listeners can still change it
   if (isScript(ctx.request.action)) return allowScript(link);
   // htmx fires htmx:confirm only when this is set (htmx.js:567-570).
   if (link.guarded) ctx.confirm = ctx.confirm || 'handrail';
@@ -2889,6 +2926,9 @@ async function decide(link) {
     const asked = ctx.confirm === 'handrail' ? null : ctx.confirm;
     const words = saying(null, asked, step.plain, link.owner);
     link.cover = link.cover ? { sentence: `${link.cover.sentence} ${words.sentence}`, shown: link.cover.shown } : words;
+  }
+  if (link.opens && !isItsPage(link.owner, ctx.request)) { // a listener has made it something else
+    link.cover ??= coverOf(step, { owner: link.owner, asked: null, primary: true });
   }
   link.print = printRequest(ctx.request);
   const subject = subjectOf(link);

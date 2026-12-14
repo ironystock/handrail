@@ -32,9 +32,10 @@ function coveringForm(el) {
  * pressing it activates; then its form; then any other container. `target` is the radio button that is chosen.
  *
  * With `sends`, what is asked about is a request, whoever makes it. Without one, setting, opening and closing are
- * covered only by a mark on the control itself, and a form's mark only covers what submits it.
+ * covered only by a mark on the control itself, and a form's mark only covers what submits it. A link counts as sending
+ * also when it has no address of its own to fetch, if it does more than open a page (onlyOpens() in 72-covers.js).
  */
-function confirmMark(control, sends = control.request !== null, target = null) {
+function confirmMark(control, sends = control.request !== null || (isLink(control.el) && !onlyOpens(control)), target = null) {
   const { el, els, kind, page } = control;
   const seen = at => at && !isHidden(at) ? at : null;
   const submitter = seen(kind === 'form' ? page.defaultButton(el) : null);

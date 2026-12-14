@@ -52,6 +52,9 @@ const result = await htmx.handrail.act({ steps: [
 
 - Marks and approvals are for the requests and native actions the client can see. A page script that sends its own
   `fetch` in answer to a click isn't held, marked or waited for.
+- A form's mark leaves alone a link in it that only opens a page, such as "Cancel". The client can't see a listener that a
+  page script has put on such a link, so it doesn't ask first. An `htmx.ajax()` in it is still held and asked about, but if
+  the browser would also leave the page, the step is stopped as `needs-person` and nobody is asked.
 - Code that changes a request after the client's last look isn't caught: another `window` listener for
   `htmx:before:request` that also replaces `ctx.fetch`, for example.
 - A checkbox the agent unticked sends nothing, so it isn't among the entries a person is shown.

@@ -2,20 +2,22 @@
 // confirm"). The server's log is the judge: nothing that is covered reaches it before a yes, or at all after a no.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { controls, open, sent } from './helpers.mjs';
-import { answer, begin, codeOf, openAsking, pause, press, question, ready, result, settled } from './acting.mjs';
+import { controls, open, sent, snapshot } from './helpers.mjs';
+import { act, answer, begin, codeOf, openAsking, pause, press, question, ready, result, settled } from './acting.mjs';
 
 const MARKS = ['control', 'submitter', 'form', 'box around control', 'box around form', 'hx-confirm', 'hx-confirm inherited'];
 const VERBS = ['press', 'submit form', 'submit button', 'follow', 'set', 'open', 'close'];
-/** Who makes the request: the control, its form, another element with `from:`, the browser, js: code, or htmx.ajax() in a page script. */
-const WAYS = ['own', 'form', 'other', 'native form', 'native link', 'js', 'ajax'];
+/** Who makes the request: the control, its form, another element with `from:`, the browser, hx-boost, js: code, or htmx.ajax() in a page script. */
+const WAYS = ['own', 'form', 'other', 'native form', 'native link', 'boost', 'js', 'ajax'];
+/** A link that only opens a page. */
+const opens = way => way === 'native link' || way === 'boost';
 
 const isSubmit = verb => verb.startsWith('submit');
 const isQuiet = verb => verb === 'open' || verb === 'close';
 const isHx = mark => mark.startsWith('hx-confirm');
 
 function isPossible(verb, way, mark) {
-  if (way === 'native link') return verb === 'follow' && mark !== 'submitter';
+  if (opens(way)) return verb === 'follow' && mark !== 'submitter';
   if (way === 'native form' && verb !== 'press' && !isSubmit(verb)) return false;
   if (way === 'ajax' && isHx(mark)) return false; // no element owns that request
   return isSubmit(verb) ? way !== 'own' && mark !== 'control' : mark !== 'submitter'; // the control is the form
@@ -25,6 +27,7 @@ function isPossible(verb, way, mark) {
 function isCovered(verb, way, mark) {
   if (isHx(mark)) return !way.startsWith('native'); // htmx's own question, which counts for js: code as well
   if (mark === 'control' || mark === 'submitter') return true;
+  if (mark === 'form' && opens(way)) return false; // "Cancel" in a form that asks
   if (verb === 'set') { // only what is owned inside the mark, and a form's doesn't reach its fields
     if (mark === 'form') return way === 'form';
     return way === 'own' || way === 'js' || (way === 'form' && mark === 'box around form');
@@ -43,6 +46,7 @@ function markup({ id, verb, way, mark }) {
   if (way === 'js') attributes[owner].push(`hx-post="js:hit(${id})"`);
   else if (way === 'native form') attributes.form.push(`action="${url}" method="post"`);
   else if (way === 'ajax') attributes[owner].push(`data-ajax="${event} ${url}"`);
+  else if (way === 'boost') attributes.control.push('hx-boost="true" hx-swap="none"');
   else if (way !== 'native link') attributes[owner].push(`hx-post="${url}" hx-swap="none"`);
   if (way === 'other') attributes.other.push(`hx-trigger="${event} from:#${isSubmit(verb) ? 'f' : 'c'}${id}"`);
   else if (way === 'form' && verb !== 'press' && !isSubmit(verb)) attributes.form.push(`hx-trigger="${event} from:#c${id}"`);
@@ -57,7 +61,7 @@ function markup({ id, verb, way, mark }) {
   };
   const its = `id="c${id}" ${attributes[isSubmit(verb) ? 'submitter' : 'control'].join(' ')}`;
   const isPlain = verb === 'press' && !way.includes('form');
-  const href = way === 'native link' ? url : '#x';
+  const href = opens(way) ? url : '#x';
   const control = { press: `<button ${isPlain ? 'type="button"' : ''} ${its}>Go ${id}</button>`, follow: `<a href="${href}" ${its}>Go ${id}</a>`,
     set: `<input name="n" aria-label="Go ${id}" ${its}>`, open: `<details ${its}><summary>Go ${id}</summary>x</details>`,
     close: `<dialog open aria-label="Go ${id}" ${its}>x</dialog>` }[verb] ?? `<button ${its}>Go ${id}</button>`;
@@ -166,4 +170,96 @@ test('§10.3 and where the table doesn\'t reach: a mark that appears late, anoth
     assert.equal(codeOf(await result(page)), code, name);
     assert.deepEqual([await page.evaluate(() => asked.map(one => one.sentence)), await settled(page)], [sentences, []], name);
   }
+});
+
+/** Follows or presses "Go", says no to every question, and gives [described confirm, code, questions, what was sent]. */
+async function refuseAll(t, html, script = '', step = { do: 'follow', label: 'Go' }) {
+  const page = await open(t, html, { scripts: ready(`window.asked = [];
+    htmx.handrail.use({ confirm: async ({ sentence }) => { asked.push(sentence); return false; } }); ${script}`) });
+  const described = (await snapshot(page)).controls.find(one => one.label === 'Go' && one.do.includes(step.do));
+  const code = codeOf(await act(page, step));
+  await pause(page, 60); // the browser sends a native one later
+  return [described.confirm, code, await page.evaluate(() => asked), await settled(page)];
+}
+
+const inForm = (inner, more = '') => `<form id="f" hx-handrail:confirm="Form."><input name="n" value="1" aria-label="N">${inner}</form>${more}<p id="x">x</p>`;
+const POST_OTHER = 'a.addEventListener("click", () => { htmx.ajax("POST", "/other", { swap: "none" }); });';
+const OTHER = '<p hx-post="/other" hx-swap="none" hx-trigger="click from:#a"></p>';
+const PRESS = press('Go');
+
+test('§10.3 a form\'s mark leaves alone a link in it that only opens a page or fragment', async t => {
+  const boosted = '<a id="a" href="/next?a=1#x" hx-boost="true" hx-swap="none">Go</a>';
+  const cases = [
+    ['a page', '<a href="/next">Go</a>', ['GET /next']],
+    ['a fragment', '<a href="#x">Go</a>', []],
+    ['a link that says so, with an icon', '<a href="/next" role="link"><svg role="img"></svg>Go</a>', ['GET /next']],
+    ['boosted', boosted, ['GET /next?a=1']]
+  ];
+  for (const [name, inner, lines] of cases) assert.deepEqual(await refuseAll(t, inForm(inner)), [undefined, 'ok', [], lines], name);
+  // A mark on the link, or on a container that isn't a form, counts as before.
+  for (const link of ['<a href="/next" MARK>Go</a>', boosted.replace('<a', '<a MARK')]) {
+    const [plain, marked] = ['', 'hx-handrail:confirm="Own."'].map(mark => link.replace('MARK', mark));
+    const box = html => `<section hx-handrail:confirm="Box.">${html}</section>`;
+    assert.deepEqual(await refuseAll(t, inForm(marked)), ['Own.', 'declined/not-done', ['Own.'], []], link);
+    assert.deepEqual(await refuseAll(t, inForm(box(plain))), ['Box.', 'declined/not-done', ['Box.'], []], link);
+    assert.deepEqual(await refuseAll(t, box(inForm(plain))), ['Box.', 'declined/not-done', ['Box.'], []], link);
+  }
+});
+
+test('§10.3 … but covers one that acts as a button, sends something or can run code', async t => {
+  const boosted = more => `<a id="a" href="/next" hx-boost="true" hx-swap="none" ${more}>Go</a>`;
+  const cases = [
+    ['its own request', '<a href="/next" hx-get="/own" hx-swap="none">Go</a>'],
+    ['its own request, on another event', '<a href="/next" hx-get="/own" hx-trigger="mouseenter">Go</a>'],
+    ['its own request, once', '<a href="/next" hx-get="/own" hx-swap="none" hx-trigger="click once">Go</a>'],
+    ['js: code', '<a href="/next" hx-get="js:pay()">Go</a>'],
+    ['role="button"', '<a href="/next" role="button">Go</a>'],
+    ['role="menuitem"', '<a href="/next" role="menuitem">Go</a>'],
+    ['a button in it, pressed', '<a href="/next"><button type="button">Go</button></a>', '', PRESS],
+    ['a button in it, and the link followed', '<a href="/next"><button type="button">Go</button></a>'],
+    ['another owner hears it', '<a id="a" href="/next">Go</a>', '', undefined, OTHER],
+    ['another owner hears a boosted one', boosted(''), '', undefined, OTHER],
+    ['a WebSocket sender hears it', '<a id="a" href="/next">Go</a>', 's._htmx.ws = { sendInitialized: true };', undefined, '<p id="s" hx-on="click from:#a -> window.ran = 1"></p>'],
+    ['the form\'s own request hears it', '<a href="/next">Go</a>', 'f.setAttribute("hx-post", "/other"); f.setAttribute("hx-trigger", "click"); htmx.process(f);'],
+    ['onclick', '<a id="a" href="/next">Go</a>', 'a.onclick = () => {};'],
+    ['hx-on', '<a href="/next" hx-on:click="window.ran = 1">Go</a>'],
+    ['hx-on on a boosted one', boosted('hx-on:click="window.ran = 1"')],
+    ['hx-on around it', '<div hx-on:click="window.ran = 1"><a href="/next">Go</a></div>'],
+    ['hx-on on one boosted on another event', boosted('hx-trigger="mouseenter" hx-on:click="window.ran = 1"')],
+    ['role="button" without a page', '<a href="#" role="button">Go</a>'],
+    ['onclick without a page', '<a id="a" href="#">Go</a>', 'a.onclick = () => {};'],
+    ['ping', '<a href="/next" ping="/other">Go</a>'],
+    ['boosted, with POST', boosted('hx-method="post"')],
+    ['boosted, with POST in its config', boosted('hx-config="method:POST"')],
+    ['boosted, with values', boosted('hx-vals=\'{"pay": 1}\'')],
+    ['boosted, with the form\'s fields', boosted('hx-include="closest form"')]
+  ];
+  for (const [name, inner, script, step, more] of cases) {
+    const [described, code, asked, lines] = await refuseAll(t, inForm(inner, more), script, step);
+    assert.deepEqual([described?.slice(0, 5), code, asked[0]?.slice(0, 5), lines], ['Form.', 'declined/not-done', 'Form.', []], name);
+  }
+  assert.deepEqual(await refuseAll(t, '<form action="/next" hx-boost="true" hx-handrail:confirm="Form."><button>Go</button></form>', '', PRESS),
+    ['Form.', 'declined/not-done', ['Form.'], []], 'a boosted form');
+});
+
+test('§10.3 … and what nothing in the markup shows is still held or stopped', async t => {
+  const boosted = '<a id="a" href="/next" hx-boost="true" hx-swap="none">Go</a>';
+  const go = link => `<button type="button" id="go">Go</button>${inForm(link)}`;
+  const cases = [
+    ['htmx.ajax() in its listener', inForm('<a id="a" href="#x">Go</a>'), POST_OTHER, undefined, 'declined/not-done', ['Form.']],
+    // The page can't be left while a request of the same step is held.
+    ['the same, and the browser would leave', inForm('<a id="a" href="/next">Go</a>'), POST_OTHER, undefined, 'needs-person/not-done', []],
+    ['htmx.ajax() with the link as its source', inForm('<a id="a" href="#x">Go</a>'), 'a.addEventListener("click", () => { htmx.ajax("POST", "/other", { source: a, swap: "none" }); });', undefined, 'declined/not-done', ['Form.']],
+    ['a listener makes the boosted request another one', inForm(boosted), 'document.addEventListener("htmx:config:request", ({ detail }) => { detail.ctx.request.method = "POST"; });', undefined, 'declined/not-done', ['Form.']],
+    ['a listener gives the boosted request another address', inForm(boosted), 'document.addEventListener("htmx:config:request", ({ detail }) => { detail.ctx.request.action = "/pay"; });', undefined, 'declined/not-done', ['Form.']],
+    ['a listener changes the boosted request at the end', inForm(boosted), 'document.addEventListener("htmx:before:request", ({ detail }) => { detail.ctx.request.action = "/pay"; });', undefined, 'changed/not-done', []],
+    ['code in place of the boosted request', inForm(boosted), 'document.addEventListener("click", event => { event.stopPropagation(); event.preventDefault(); htmx.ajax("GET", "js:window.ran = 1", { source: a }); }, true);', undefined, 'needs-person/not-done', []],
+    ['a listener changes the address', inForm('<a id="a" href="/next">Go</a>'), 'a.addEventListener("click", () => { a.href = "/pay"; });', undefined, 'changed/not-done', []],
+    ['a listener marks the link', inForm('<a id="a" href="/next">Go</a>'), 'a.addEventListener("click", () => { a.setAttribute("hx-handrail:confirm", "Own."); });', undefined, 'needs-person/not-done', []],
+    // Nobody named the link, and a listener of its own could send something.
+    ['another control\'s script clicks it', go('<a id="a" href="/next">X</a>'), 'go.onclick = () => a.click();', PRESS, 'needs-person/not-done', []],
+    ['another control\'s script clicks one that acts as a button', go('<a id="a" href="#" role="button">X</a>'), 'go.onclick = () => a.click();', PRESS, 'needs-person/not-done', []],
+    ['another control\'s script clicks a boosted one', go(boosted.replace('>Go', '>X')), 'go.onclick = () => a.click();', PRESS, 'declined/not-done', ['Form.']]
+  ];
+  for (const [name, html, script, step, code, asked] of cases) assert.deepEqual(await refuseAll(t, html, script, step), [undefined, code, asked, []], name);
 });

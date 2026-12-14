@@ -5,16 +5,45 @@ const markOf = (owner, submitter = null) => [submitter, owner].find(el => el && 
   ?? coveringForm(owner) ?? (submitter && nearestMarkedContainer(submitter)) ?? nearestMarkedContainer(owner);
 
 /**
+ * The control is a link in a marked form, and following it only opens a page or fragment, as "Cancel" does. The form's
+ * mark then has no say in it (§10.3). It has where anything shows that the link acts as a button, sends something or runs
+ * code. What only a script knows is left to the guard and to coverOf().
+ */
+function onlyOpens(control) {
+  const { el, page } = control;
+  if (!isLink(el) || coveringForm(el) === null) return false;
+  if (!/^https?:$/.test(toUrl(el.getAttribute('href'))?.protocol)) return false;
+  if (!/^(link)?$/i.test((el.getAttribute('role') ?? '').trim())) return false;
+  if (el.onclick || el.matches(`[download],[ping],${requestSelector()}`)) return false;
+  // Following it would be a way round the button.
+  if ([...el.querySelectorAll(candidateSelector())].some(kindOf)) return false;
+  const boosted = el._htmx?.boosted;
+  const inherited = name => api.attributeValue(el, name) ?? '';
+  if (boosted && (htmxRequest(el)?.method !== 'GET' || inherited('hx-vals') || inherited('hx-include')
+    || /\b(request|method|action|values)\b/.test(`${boosted} ${inherited('hx-config')}`))) return false;
+  // What htmx does on the click, wherever it listens: requests, messages and hx-on code. Only one boost may be among it.
+  const heard = hearersOf([['click', el]], page.far).flatMap(at =>
+    (at._htmx.triggerSpecs ?? []).filter(spec => hears(spec, at, 'click', el)));
+  return heard.length === 0 || (Boolean(boosted) && heard.length === 1 && requestSpecs(el).includes(heard[0]));
+}
+
+/** This request of a link's fetches the page it names, and sends nothing along. */
+const isItsPage = (link, { method, action, body }) => method === 'GET' && [...body ?? []].length === 0
+  && toUrl(action)?.href === toUrl(link.getAttribute('href'))?.href.split('#')[0];
+
+/**
  * The confirm of one htmx request, as { sentence, shown }, or null. `asked` is what htmx itself would ask. The nearest
  * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark that covers the
  * step's control covers every primary request of the step, whoever owns it. For a `set` only a mark on the field itself
- * does, and any other covers just the field's own request.
+ * does, and any other covers just the field's own request. `opens`: the request is
+ * the boost of a link that onlyOpens().
  */
-function coverOf(step, { owner, submitter = null, asked, primary }) {
+function coverOf(step, { owner, submitter = null, asked, primary, opens = false }) {
   const { control } = step;
   const isOwn = [...control.els, control.acted?.el, step.submitter?.el].includes(step.mark);
   const reaches = primary && (isOwn || step.do !== 'set' || control.els.includes(owner));
-  const mark = (reaches && isOwn && step.mark) || markOf(owner, submitter) || (reaches ? step.mark : null);
+  const mark = opens ? confirmMark(control, false)
+    : (reaches && isOwn && step.mark) || markOf(owner, submitter) || (reaches ? step.mark : null);
   return sayingFor(step, mark, asked, owner, primary ? step.plain : `Send a request that follows from this? ${step.plain}`);
 }
 
@@ -32,14 +61,16 @@ function directCover(step, { script }) {
   }
   const owner = step.control.request?.owner;
   const asked = owner && isLive(owner) ? api.attributeValue(owner, 'hx-confirm') : null;
-  return sayingFor(step, confirmMark(step.control, undefined, step.plan?.target), asked, owner, step.plain);
+  const sends = onlyOpens(step.control) ? false : undefined; // then a form's mark doesn't count
+  return sayingFor(step, confirmMark(step.control, sends, step.plan?.target), asked, owner, step.plain);
 }
 
 const RUNS_CODE = 'This runs code on the page.';
 
 /** The confirm that a request of this likely owner will have, as the markup stands. */
 const predictedCover = (step, owner) => coverOf(step, {
-  owner, submitter: stepSubmitter(step), asked: api.attributeValue(owner, 'hx-confirm'), primary: true
+  owner, submitter: stepSubmitter(step), asked: api.attributeValue(owner, 'hx-confirm'), primary: true,
+  opens: owner === step.control.el && onlyOpens(step.control)
 });
 
 /**

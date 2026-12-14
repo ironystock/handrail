@@ -7,13 +7,16 @@ function prepare(link) {
   const { call } = step;
   if (ctx.request.method === 'DIALOG') return true;
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
-  link.cover = coverOf(step, { owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp });
+  link.opens = !followUp && owner === step.control.el && onlyOpens(step.control) && isItsPage(owner, ctx.request);
+  link.cover = coverOf(step, {
+    owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp, opens: link.opens
+  });
   link.fields = fieldsFor(ctx);
   link.written = writtenNames(ctx);
   link.isPrivate = isPrivateUse(step.control, owner);
   link.places = [placeOf(step.control.el), placeOf(ctx.target)];
   link.target = ctx.target;
-  link.guarded = link.cover !== null || call.rules.allow !== null;
+  link.guarded = link.cover !== null || call.rules.allow !== null || link.opens; // listeners can still change it
   if (isScript(ctx.request.action)) return allowScript(link);
   // htmx fires htmx:confirm only when this is set (htmx.js:567-570).
   if (link.guarded) ctx.confirm = ctx.confirm || 'handrail';
@@ -84,6 +87,9 @@ async function decide(link) {
     const asked = ctx.confirm === 'handrail' ? null : ctx.confirm;
     const words = saying(null, asked, step.plain, link.owner);
     link.cover = link.cover ? { sentence: `${link.cover.sentence} ${words.sentence}`, shown: link.cover.shown } : words;
+  }
+  if (link.opens && !isItsPage(link.owner, ctx.request)) { // a listener has made it something else
+    link.cover ??= coverOf(step, { owner: link.owner, asked: null, primary: true });
   }
   link.print = printRequest(ctx.request);
   const subject = subjectOf(link);

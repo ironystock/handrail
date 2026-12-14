@@ -16,14 +16,15 @@ const isCovered = ({ el, submitter }) => markOf(el, submitter) !== null
 
 /** What a step's approval or permission covers, for dispatch() to set just before it acts. */
 function grantFor(step, { native, direct, ask: cover }) {
-  if (!direct || !native || (step.call.rules.allow === null && !cover)) return null;
   const link = stepLink(step);
+  const opens = link === step.control.el && onlyOpens(step.control);
+  if (!direct || !native || (step.call.rules.allow === null && !cover && !opens)) return null;
   const el = link ?? stepForm(step);
   const submitter = link ? null : stepSubmitter(step);
   // A person, or a rule in their place, has seen the entries, so they are part of what was approved.
   // With the button and without, because form.submit() leaves it out.
   const entries = cover && !link ? [readForm(el, submitter), readForm(el, null)].map(wirePrint) : null;
-  return { el, submitter, method: native.method, href: native.url.href, entries, isAsked: cover !== null, isUsed: false };
+  return { el, submitter, method: native.method, href: native.url.href, entries, opens, isAsked: cover !== null, isUsed: false };
 }
 
 const CHANGED = 'Something on the page changed it after it was approved, so the browser was stopped.';
@@ -33,12 +34,13 @@ function whyStopped({ step, followUp }, act, data) {
   const { granted, call } = step;
   const { el, submitter, request } = act;
   const isGranted = granted && !granted.isUsed && granted.el === el && (submitter === granted.submitter || submitter === null);
-  if (isGranted && (granted.isAsked || !isCovered(act))) { // a rule's permission doesn't answer a mark
+  const isHolding = !followUp && (step.isHolding || step.links.some(link => link.guarded && !link.ended));
+  const opens = isGranted && granted.opens && !isHolding && confirmMark(step.control, false) === null;
+  if (isGranted && (granted.isAsked || opens || !isCovered(act))) { // a rule's permission doesn't answer a mark
     const isSame = request?.method === granted.method && request.url.href === granted.href
       && (!granted.entries || granted.entries.includes(wirePrint(data)));
     return isSame ? null : ['changed', CHANGED];
   }
-  const isHolding = !followUp && (step.isHolding || step.links.some(link => link.guarded && !link.ended));
   if (!isCovered(act) && !isHolding && (call.rules.allow === null || !request)) return null;
   return ['needs-person', 'It would have made the browser send something that nobody was asked about. Ask the person to do it.'];
 }
