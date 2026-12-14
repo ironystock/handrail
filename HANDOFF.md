@@ -13,9 +13,10 @@ handrail, on any machine. It stands alone; the files beside it are the evidence:
 **The repo:** https://github.com/ironystock/handrail exists and is **public**. It was created on 2026-12-13 at the
 maintainer's request, with these docs as its first commit. Everything pushed to it is published.
 
-Nothing is built. There is no code and no spec (`spec/spec.md`) yet, and **no LICENSE file yet** (the licence is
-open question 9; don't add one until it is answered). Every attribute, header, event and API name in this file
-is a **proposal**, not a decision.
+**Status (2026-12-13): Phase 0 is done.** The maintainer chose a concept, the main names, repo shape and licence (§2,
+[`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is a draft. They
+have answered its open questions but not called the whole spec approved. There is no code, and **no LICENSE file yet** (MIT is decided; the file comes with the Phase 2 skeleton).
+Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---
 
@@ -39,8 +40,10 @@ gap is handrail's opening.
   write accessible components.
 - **Drive:** a page-level bridge with three generic tools (`snapshot`, `query`, `act`). An agent addresses
   controls by their accessible names, runs a whole task as one batched `act`, and gets state diffs back. Two
-  marks restrict it: `data-agent-confirm` (a person must approve) and `data-agent-hidden` (out of the bridge's
-  view). A third, `data-agent-secret`, only redacts values as `[redacted]` and blocks no action
+  marks restrict it: `data-agent-confirm` (a person must approve, unless an `allow` rule answers for them;
+  corrected 2026-12-13, RESEARCH.md §1.4) and `data-agent-hidden` (out of the bridge's
+  view). A third, `data-agent-secret`, only redacts values as `[redacted]`; it
+  blocks no action except `expect` on a filled field (corrected 2026-12-13)
   ([`packages/core/src/page/observe/marks.ts:1-43`](https://github.com/vercel-labs/ui/blob/123792385d262fed6243714fc47d47025ed40097/packages/core/src/page/observe/marks.ts#L1-L43)). It is optionally published to the browser's own agent
   through WebMCP (`document.modelContext.registerTool`).
 
@@ -56,11 +59,9 @@ invented as an example, not specified by the maintainer: one WebMCP tool per `hx
 the vibehyper repo is private, see §3 item 6). Treat it as one candidate (concept A below). Its copy is stale: it
 says `navigator.modelContext`, which Chrome removed in 152 (RESEARCH.md §2.1).
 
-**In progress (2026-12-13), in the private vibehyper repo:** the hub's handrail entry is being changed from the
-invented Ex. 01 to an honest "coming soon" entry, with concept-neutral copy and a status panel in place of the
-demo. Once that lands, the Ex. 01 page, demo and invented copy described here and in VIBEHYPER-CONTRACT.md §1.4
-may already be gone or moved; their line refs are valid only at `3cd83eb`. Ask the maintainer for the current
-state of that entry rather than assuming either.
+**Landed (2026-12-13), in the private vibehyper repo:** the hub's handrail entry is an honest "coming
+soon" entry, with concept-neutral copy and a status panel in place of the demo. The Ex. 01 page, demo and invented
+copy described here and in VIBEHYPER-CONTRACT.md §1.4 are superseded; their line refs are valid only at `3cd83eb`.
 
 ---
 
@@ -69,53 +70,52 @@ state of that entry rather than assuming either.
 **Decided by the maintainer (2026-12-13)**
 - Name: **handrail**.
 - "Own repo like hyperplot": https://github.com/ironystock/handrail, **public**, created 2026-12-13 with these
-  docs as the first commit. (How closely to copy hyperplot's shape is open question 6.)
+  docs as the first commit.
 - Research first, digging deeply into UI SDK. That is done (RESEARCH.md §1).
 - Scope they set for this work: "Spec + handoff + vibehyper contract so it can get into the mix".
-  The handoff (this file) and the contract (VIBEHYPER-CONTRACT.md) are written. **The spec is yours to write**
-  (Phase 1, §5), once the maintainer has picked a concept; it can't be written before then.
+  The handoff (this file) and the contract (VIBEHYPER-CONTRACT.md) are written. The spec is Phase 1 (§5), now
+  drafted.
   VIBEHYPER-PLAN.md (Phase 2) is the "so it can get into the mix" part and is in scope. The repo skeleton beyond the spec's own files is
   not, so confirm it with them before creating it.
 
-**Defaults that stand unless the maintainer overrides them** (proposed by the research agent, not decided by
-them)
-- An htmx 4.x extension, MIT licence (unconfirmed: open question 9; no LICENSE file yet), no build step required
-  for consumers, external scripts only.
-- Gate: the maintainer chooses a concept (§4) before the spec or anything else is built.
+**Decided in Phase 0 (2026-12-13)**, recorded in [ADR 0001](docs/adr/0001-concept.md) and
+[ADR 0002](docs/adr/0002-names.md). The numbers are the original question numbers.
+- Q1. Concept: **B as the core, A's named tools as an optional layer, C's server contract in the spec.** D deferred.
+- Q2. Tool shape: both generic page tools and named tools (follows from the concept; not asked separately).
+- Q3. Names: registered `handrail`, attributes `hx-handrail:<attr>`, events `htmx:handrail:*`, config
+  `htmx.config.handrail`. Safety marks use handrail's own names only; UI SDK's `data-agent-*` marks are not reused.
+- Q4. The server can tell an agent's request by a header (follows from the concept; not asked separately).
+- Q5. Ex. 01 was converted, not retired: observed in vibehyper, not asked.
+- Q6. Repo shape: Go-shaped, like hyperplot.
+- Q7. Hub demo: a scripted agent, labelled as scripted, over the W3C WebMCP polyfill (VIBEHYPER-CONTRACT.md §3.3
+  option 2).
+- Q8. The build half (Agent Skill, lint) comes after v0.
+- Q9. Licence: MIT. Add the LICENSE file with the Phase 2 skeleton.
+- Q10. List as No. 002 at the first tagged release; still ask before listing.
+- New question, exposure: in-page code can reach every visible control, but nothing goes to WebMCP until the author
+  calls publish with an allow rule.
 
-**Open: for the maintainer, in Phase 0**
-1. Which concept (§4: A tool publisher, B page bridge, C server contract, D behaviors library). C is a layer and
-   D is offered mainly as B's verb vocabulary, so the real choice is between these options (ask them as one
-   AskUserQuestion, in this order):
-   - **B core + A as an optional layer + C's contract in the spec (Recommended)**: the full drive half; large.
-   - **A first, grown into B later**: the smallest thing on the hub soonest; WebMCP-first, matching their
-     original note.
-   - **D first (the build half), B later**: the closest reading of "a library of behaviors".
-   - **A alone**: per-element WebMCP tools, no page bridge.
-2. Tool shape: generic page tools (UI SDK's shape) or one tool per element (the placeholder's shape), or both.
-3. Names: the extension's registered name and attribute namespace. htmx 4.0.2's bundled extensions use
-   `hx-<ext>:<attr>` when they have several attributes and a bare `hx-<ext>` when they have one; registered
-   names are mixed (RESEARCH.md §3.5). Whether to reuse UI SDK's `data-agent-confirm` / `-hidden` /
-   `-secret` marks verbatim, so one page reads the same to both tools.
-4. Should the server be able to tell an agent's request from a person's (a request header)? The placeholder said
-   "The server can't tell, and doesn't need to." The research argues the opposite (RESEARCH.md §6 item 4).
-5. Ex. 01 on the hub: convert it into No. 002 (keep slug `handrail`, symbol `Hr`, the terminal-green skin) or
-   retire it and give No. 002 a fresh identity (VIBEHYPER-CONTRACT.md §0, §1.4). The hub entry is already being
-   turned into a "coming soon" entry (§1, in progress), so check its current state before asking.
-6. Repo shape: Go-module-shaped like hyperplot (Go reference server, `client/`, `spec/spec.md` with levels), or
-   JS-first. Either way **vibehyper's tenant tooling needs generalising**: it byte-checks hx-plot's vendored
-   files on every run, the measurers default to the `hyperplot` slug, the recorder cross-checks hyperplot's 16
-   clocked programs, and apidoc is run without a module, so it reports hyperplot's (VIBEHYPER-CONTRACT.md
-   §2.1). A Go shape only avoids the loader and pin parts of that work; apidoc still needs a small fix. Choose
-   the shape for handrail's own sake (a Go reference server would mirror hyperplot), not to make the tenant
-   work.
-7. Demo strategy for the hub plate (VIBEHYPER-CONTRACT.md §3.3).
-8. Whether v0 includes a small "build" half: an Agent Skill plus a lint that checks a page is agent-ready
-   (labels, unique names, marks). This is the analogue of UI SDK's skill and testing kit.
-9. Licence: confirm MIT. There is no LICENSE file in the repo yet; add one only after they answer.
-10. When to list handrail as No. 002 on the hub. Listing needs an `https` repo URL on the sheet
-    (VIBEHYPER-CONTRACT.md §1.2). The repo is public now, so that requirement can be met once there is something
-    to show; still ask them before listing, and the listing itself happens in a vibehyper session.
+**Default that stands unless the maintainer overrides it:** an htmx 4.x extension, no build step for consumers,
+external scripts only.
+
+**Decided in the spec review (2026-12-13)**, with reasons in ADR 0001 (last section) and ADR 0002
+- A confirm needs a person, unless the page opts in to rule approval: a switch plus an explicit "approve" answer, for
+  the author's own page agents only, never for WebMCP callers.
+- An htmx request is held while the person decides, so they approve the real one.
+- `press`, `follow` and `submit` need an exact label.
+- The headers are `HX-Handrail` and `HX-Handrail-Result` (instead of this file's `HX-Agent`), and the WebMCP tools are
+  `handrail_snapshot`, `handrail_query` and `handrail_act`.
+- `allow` covers actions, not reads. The header carries no approval flag.
+- Page text and infinite scroll are out of version 1. The limits are provisional until tested.
+
+**Agreed next step**
+1. Commit and push the spec and these docs.
+2. Run throwaway browser tests of the riskiest htmx assumptions (`spec/spec.md` §21.1), outside this repo.
+3. Propose the repo layout (Phase 2) with the results. Create nothing until the maintainer confirms it.
+
+**Open: for the maintainer**
+- Whether `spec/spec.md` as a whole is approved, after the tests.
+- The names still marked Proposed in ADR 0002: the file, npm package and in-page API; also `ruleApproval` and `'approve'` (spec §21.2).
 
 ---
 
@@ -197,9 +197,11 @@ the spec may move to `window.toolManager` (RESEARCH.md §2.3).
 - The default `hx-sync` strategy is `queue first`. A second call while one is in flight queues; a third is
   **silently dropped**. Agent calls on a polling element hit this. Under `hx-sync` `replace` or `queue last`, a
   queued call can also be silently discarded later.
-- `hx-confirm` falls back to a **blocking `window.confirm`** unless an `htmx_confirm` hook handles it.
+- `hx-confirm` falls back to a **blocking `window.confirm`** unless an `htmx_confirm` hook handles it. The hook
+  fires only when `ctx.confirm` is set, so on its own it can't gate an element without `hx-confirm` (corrected 2026-12-13).
 - Some calls never reach `htmx:finally:request` (dropped, discarded from the queue, failed validation,
-  disconnected element, cancelled `config:request`). A declined confirm reaches it with no `ctx.response`.
+  disconnected element, cancelled `config:request`, and the further cases in RESEARCH.md §3.3 item 4; corrected
+  2026-12-13). A declined confirm reaches it with no `ctx.response`.
   htmx's own 60 s request timeout starts only after queue admission and the confirm, so every call still needs
   its own timeout.
 - Morphs re-initialise elements whose `hx-*` attributes change, so registrations churn. Each WebMCP
@@ -272,8 +274,8 @@ A generic `snapshot` / `query` / `act` surface over what an htmx page already is
   rail.tools                                         // JSON Schema, for a model on your server
   rail.publish({ allow })                            // registers the three tools with WebMCP
   ```
-  - Verbs come from the HTML: `press` (a real `click()`, so htmx's own trigger, validation and `hx-confirm`
-    run), `setValue` / `setChecked` (set the native value, then dispatch `input`/`change` so `hx-trigger`
+  - Verbs come from the HTML: `press` (a real `click()`, so htmx's own trigger and `hx-confirm`
+    run, and its validation when the request owner is a form; corrected 2026-12-13), `setValue` / `setChecked` (set the native value, then dispatch `input`/`change` so `hx-trigger`
     fires), `submit`, `open`/`close` for `<details>` and `<dialog>`, `follow` for links, and `expect`.
   - Each step waits through the htmx request lifecycle (request, response, swap, settle) and fails on a response
     error. That is the part UI SDK can't do for htmx (RESEARCH.md §1.6).
@@ -400,7 +402,7 @@ orchestration and decisions. Ask the maintainer through the interactive question
 as prose lists. Each question stands on its own, with 2-4
 options, and the recommended option first and labelled "(Recommended)".
 
-### Phase 0: present, ask, wait
+### Phase 0: present, ask, wait (done 2026-12-13)
 
 1. Read §3 items 1-2. Have subagents spot-check the pins in parallel:
    - Has UI SDK main moved past `1237923` (it was still main on 2026-12-13), and if so, has it changed
@@ -411,15 +413,16 @@ options, and the recommended option first and labelled "(Recommended)".
    Record any drift in RESEARCH.md with dates.
 2. Give the maintainer a short plain-text summary of the four concepts and the recommendation (§4).
 3. Ask the open questions in §2 through AskUserQuestion, grouped, recommended option first. The concept
-   question comes first, with the four options already shaped in §2 question 1; don't reframe them.
+   question comes first, with the four options in ADR 0001; don't reframe them.
 4. **STOP.** Wait for the maintainer's answers. Build nothing.
 
-### Phase 1: the spec for the chosen concept
+### Phase 1: the spec for the chosen concept (drafted 2026-12-13, questions answered)
 
 - Files Phase 1 writes, and the only ones it creates before Phase 2's layout approval:
   - `spec/spec.md` (the spec; this is the path vibehyper's tenant loader reads,
     [`tools/tenant/source.mjs:70-71`](https://github.com/ironystock/vibehyper/blob/3cd83eb7f575e1f869ddd60f07e8328cf8f02880/tools/tenant/source.mjs#L70-L71), private);
-  - `docs/adr/0001-concept.md` (the concept choice) and `docs/adr/0002-names.md`, as hyperplot did.
+  - `docs/adr/0001-concept.md` (the concept choice) and `docs/adr/0002-names.md`. (hyperplot has no names ADR; its
+    names are a table in ADR 0005. Corrected 2026-12-13.)
   The `spec/` and `docs/adr/` folders match the Phase 2 layout below, so Phase 2 proposes everything else.
 - Style: modelled on hyperplot's `spec/spec.md`:
   - RFC 2119 keywords;
@@ -446,7 +449,7 @@ options, and the recommended option first and labelled "(Recommended)".
   - open issues.
 - Every htmx claim cites `htmx.js:<line>` at 4.0.2. Every WebMCP claim cites the spec commit. Have a subagent
   verify each one.
-- Don't copy UI SDK code or its tool-description text: UI SDK is Apache-2.0 and handrail is proposed as MIT. Reimplement the
+- Don't copy UI SDK code or its tool-description text: UI SDK is Apache-2.0 and handrail is MIT. Reimplement the
   ideas and credit them in the docs.
 - **STOP.** The maintainer reviews `spec/spec.md`.
 
@@ -462,11 +465,10 @@ options, and the recommended option first and labelled "(Recommended)".
   - `README.md` reworked (it exists as a short status page) with the headings listed in VIBEHYPER-CONTRACT.md
     §2.2 item 4;
   - `LICENSE`, `CHANGELOG.md` in Keep a Changelog form, and a CI plan.
-  - If the maintainer chose a Go-shaped repo, add `go.mod` and a Go reference server.
+  - `go.mod` and a Go reference server (the maintainer chose a Go-shaped repo).
 - Write `VIBEHYPER-PLAN.md`. It maps each item in VIBEHYPER-CONTRACT.md to a repo file or to a vibehyper-side
   task, including:
-  - the Ex. 01 conversion (or, once vibehyper's in-progress "coming soon" entry lands, what that entry becomes
-    at listing; §1);
+  - what the hub's "coming soon" entry becomes at listing (§1);
   - the stale `navigator.modelContext` copy;
   - the demo option.
 - **STOP** before:
@@ -499,9 +501,9 @@ Ask the maintainer before any of these:
 - **CSP:** external scripts only (`script-src 'self'`). No inline `<script>`, no `hx-on`, no `eval`. This must
   work under vibehyper's hub and tenant CSPs.
 - **No build step for consumers.** One plain `<script src>` file. A dev-side minify or size script is fine.
-- **Licence:** MIT unless the maintainer says otherwise (open question 9; no LICENSE file yet).
-- **WebMCP:** use `document.modelContext` behind an adapter. `navigator.modelContext` may appear only as a
-  feature-detected legacy fallback, if at all. Unregister by aborting the `signal`.
+- **Licence:** MIT (decided 2026-12-13; no LICENSE file yet, it comes with the Phase 2 skeleton).
+- **WebMCP:** use `document.modelContext` behind an adapter. `navigator.modelContext` is not used,
+  even as a fallback (spec §13.2). Unregister by aborting the `signal`.
 - **Honesty:** never claim browser or agent support that doesn't exist. Use the RESEARCH.md §2.5 table, dated,
   and re-check it before writing any public copy. Label scripted or recorded agents as such. Benchmark numbers
   only with provenance and caveats. No invented users, stars or stats (vibehyper's honesty rule).

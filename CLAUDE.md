@@ -3,16 +3,19 @@
 handrail is an agent-first extension for htmx 4: the hypermedia take on Vercel's UI SDK, aware of WebMCP. It is
 meant to become project No. 002 on vibehyper.media, after hyperplot.
 
-**Status (2026-12-13): in design.** There is no code, no spec and no LICENSE yet. The concept, names, repo shape
-and licence are open questions for the maintainer.
+**Status (2026-12-13): in design, Phase 1.** Phase 0 is done: the concept, main names, repo shape and licence are decided
+([`docs/adr/`](docs/adr/0001-concept.md)). [`spec/spec.md`](spec/spec.md) is a draft: the maintainer has answered its
+open questions but not yet approved it as a whole. There is no code and no LICENSE file yet.
 
 ## Start here
 
 You have none of the memory, local checkouts or scratch files of the sessions that wrote these docs. Everything
 you need is in this repo or at pinned public URLs.
 
-1. Read [`HANDOFF.md`](HANDOFF.md) first. It says what is decided, what is open, and what to do (Phase 0:
-   present, ask, wait).
+1. Read [`HANDOFF.md`](HANDOFF.md) first. It says what is decided, what is open, and what to do. Phase 0 is done;
+   don't re-ask its questions. Then read the ADRs in `docs/adr/` and the draft spec. Build no product
+   code until the maintainer has approved the spec. Throwaway browser tests of htmx's behaviour, outside this repo, are
+   agreed (HANDOFF.md §2).
 2. Then [`RESEARCH.md`](RESEARCH.md) and [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md). The raw notes in
    [`research/notes/`](research/notes/README.md) are background; the digests win where they differ.
 3. The vibehyper repo (`ironystock/vibehyper`) is private. Its links need access as `ironystock`; the contract

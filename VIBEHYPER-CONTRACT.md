@@ -47,9 +47,9 @@ vibehyper session.
 - **The name is taken.** `handrail` is already **Ex. 01**, an invented example: slug `handrail`, symbol `Hr`,
   plate `/examples/handrail/` (`site-data/projects.json:38-60`). Slug and symbol must be unique
   (`tools/site/roster.mjs:58,60,70`). So No. 002 **converts** or **retires** the example. It can't sit beside it.
-  The maintainer's call. **In progress (2026-12-13):** in the private vibehyper repo, the hub's handrail entry is
-  being changed from the invented Ex. 01 to an honest "coming soon" entry with concept-neutral copy and a status
-  panel instead of the demo. Everything below about Ex. 01 describes `3cd83eb`; check the current state first.
+  **Landed (2026-12-13):** in the private vibehyper repo, the hub's handrail entry is an honest
+  "coming soon" entry with concept-neutral copy and a status panel instead of the demo.
+  Everything below about Ex. 01 describes `3cd83eb`; check the current state first.
 - **A tenant is almost all [HP] today.** The tenant generator loads upstream only as a Go module with
   hyperplot's file set, always runs a Go API doc step, byte-checks hx-plot files, and its measurers and
   recorder default to hyperplot. A second tenant needs vibehyper to generalise in every case; a Go-shaped
@@ -92,9 +92,9 @@ prints a README badge snippet (`tools/site/gen.mjs:107`), switches the hub count
 
 - [GEN] An **https repo URL** (roster.mjs:92 checks only the scheme). The sheet links it
   (`tools/site/sheets.mjs:19-21`). [inf] A private repo would be a dead link for visitors. handrail's repo,
-  https://github.com/ironystock/handrail, has been **public** since 2026-12-13, so this is met once there is
-  something to show; when to list is still the maintainer's call (HANDOFF.md §2 question 10).
-- [DOC] A **LICENSE** (MIT unless the maintainer says otherwise; the repo has none yet, HANDOFF.md §2 question 9), **real maintainer handles**, an **honest status**
+  https://github.com/ironystock/handrail, has been **public** since 2026-12-13, so this is met. Listing is
+  planned for the first tagged release, confirmed with the maintainer first (HANDOFF.md §2, Q10).
+- [DOC] A **LICENSE** (MIT, decided 2026-12-13; the file is still to be added, HANDOFF.md §2, Q9), **real maintainer handles**, an **honest status**
   (e.g. "experimental · 0.x"), the **htmx version** it targets (hyperplot says `4.0.2`), and a few **facts**
   for the sheet drawn from its README (`site-data/projects.json:2`): `facts` is a list of short plain-text
   strings, one claim each (hyperplot's has seven, e.g. "Language-neutral wire spec (version 1) in three levels,
@@ -131,7 +131,7 @@ prints a README badge snippet (`tools/site/gen.mjs:107`), switches the hub count
 Description, §2 Source (maintainers, repo, install card), xref. Real projects show no status widget, stars or
 activity numbers (TEMPLATE.md:59-60).
 
-**In progress (2026-12-13):** vibehyper is replacing Ex. 01 with a "coming soon" entry (concept-neutral copy, a
+**Landed (2026-12-13):** vibehyper replaced Ex. 01 with a "coming soon" entry (concept-neutral copy, a
 status panel instead of the demo), so some of what follows may already be done or moot there. The line refs
 below are valid only at `3cd83eb`.
 
@@ -222,7 +222,7 @@ fit the top 14rem of a 260 px stage (SPEC.md:147-149). VH.
 The [HP] coupling is broad: 69 files under `tools/tenant` and `tools/record` mention hyperplot, hx-plot, go.mod
 or apidoc. Generalising is a real vibehyper project.
 
-**Decision for the maintainer:** both repo shapes need vibehyper-side generalisation: the vendored check, the measurers'
+**Decided 2026-12-13: Go-shaped (ADR 0001).** The reasoning: both repo shapes need vibehyper-side generalisation: the vendored check, the measurers'
 slug and the recorder's `CLOCKED` list are per-hyperplot whatever handrail looks like. A Go-module-shaped
 handrail (a `go.mod`, a Go reference server, `client/`, `spec/spec.md` with levels) only avoids the loader and
 pin parts, and makes the apidoc fix small. A JS-first handrail needs those generalised too. So choose the shape for handrail's own
@@ -337,10 +337,10 @@ Option 4 is the most faithful but the most work.
 
 ---
 
-## 4. Checklist to hand vibehyper (once the maintainer picks a concept)
+## 4. Checklist to hand vibehyper
 
-- [ ] The maintainer: convert or retire Ex. 01 (its "coming soon" replacement is in progress in vibehyper);
-      symbol; accent and skin; licence; when to list (the repo is already public).
+- [ ] The maintainer: confirm the listing at the first tagged release. Already settled: Ex. 01 became a "coming soon"
+      entry; the licence is MIT.
 - [ ] Repo: LICENSE, README (headings per §2.2 item 4), status, htmx version, maintainers, tagline ≤120 chars.
 - [ ] Repo: example server/handler with seeded state (§2.2 item 9 or §3.3 option 5).
 - [ ] VH: register entry → `node tools/site/gen.mjs` exits 0 → badge snippet into handrail README.

@@ -18,7 +18,7 @@ Nothing below was installed or run, except two pure HCON-parse snippets from htm
 | UI SDK (vercel-labs/ui) | `123792385d262fed6243714fc47d47025ed40097`, 2026-12-10T17:28:21Z; 9 commits after the `0.1.0-beta.25` tag (see below) | https://github.com/vercel-labs/ui/tree/123792385d262fed6243714fc47d47025ed40097 |
 | WebMCP spec | `1fb314bc5a3c1acdacc9ee43791354432b897941`, 2026-12-10 | https://github.com/webmachinelearning/webmcp/tree/1fb314bc5a3c1acdacc9ee43791354432b897941 ; draft https://webmachinelearning.github.io/webmcp/ |
 | Chrome WebMCP change log | last updated 2026-12-10 | https://developer.chrome.com/docs/ai/webmcp/updates |
-| htmx | 4.0.2 (npm `htmx.org`). Read from the npm package's `dist/htmx.js`, byte-identical (sha256 `2d0a5a6e…85d3`) to the file committed at tag v4.0.2 = `b3ad39a947fe6ee48dd5e9958959e24964dac430`; its min form is sha256-identical to vibehyper's vendored `site/assets/vendor/htmx.min.js` | https://github.com/bigskysoftware/htmx/blob/b3ad39a947fe6ee48dd5e9958959e24964dac430/dist/htmx.js ; https://www.npmjs.com/package/htmx.org ; docs https://four.htmx.org/docs/extension-authoring-guide |
+| htmx | 4.0.2 (npm `htmx.org`). Read from the npm package's `dist/htmx.js`, byte-identical (sha256 `2d0a5a6e…85d3`) to the file committed at tag v4.0.2 = `b3ad39a947fe6ee48dd5e9958959e24964dac430`; its min form is sha256-identical to vibehyper's vendored `site/assets/vendor/htmx.min.js`. On npm 4.0.2 is only on the `next` tag; `latest` is 2.0.11 (checked 2026-12-13), so installs must pin the version | https://github.com/bigskysoftware/htmx/blob/b3ad39a947fe6ee48dd5e9958959e24964dac430/dist/htmx.js ; https://www.npmjs.com/package/htmx.org ; docs https://four.htmx.org/docs/extension-authoring-guide |
 | hyperplot (repo model) | v0.13.0 = `cfb822630d8ef7f02070e9ababb6070ad1f8c978` (2026-12-11). v0.14.0 = `689c68a` was tagged 2026-12-13, so `main` no longer matches the cited lines | https://github.com/ironystock/hyperplot/tree/cfb822630d8ef7f02070e9ababb6070ad1f8c978 . Every hyperplot ref below is at v0.13.0 |
 
 **UI SDK pin vs npm.** `git ls-remote` on 2026-12-13 gives `refs/heads/main` = `1237923…` (the pin), so the
@@ -109,7 +109,7 @@ Line refs below are at the pin. Against the npm beta.25 source, `agent.ts` lines
   (alias) [src].
 - **Addressing by human words.** `ref` may be a ref (`c3`), accessible label, row text, item label, kind
   (`"dialog"`), or section path (`"Billing > Auto renew"`). Matching is whole-word, case- and
-  accent-insensitive. **Ambiguity is refused with a list of candidates, never guessed**, because labels are
+  accent-insensitive. **What is still ambiguous after several tie-breakers is refused with a list of candidates**, because labels are
   page text others can write (`agent.ts:1277-1406`) [src]. Labels come from the accessible name
   (`page/observe/marks.ts:90-140`); row text from `registry.ts:578-597`.
 - **Errors written for the model**, listing alternatives, e.g. `No item "XL" in Size (c1). Its items: Small,
@@ -120,17 +120,20 @@ Line refs below are at the pin. Against the npm beta.25 source, `agent.ts` lines
 - **Results come from state diffs.** `capture()` / `since()` report changes, `gone`, `appeared` and every
   field's `values` (≤100) (`agent.ts:1489-1507,1525,1615-1690`) [src]. `act` returns
   `{ ok, error?, steps, open?, appeared, values }` (`agent.ts:3597-3679`).
-- **Waiting.** Two rAFs per step (`agent.ts:165-175`); a set that hasn't taken is retried ~1 s
+- **Waiting.** Two rAFs per step (`agent.ts:165-175`); a set that hasn't taken is re-read for about 1 s,
+  not re-sent (corrected 2026-12-13)
   (`agent.ts:178,3342-3377`); async button actions are awaited via their returned promise or `pending` state,
   up to 15 s (`kernel/action.ts:1-50`; `agent.ts:2354-2356,3490-3525`) [src]. **No rollback**: a failed step
   leaves earlier steps applied [docs].
 - **Provenance.** Every agent call runs inside `withSource("agent", …)`; app change callbacks receive
   `details.source === "agent"` and may `details.cancel()` (`kernel/details.ts:9-10,348-356`) [src].
 - **Permissions as markup.** Three attributes only (`marks.ts:1-7,21-43`) [src]:
-  `data-agent-confirm="<sentence>"` (a person must approve), `data-agent-hidden` (invisible to the bridge),
-  `data-agent-secret` (value reads `[redacted]`; password, card and OTP fields are secret automatically,
+  `data-agent-confirm="<sentence>"` (a person must approve, but only while no `allow` exists: with one, `allow`
+  returning true answers for them, `agent.ts:2548-2559`; corrected 2026-12-13), `data-agent-hidden` (invisible to the bridge),
+  `data-agent-secret` (value reads `[redacted]`, and `expect` on a filled field is refused, `agent.ts:2458-2461`,
+  corrected 2026-12-13; password, card and OTP fields are secret automatically,
   `registry.ts:235`). Plus `allow(step, {signal})`, which may be async with a 5-minute default
-  (`agent.ts:2376-2424`). Calls are serialized so a pending human confirm blocks later calls; per the comment
+  (`agent.ts:2376-2424`). `act` and `query` calls, not `snapshot`, are serialized (corrected 2026-12-13), so a pending human confirm blocks later calls; per the comment
   this stops "an agent [pressing] that confirm itself" (`agent.ts:3899-3907`).
 - **Between turns.** `agent.subscribe` / `observe` streams every change with its `source`
   (`observe/registry.ts:35-60`); `createHistory(agent)` offers `seek` and `undoSource("agent")`
@@ -387,7 +390,8 @@ All refs are `htmx.js:<line>` in the unminified 4.0.2 dist
 1. `#createRequestContext` (:386-430) builds `ctx.request` with `abort` and `signal`. Core headers: `HX-Request`,
    `HX-Source` (tag#id), `HX-Current-URL`, `Accept: text/html`, `HX-Target` when resolved (:436-447).
 2. `#handleTriggerEvent` (:471-545): collects form data; **a failed validation returns `undefined` with no
-   event**; merges `hx-vals`, then `ctx.values` (each key replaces the body's, :496-501), then `hx-headers`;
+   event** (validation is on by default only when the owner is a form without `novalidate` and the submitter has no
+   `formnovalidate`; otherwise it needs `hx-validate="true"`, :403; corrected 2026-12-13); merges `hx-vals`, then `ctx.values` (each key replaces the body's, :496-501), then `hx-headers`;
    sets `ctx.request.body` (FormData); fires `htmx:config:request` (:515).
    **The body is a FormData only up to and during `htmx:config:request`.** Right after it htmx rewrites it
    (:517-541): for GET and DELETE the values move into the URL query (`ctx.request.action`) and `body` becomes
@@ -405,7 +409,11 @@ All refs are `htmx.js:<line>` in the unminified 4.0.2 dist
    `htmx:before:request`, fetch, `htmx:after:request`, `htmx:response:error` (≥400), swap, and in `finally`
    (:623-639) `htmx:finally:request`.
 4. Calls that never reach `finally`: dropped, failed validation, disconnected element, cancelled
-   `config:request`, and a queued call later discarded by `replace` or `queue last`. Under the default strategy
+   `config:request`, and a queued call later discarded by `replace` or `queue last`. Also (corrected 2026-12-13): `js:`
+   actions (:518-522); method `DIALOG` (:516); ctrl, meta or shift clicks on or inside `a[href]` (:476, :707-710); a
+   confirm nobody resolves, which keeps its queue slot (:568-574); and an `HX-Trigger` value that starts with `{` but
+   is malformed JSON, which throws at :629 (parse at :21) before the event and before `continue`, so the queue stays
+   occupied. Under the default strategy
    a queued call reaches it later. A declined `hx-confirm` and a cancelled `htmx:before:request` **do** reach
    `finally`, because their `return`s sit inside the `try` (:565-588), but with no `ctx.response`. htmx's own
    60 s timeout starts only after queue admission and after the confirm resolves, so it bounds neither a
@@ -432,7 +440,8 @@ Args go in via `ctx.values` (route 3) or `htmx_config_request` setting values on
 `htmx_finally_request` (`ctx.response.status`, `ctx.text`, `ctx.hx`; no `ctx.response` after a declined confirm
 or a cancelled `before:request`), with a timeout for calls that never get there (§3.3 item 4). A WebMCP
 `signal` can call `ctx.request.abort()`. `htmx_confirm` is the seam for a human gate (`detail.issueRequest()` /
-`dropRequest()`, return `false` to suppress `window.confirm`).
+`dropRequest()`, return `false` to suppress `window.confirm`), but it fires only when `ctx.confirm` is truthy (:567).
+To gate an element without `hx-confirm`, set `ctx.confirm` in `htmx_config_request` (corrected 2026-12-13).
 
 ### 3.5 Naming
 
@@ -449,7 +458,7 @@ There is no single convention among the extensions bundled with htmx 4.0.2 (`dis
 
 So a bare `hx-tool` doesn't break a rule; the weaker objections are that it names the concept, not the
 extension, and reads like a core attribute. If handrail ends up with several attributes, the colon form fits
-the precedent. Proposal (not decided): `hx-handrail:<attr>` (or a bare `hx-handrail` if there is only one),
+the precedent. Decided 2026-12-13 (ADR 0002): `hx-handrail:<attr>`,
 `htmx:handrail:*`, `htmx.config.handrail`.
 
 ### 3.6 Whole-second polling, root cause
@@ -525,5 +534,5 @@ its own `toolchange` (webmcp #374), so re-init churn on morph matters.
 5. **WebMCP is real but young.** Use `document.modelContext` behind an adapter, expect churn, ship a polyfill
    path for demos, never claim support beyond §2.5. The hub placeholder's `navigator.modelContext` (vibehyper at
    `3cd83eb`: `site/examples/handrail/index.html` lines 96, 101; `site/assets/js/demo-handrail.js` line 57; poster
-   `site-data/posters/handrail.html:19`) is a vibehyper follow-up; that entry is being replaced by a "coming
-   soon" entry in vibehyper (in progress 2026-12-13, HANDOFF.md §1).
+   `site-data/posters/handrail.html:19`) is a vibehyper follow-up; that entry was replaced by a "coming
+   soon" entry in vibehyper (landed 2026-12-13, HANDOFF.md §1).
