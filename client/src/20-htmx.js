@@ -69,7 +69,11 @@ function htmxRequest(owner, submitter) {
 
 /** Submitting form with this submitter, or with none. */
 function submitRequest(form, submitter) {
-  if (listensFor(form, isSubmit)) return htmxRequest(form, submitter);
+  return listensFor(form, isSubmit) ? htmxRequest(form, submitter) : nativeSubmit(form, submitter);
+}
+
+/** The same, when the browser submits it. */
+function nativeSubmit(form, submitter) {
   const method = (submitter?.getAttribute('formmethod') || form.getAttribute('method') || 'get').toUpperCase();
   return makeRequest(form, false, ['GET', 'POST', 'DIALOG'].includes(method) ? method : 'GET',
     submitter?.getAttribute('formaction') || form.getAttribute('action') || location.href);

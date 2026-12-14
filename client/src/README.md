@@ -1,7 +1,8 @@
 # Client source
 
 `build.mjs` joins these files in order into one function, `../hx-handrail.js`. They are fragments, not modules: they share
-one scope, and nothing may be imported or exported. Numbers have gaps. The act side goes between 60 and 99.
+one scope, and nothing may be imported or exported. Numbers have gaps. Up to 60 they read
+the page, and from 62 they act on it. WebMCP and named tools would go between 96 and 99.
 
 | File | What it holds | Spec |
 |---|---|---|
@@ -20,17 +21,51 @@ one scope, and nothing may be imported or exported. Numbers have gaps. The act s
 | `52-describe.js` | `describe`, `describeShort`, `valueOf`, `liveMessages` | §5.6, §7.1, §11.1 |
 | `56-resolve.js` | `resolveStep`, `whyUnusable`, `fail` | §6, §11.2 |
 | `60-tools.js` | `snapshot`, `query`, `use`, `TOOLS` | §4.5, §7 |
+| `62-queues.js` | which htmx queues are occupied, and `changed`, which wakes everything that waits | §9.2 |
+| `64-owners.js` | `foresee`: the likely owners of a step's requests, and its direct action | §9.2, §10.3 |
+| `66-causes.js` | `causeOf`: which step, if any, caused an event or request | §9.1 |
+| `68-changes.js` | the late `toggle` and `close` events of dialogs, details and popovers | §9.1 |
+| `70-links.js` | a link for each request a step caused, its header and its end | §9.1, §12 |
+| `72-covers.js` | which confirm covers a request or a direct action, and what it says | §10.3 |
+| `74-entries.js` | what a request sends, to show and to compare | §10.3 |
+| `76-questions.js` | `askRule`, `askPerson`, `isAsking`, and what was declined | §10.3 to §10.5 |
+| `78-hold.js` | `decide`, `hold`, `approve`, `deny` | §10.3, §10.4 |
+| `79-send.js` | the last checks before a request leaves, and the backstop for native actions | §10.3 |
+| `80-fields.js`, `81-values.js` | what `set` accepts; writing it, and putting it back during a hold | §8.2 |
+| `82-verbs.js` | what each verb refuses and does | §8 |
+| `84-expect.js` | `expect` | §8.7 |
+| `86-outcomes.js` | `outcomeOf`: what became of a request | §9.4 |
+| `88-waiting.js` | a step's clock, `until`, and when a step is settled | §9.3, §9.5 |
+| `90-steps.js` | `runStep`, the order of checks | §10.5 |
+| `91-dispatch.js` | the dispatch itself, and the verdict on the step | §9.3 to §9.6 |
+| `92-results.js` | results, errors with a control, and events | §4.6, §11 |
+| `94-calls.js` | the shape check, the queue of calls, cancelling, navigation | §7.3, §9.5, §9.6 |
+| `96-act.js` | `act`, `call` and the definition of `handrail_act` | §4.5, §7.3 |
 | `99-register.js` | registers with htmx, or does nothing at all | §4.2 |
 
-## Two rules
+## Rules
 
 - **Never keep a page or a control across an `await`.** They are one look at the live page. Keep the ref, call `readPage()`
   again and resolve it again. The last check before a dispatch (§10.5 step 9) is `resolveStep({ do, ref })` then
   `whyUnusable`.
 - **Read page text with `readText`, and values with `valueOf`.** They are where hidden and secret content is left out.
   `rawValue` is for comparing, and its result must not reach a result, an error, an event, `allow` or a confirm handler.
+- **Only `approve` lets a held request go, and `maySend` checks it again.** A request that needed an answer and has none
+  is cancelled. Code that throws on the way must end in `deny`.
+- **Nothing may be awaited between the last check in `runStep` and the dispatch.**
+- **`via` comes from the client's own code.** `startCall(input, signal, via)` is the only way in. `act` and `call` pass
+  `'page'`, and WebMCP will pass `'webmcp'`.
+- **Whatever changes what something waits for calls `changed()`.** A missing call leaves a step waiting for its timeout.
 
-## What the act side calls
+## How a step goes
+
+`runNext` takes a call from the queue, and `runStep` checks each step in the order of §10.5. `dispatch` sets `dispatching`, so
+every event and request on the stack belongs to the step. `htmx_config_request` asks `causeOf` about each request, and makes
+a link for one that a step caused. A link that needs an answer is held in `htmx_confirm`, decided, then approved or denied.
+`end` records how it went. `until` waits until every link of the step has ended, and `conclude` turns them into success,
+warnings or an error.
+
+## What the read side offers
 
 | Call | Gives |
 |---|---|
@@ -39,7 +74,7 @@ one scope, and nothing may be imported or exported. Numbers have gaps. The act s
 | `fail(code, message, extra)` | `{ error }` with `outcome: "not-done"`. Use `quote` and `nameOf` for page text in the message |
 | `describe(control)`, `describeShort(control)` | the description in §5.6, and the short form in §11.1. Both issue a ref |
 | `refFor(control)`, `control.print` | the ref, and the fingerprint. Compare prints, not refs, to work out `appeared` and `gone`. Never return a print |
-| `confirmOf(control, verb)`, `confirmMark(control)` | the predicted sentence, and the marked element. The real request still has to be checked when htmx makes it |
+| `confirmOf(control, verb)`, `confirmMark(control)` | the predicted sentence for an agent to read, and the marked element. `coverOf` and `directCover` decide what is really asked |
 | `markedBy(el, mark)`, `isHidden(el)`, `isSecret(el)` | marks covering an element, read now |
 | `optionsOf(control)`, `rawValue(control)` | options with their elements, and the true value. Don't list a secret control's options in an error |
 | `control.request` | `null`, or `{ owner, live, method, url }`: `live` means htmx sends it. `url` has the query string, so don't return it |
@@ -51,9 +86,9 @@ one scope, and nothing may be imported or exported. Numbers have gaps. The act s
 
 - `onHook('htmx_config_request', fn)` adds an htmx hook. Exceptions are caught for you. Returning `false` returns it to htmx.
 - `onStart(fn)` runs once htmx accepts handrail. Add listeners there and nowhere else, because a refused script must do nothing.
-- `later.busy = control => boolean` and `later.waitingFor = () => sentence or null` make those members appear.
-- `Object.assign(members, { act, call })` adds to `htmx.handrail`, before `99-register.js` freezes it. Push `act`'s definition
-  onto `TOOLS`.
+- `later.busy` and `later.waitingFor` are functions that the act side gives the read side.
+- `Object.assign(members, { … })` adds to `htmx.handrail`, before `99-register.js` freezes it. A tool's definition goes onto
+  `TOOLS`, and `call` in `96-act.js` runs it by name.
 - `settings` holds what `use()` was given, with `ruleApproval` already reset when `allow` is set alone.
 
 Tests reach these functions through [`../test/98-expose.js`](../test/98-expose.js), which is joined in for tests only.

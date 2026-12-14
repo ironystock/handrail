@@ -94,7 +94,7 @@ test('§4.4 limit: snapshot lists that many and counts the rest; a bad value cou
 test('§4.5 only members that are built exist, and the API object is frozen', async t => {
   const page = await open(t, '');
   assert.deepEqual(await page.evaluate(() => Object.keys(htmx.handrail).sort()),
-    ['query', 'snapshot', 'spec', 'tools', 'use', 'version']);
+    ['act', 'call', 'query', 'snapshot', 'spec', 'tools', 'use', 'version']);
   assert.equal(await page.evaluate(() => Object.isFrozen(htmx.handrail)), true);
 });
 
@@ -104,7 +104,7 @@ test('§4.5, §7 tools is a fresh copy, and equals the definitions in the spec',
     htmx.handrail.tools[0].name = 'changed';
     return htmx.handrail.tools;
   });
-  assert.deepEqual(tools, [specTool('handrail_snapshot'), specTool('handrail_query')]);
+  assert.deepEqual(tools, ['snapshot', 'query', 'act'].map(name => specTool(`handrail_${name}`)));
 });
 
 test('§4.5 use stores rules, drops ruleApproval when allow is set without it, and rejects nonsense', async t => {
@@ -129,13 +129,14 @@ test('§4.5 use stores rules, drops ruleApproval when allow is set without it, a
     ['function', 'function', false], 'TypeError', 'TypeError', 'TypeError']);
 });
 
-test('§7.1 snapshot: url without query or fragment, title, messages; waitingFor is absent until act exists', async t => {
+test('§7.1 snapshot: url without query or fragment, title, messages, waitingFor', async t => {
   const page = await open(t, `<button>Save</button>
     <p role="status">Saved.   Twice.</p><div aria-live="polite">Outer <span role="alert">inner</span></div>
     <p role="alert"></p><p role="status" hidden>Invisible</p><p aria-live="off">Off</p>
     <p role="status">${'x'.repeat(600)}</p>`, { path: '/page?token=abc#part' });
   const result = await snapshot(page);
-  assert.deepEqual(Object.keys(result), ['url', 'title', 'modal', 'controls', 'more', 'messages']);
+  assert.deepEqual(Object.keys(result), ['url', 'title', 'modal', 'controls', 'more', 'messages', 'waitingFor']);
+  assert.equal(result.waitingFor, null);
   assert.match(result.url, /^http:\/\/127\.0\.0\.1:\d+\/page$/);
   assert.deepEqual([result.title, result.modal, result.more], ['Test page', null, 0]);
   assert.deepEqual(result.messages, ['Saved. Twice.', 'Outer inner', 'x'.repeat(500)]);

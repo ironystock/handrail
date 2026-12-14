@@ -6,12 +6,13 @@ This document defines how agents drive an htmx 4 page through the `handrail` ext
 it names a control, what each action does, how the extension waits for htmx, when a person must approve, what is
 published to WebMCP, and what a server can do with a request an agent caused.
 
-**Nothing here is implemented.** There is no script, package or server to install. The names the maintainer has
-decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also settled, on 2026-12-13, that
-an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are held for approval (§10.3),
-that pressing needs an exact name (§6.2), and that version 1 doesn't put reads to `allow`, tell the server about
-approvals, read page text or load infinite scroll. Every other name, number and shape in this document is a proposal.
-The concept, and why it was chosen, is in [ADR 0001](../docs/adr/0001-concept.md).
+**This is partly built, and nothing is released.** On this branch the [client](../client/README.md) lists and searches
+a page's controls (§5, §7.1, §7.2). Acting on them is being built. The names the maintainer has decided are marked
+"decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also settled, on 2026-12-13, that an `allow` may answer
+a confirm only by explicit opt-in (§10.4), that htmx requests are held for approval (§10.3), that pressing needs an
+exact name (§6.2), and that version 1 doesn't put reads to `allow`, tell the server about approvals, read page text or
+load infinite scroll. Every other name, number and shape in this document is a proposal. The concept, and why it was
+chosen, is in [ADR 0001](../docs/adr/0001-concept.md).
 
 It departs from UI SDK, or from the sketches in [HANDOFF.md](../HANDOFF.md), in these places, each explained where it
 occurs: an `allow` answers a confirm only where the page opts in, and never for a browser's agent (§10.4); the header
@@ -232,6 +233,8 @@ called, so there is nothing to keep in step with swaps.
 
 - `expect` (§8.7) applies to every kind.
 - An `<input type="hidden">` MUST NOT be listed or set. The author chose not to show it to anyone.
+- An SVG element isn't listed, even a link or one with an htmx request attribute. It has no `click()`, so no verb could
+  work on it (§8).
 - An element that requests only on `load`, `revealed`, `intersect` or `every` isn't listed, because a click does
   nothing to it. Infinite scroll is therefore out of an agent's reach in version 1 (§21.1).
 - An element that htmx hasn't initialized, such as one inside `[hx-ignore]` (htmx.js:240-243), makes no htmx request.
@@ -243,18 +246,28 @@ called, so there is nothing to keep in step with swaps.
   `aria-hidden="true"`.
 - A control that is inert is listed as `disabled`, and acting on it fails as `unreachable`.
 - While a modal dialog is open, `snapshot` and `query` list only the dialog and the controls inside it, and name it in
-  `modal` as `{ ref, label }`. If the dialog is hidden (§10.1), `modal` is `{ "hidden": true }` and nothing is listed.
-  Naming any other control fails as `unreachable` and says which dialog is in the way, unless it is hidden. The client
-  MUST detect this with `dialog:modal`, because `showModal()` blocks the rest of the page without setting an `inert`
-  attribute. `:modal` alone also matches a fullscreen element.
+  `modal` as `{ ref, label }`. Naming any other control fails as `unreachable` and says which dialog is in the way. The
+  client MUST detect this with `dialog:modal`, because `showModal()` blocks the rest of the page without setting an
+  `inert` attribute. `:modal` alone also matches a fullscreen element.
+- If several modal dialogs are open, the one on top counts. The client finds it with `document.elementFromPoint`, because
+  everything outside the top dialog is inert and can't be hit.
+- If any open modal dialog is hidden (§10.1) or not rendered, wherever it is among them, `modal` is only
+  `{ "hidden": true }`, nothing is listed, and `unreachable` doesn't say what is in the way. Such a dialog is usually the
+  one asking the person (§10.3).
+- A modal dialog inside a shadow root isn't seen (§2), so the controls behind it are still listed.
 - A control that matches `:disabled`, or whose `aria-disabled` is `"true"`, is listed as `disabled`.
 
 ### 5.3 Labels
 
 A control's `label` is the first non-empty result of: `aria-labelledby`; `aria-label`; its `<label>` elements; for a
-radio group or fieldset, the `<legend>`; `alt`; its own text; `title`; `placeholder`. A submit or reset button with
-no text uses the browser's default word.
+fieldset, the `<legend>`; `alt`; its own text; `title`; `placeholder`.
 
+- Own text never names a form or a dialog, because it would be everything inside. The own text of a `<details>` is its
+  `<summary>`.
+- A radio group has the label of the nearest `<fieldset>` or `[role="radiogroup"]` around all its buttons, and no label
+  without one. The buttons' own labels name its options.
+- The own text of a submit or reset `<input>` without a `value` is `Submit` or `Reset`, because a script can't read the
+  browser's own word.
 - This is a subset of the accessible-name computation, and the client MUST NOT describe it as the full one.
 - A control with no label is listed with `label: null`. It can be named only by `ref`.
 - Text from hidden or secret regions (§10) and from `aria-hidden` elements MUST be left out of every label, row and
@@ -266,11 +279,13 @@ no text uses the browser's default word.
 
 - A control's **row** is its nearest ancestor `<tr>`, `<li>`, `<article>` or `[role="row"]`.
 - A row's **name**, reported as `row`, is the text of `th[scope="row"]` if there is one, else the first non-empty cell
-  that holds no control, else the row's text without its controls' text. It is cut at 80 characters.
+  that holds no control other than a link, else the row's text without its controls' text. A link is allowed because it
+  is often the name, as in a list of issues. The name is cut at 80 characters.
 - A row matches exactly by its name, or by the whole text of any one of its cells. `"Sam Example"` therefore finds a
   row whose first cell is an ID.
 - A control's **section** is the label of its nearest labelled `<section>`, `<fieldset>`, `<dialog>` or ARIA region,
-  else the text of the closest heading before it in the same container.
+  else the text of the closest heading before it in the same container, which means that the heading's parent also
+  contains the control. The heading of a neighbouring card therefore doesn't count.
 
 ### 5.5 Refs
 
@@ -278,15 +293,20 @@ A `ref` is `h`, a number, a hyphen and four characters the client picks at rando
 `h12-k3f9`.
 
 - A ref names a control **as it was described**. Its fingerprint is the element with its kind, label, row name, row
-  element `id`, form-control name, request method, full request URL, and `hx-vals` as written.
+  element `id`, form-control name, a button's `value`, `href`, request method, full request URL, and `hx-vals` as
+  written. Two submit buttons can differ only in the `value` they send, and two links within the page only in `href`.
 - If any of those has changed since the ref was issued, using the ref MUST fail as `changed` and return the current
   description with its new ref.
 - The reason is htmx's morph. It matches an element without an `id` by tag name (htmx.js:2136-2137, 2154-2161), so
   after Sam's row is removed, the node that was Sam's Remove button can become Alex's.
+- Without row `id`s, a morph that removes a row therefore makes the refs of later rows fail as `changed`, because each
+  row's elements now show the next row. Only the last row's elements leave, so its refs can still move.
 - If the element has left the document, the ref MUST move to the one listed control that now has the same
-  fingerprint, provided no other control had it when the ref was issued. A server that re-renders a form whole then
-  doesn't invalidate the agent's plan, and a ref to one of two twins never moves to the other.
-- If the element has left and the ref can't move, using it MUST fail as `gone`.
+  fingerprint, provided no other control has been seen with it since the ref was issued, that moment included. A server
+  that re-renders a form whole then doesn't invalidate the agent's plan, and a ref to one of two twins never moves to the
+  other, even if the twin came later.
+- If the element has left and the ref can't move, using it MUST fail as `gone`. So MUST a ref to a control that is now
+  hidden (§10.1) or not rendered (§5.2), even if it has also changed, because `changed` would describe it.
 - A ref from another document MUST fail as `gone`. Without the random part, an old `h7` would name whatever is seventh
   on the next page.
 - A number is never reused within a document, and a string of this form MUST NOT be matched against labels.
@@ -318,8 +338,8 @@ rows an `id`.
 | `row`, `section` | there is one | §5.4 |
 | `type` | kind is `text` | the input's `type`, or `textarea` |
 | `value` | a field has a value | a string, or an array for a multiple select; `true` or `false` for a toggle |
-| `options` | kind is `choice` | up to 20 of `{ label, value, disabled? }` |
-| `optionCount` | there are more than 20 options | the total |
+| `options` | kind is `choice`, and it isn't secret (§10.2) | up to 20 of `{ label, value, disabled? }` |
+| `optionCount` | `options` is present and there are more than 20 | the total |
 | `open` | kind is `details` or `dialog` | boolean |
 | `disabled`, `required`, `readonly`, `invalid`, `busy`, `secret` | true | `true` |
 | `problem` | `invalid` is `true` | what is wrong, as the page or the browser words it |
@@ -364,10 +384,11 @@ another **by words** when its normalized form is in the other's as a run of whol
   press a lone "Delete all", and "Sam Example" must not pick a row whose text only mentions Sam.
 - The client MUST NOT choose between several matches, however likely one looks. Labels are page text, and other people
   may have written them.
-- An `ambiguous` error lists up to 20 candidates with their refs, and the count.
-- A `not-found` error lists up to 10 near matches with their refs, those that match by words first, and the labels
-  of closed `<details>` and unselected tabs that might hold the control. The client doesn't open them itself, which
-  UI SDK does.
+- An `ambiguous` error lists up to 20 matches with their refs in `candidates`, and gives the number of all of them in
+  `count`.
+- A `not-found` error lists up to 10 near matches with their refs in `near`, those that match by words first. In
+  `closed` it lists the closed `<details>` and unselected tabs that might hold the control. The client doesn't open them
+  itself, which UI SDK does.
 - A control that matches but doesn't support the verb gives `unsupported`, with the verbs it has. Setting a `file` input
   is the exception (§8.2).
 - Every step result says which control was acted on, so a wrong match is visible to the agent.
@@ -430,6 +451,12 @@ It returns:
 
 It returns `{ controls, total, next }`, where `next` is the `from` value for the next page, or `null`. A control that
 `text` matched through an option includes the matching options even when they are past the first 20.
+
+- `text` searches labels, row names and options, not every cell of a row. The cells hold the labels of the row's
+  controls, so one button's label would match them all. `row` does search the cells (§5.4). The options of a secret
+  control aren't searched, because a match would confirm a guess (§10.2).
+- Input that doesn't fit the schema returns no controls and an `error` with the code `bad-call` (§11.2), not an
+  exception.
 
 `snapshot` and `query` MUST NOT change the page, so they don't join the queue in §10.5.
 
@@ -561,8 +588,9 @@ then dispatches a bubbling `input` event and a bubbling `change` event. On a che
 - The client MUST find the form and its **submitter**, the default button, before any check in §10. Every check then
   covers both, whichever the step named.
 - With a submitter, the client clicks it, as pressing Enter would. Without one, it calls `requestSubmit()`.
-- If the submitter is disabled, the step fails as `disabled`, because a browser wouldn't submit either. If it is
-  `hidden`, the step fails as `not-found`.
+- If the submitter is disabled, the step fails as `disabled`, because a browser wouldn't submit either.
+- If the submitter is hidden (§10.1), the form is listed with an empty `do`, and submitting it fails as `unsupported`,
+  as for any control without the verb. The error therefore doesn't hint at a hidden control.
 
 ### 8.6 Validation
 
@@ -778,21 +806,29 @@ form owner is marked, so a button elsewhere on the page with a `form` attribute 
 
 - Naming a hidden control MUST give the same answer as naming one that doesn't exist. Otherwise the error would
   confirm it is there.
+- A form whose default button is hidden is still listed, with an empty `do`, and submitting it fails as `unsupported`
+  (§8.5). The empty `do` is the only trace. Naming the button itself fails as `not-found`.
 - The text of a hidden region MUST NOT appear in any result.
 - `hidden` is not access control. The element is in the page, another control may trigger its request, and the server
   MUST still authorize it.
 
 ### 10.2 secret
 
-A control is secret when it or an ancestor has `hx-handrail:secret`, when it is `type="password"`, or when its
-`autocomplete` includes `current-password`, `new-password`, `one-time-code` or a token starting with `cc-`.
+A control is secret when it, its form owner or an ancestor of either has `hx-handrail:secret`, when it is
+`type="password"`, or when its `autocomplete` includes `current-password`, `new-password`, `one-time-code` or a token
+starting with `cc-`.
 
 - Once an element has been secret it stays secret while it is in the document. A "show password" button changes the
   type to `text`. The client MUST therefore note secret fields when it loads and after each `htmx:after:process`, not
-  only when a tool is called. If a swap replaces the element, a field with the same `name` in the same form (by `id`,
-  else by action URL) is secret too.
+  only when a tool is called. It MUST also watch for changes to `type` and `autocomplete`, because a script can add a
+  password field without htmx and change it before the next call. If a swap replaces the element, a field with the same
+  `name` in the same form (by `id`, else by action URL) is secret too.
 - A secret's value MUST NOT appear in a result, an error, an event, a message, or what `allow` and the confirm handler
   receive. Where a value would be, the client gives `"[secret]"`, or `""` when the field is empty.
+- A secret toggle always shows `"[secret]"`, because `""` would say that it isn't ticked. A secret choice lists no
+  options, in an error (§8.2) as in a description, because they can hold the value.
+- When the control or the request's owner is under a secret mark, the request's path shows as `[secret]`, because the
+  path can be the secret, as in `/codes/ABC-123`.
 - Text inside a secret region is left out of labels, rows, sections and messages.
 - An agent MAY set a secret field. It already knows the value it sends.
 
@@ -1089,7 +1125,7 @@ If a step made several primary requests and any of them succeeded, a failure's `
 | `busy` | a person, or an `allow`, is deciding about something else | not-done | wait for the answer, then try again |
 | `not-found` | no control matches | not-done | use a near match's ref, or `query` |
 | `ambiguous` | several match | not-done | add `row` or `section`, or use a candidate's ref |
-| `gone` | the ref's control left the page, or the ref is from another page | not-done | look again |
+| `gone` | the ref's control left the page or is no longer shown, or the ref is from another page | not-done | look again |
 | `changed` | the control or the request isn't what the ref or the approval described | not-done | read the new description, then decide again |
 | `unreachable` | it is inert or behind a modal dialog | not-done | deal with the named dialog first |
 | `disabled` | it is disabled or read-only | not-done | look for what enables it |
@@ -1109,6 +1145,9 @@ If a step made several primary requests and any of them succeeded, a failure's `
 
 - `invalid` and `http` errors carry `fields`: up to 20 of `{ ref, label, problem }` for the invalid fields in the form
   the step used (§5.6).
+- `ambiguous` errors carry `candidates` and `count`, and `not-found` errors carry `near` and `closed` (§6.2). When a
+  modal dialog is in the way, `unreachable` errors carry it as `dialog`, unless a hidden one is open (§5.2). Each
+  control in these members is short, as in §11.1.
 - `message` is one or two plain sentences for a model. It names the control and, where there is one, the next thing to
   do.
 - Page text inside `message` MUST be quoted and cut at 120 characters, so it reads as content.
@@ -1276,20 +1315,23 @@ has no such point.
 
 ### 15.1 Reading the header
 
-- A server reads `HX-Handrail` up to the first `;`, trims it, and compares it with `agent`. Anything after a `;` is
-  reserved, and a server MUST ignore it.
+- A server reads `HX-Handrail` up to the first `;`, trims only spaces and tabs, and compares it with `agent`. The
+  comparison is case-sensitive. Anything after a `;` is reserved, and a server MUST ignore it.
+- A server MUST read repeated header lines as one comma-separated value, as HTTP defines, so `page` and `agent` on two
+  lines don't match. The answer then doesn't depend on a proxy that merges them.
 - **The header is a claim by the client. A server MUST NOT use it to authenticate or to grant anything.** Anyone can
   send it.
 - A server MUST NOT treat its absence as proof that a person acted. §12 lists requests that can't carry it, and other
   agents don't send it.
 - A server MUST apply the same authorization to a request with the header as to one without it. It MAY then be
   stricter: record it, limit its rate, or refuse it.
-- A response that differs because of the header MUST have `Vary: HX-Handrail`, so a cache can't serve one to the
-  other.
+- When a response differs because of the header, every variant MUST have `Vary: HX-Handrail`, the person's included.
+  Without it on both, a cache could serve one to the other.
 
 ### 15.2 Answering an agent
 
-A server MAY add `HX-Handrail-Result` to any response: a JSON object of at most 2048 bytes.
+A server MAY add `HX-Handrail-Result` to any response: a JSON object of at most 2048 bytes. The limit applies to the
+value as sent, after escaping.
 
 ```
 HX-Handrail-Result: {"message":"Saved. The project is now Atlas demo.","code":"saved"}
@@ -1297,8 +1339,8 @@ HX-Handrail-Result: {"message":"Saved. The project is now Atlas demo.","code":"s
 
 - `message` is a required string. `code` is an optional short string for the author's own use. A client ignores other
   members.
-- The value MUST be ASCII, with other characters as JSON `\u` escapes, because header values aren't reliably anything
-  else. It MUST NOT contain a line break.
+- The value MUST be printable ASCII, 0x20 to 0x7E, with other characters as JSON escapes such as `\u00e9`, because header
+  values aren't reliably anything else. It therefore can't contain a line break.
 - The client puts the object in the step's `requests[].result`. A value that isn't valid is ignored.
 - The server SHOULD send it only to say what the HTML doesn't already say to a person. It isn't a second channel for
   telling agents something different.
@@ -1315,8 +1357,13 @@ HX-Handrail-Result: {"message":"Ownership can only be transferred by a person.",
 Vary: HX-Handrail
 ```
 
-`HX-Reswap: none` is needed because htmx swaps error responses into the target by default. The default `noSwap` list
-has only 204 and 304 (htmx.js:203).
+- `HX-Reswap: none` is needed because htmx swaps error responses into the target by default. The default `noSwap` list
+  has only 204 and 304 (htmx.js:203).
+- A refusal SHOULD have no body. `HX-Reswap: none` stops only the main swap, and htmx still swaps in out-of-band and
+  partial content (htmx.js:1275-1277).
+- Authors MUST NOT put an `hx-status` attribute that matches 403 (`403`, `40x` or `4xx`) on a control the server may
+  refuse, or where the control inherits it. htmx applies it after the header, so a `swap` in it overrides
+  `HX-Reswap: none` (htmx.js:611-616, 2272-2287). With `swap:innerHTML` and no body, the target is emptied.
 
 ### 15.4 Rendering marks
 
@@ -1380,7 +1427,7 @@ A page works without changes to the extent that it follows ordinary good practic
 
 ## 19. Worked example
 
-All names and addresses are examples, and the exchange was written by hand, not recorded. The client isn't built.
+All names and addresses are examples, and the exchange was written by hand, not recorded. Acting isn't built yet.
 
 ### 19.1 The page
 
@@ -1548,17 +1595,18 @@ parts of the design:
 - the rules written after these tests: the linking and state-change rules in §9.1 (the microtask test was tried alone,
   and only in Edge), the cancelled poll in §8.2, the row check in §10.3 and the `pageshow` rule in §9.6.
 
-Known limits: with several modal dialogs open, the page can't ask the browser which is on top; an `hx-ws:send` element
-gives no linked request, so there is no wait and no header; a field that listens only for `keyup` ignores `set`; until
-a `set`'s request is held, which `delay`, `throttle` or `js:` values put off, a poll can send the new value; an error
-inside a view transition is swallowed by htmx, so the step looks swapped (htmx.js:2316-2318); and an agent that
-changes the value each time can repeat a declined question. After a held `set` is put back, a trigger with `changed`
-ignores a person who then picks the value it had been set to; and a person's own request that was queued during a hold
-still sends the old value after the approved one. If a held request's control and target have both gone, htmx fires
-its `HX-Trigger` events on `document`, so a `from:body` listener misses them. Version 1 also leaves out, by the
-maintainer's decision, reading page text beyond rows, field problems and messages (§2), and loading infinite scroll
-(§5.1). A `<template hx type="handrail">` for results is deferred, because a response that holds only that template
-empties the swap target (htmx.js:1281, 1329-1340).
+Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with
+several modal dialogs open, a top one that can't be hit, such as one with `pointer-events: none`, can be mistaken for
+another; an `hx-ws:send` element gives no linked request, so there is no wait and no header; a field that listens only
+for `keyup` ignores `set`; until a `set`'s request is held, which `delay`, `throttle` or `js:` values put off, a poll
+can send the new value; an error inside a view transition is swallowed by htmx, so the step looks swapped
+(htmx.js:2316-2318); and an agent that changes the value each time can repeat a declined question. After a held `set`
+is put back, a trigger with `changed` ignores a person who then picks the value it had been set to; and a person's own
+request that was queued during a hold still sends the old value after the approved one. If a held request's control and
+target have both gone, htmx fires its `HX-Trigger` events on `document`, so a `from:body` listener misses them. Version
+1 also leaves out, by the maintainer's decision, reading page text beyond rows, field problems and messages (§2), and
+loading infinite scroll (§5.1). A `<template hx type="handrail">` for results is deferred, because a response that
+holds only that template empties the swap target (htmx.js:1281, 1329-1340).
 
 ### 21.2 Still open
 

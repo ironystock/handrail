@@ -12,8 +12,13 @@ const file = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 let browser;
 let server;
 let origin;
-/** path -> { type, body, status, headers }, for the page under test */
+/** path -> { type, body, status, headers } or a function that gives one, for the page under test */
 let routes = new Map();
+/** What reached the server from the page under test, except the page itself and its scripts. */
+let received = [];
+let pagePath = '/page';
+/** Closes the open page, and fails if it had problems. */
+let finish = async () => {};
 
 const fixed = new Map([
   ['/htmx.js', file('../node_modules/htmx.org/dist/htmx.js')],
@@ -23,16 +28,27 @@ const fixed = new Map([
 ]);
 
 before(async () => {
-  server = createServer((request, response) => {
-    const path = request.url.split('?')[0];
-    const route = routes.get(path) ?? (fixed.has(path) ? { type: 'text/javascript', body: fixed.get(path) } : null);
+  server = createServer(async (request, response) => {
+    const [path, query = ''] = request.url.split('?');
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const arrived = { method: request.method, path, query, body: Buffer.concat(chunks).toString(), headers: request.headers };
+    let route = routes.get(path) ?? (fixed.has(path) ? { type: 'text/javascript', body: fixed.get(path) } : null);
+    if (path !== '/favicon.ico' && path !== pagePath && route?.type !== 'text/javascript') received.push(arrived);
+    if (typeof route === 'function') route = await route(arrived);
+    if (route === 'hang up') {
+      request.socket.destroy();
+      return;
+    }
+    if (typeof route === 'string') route = { body: route };
     response.writeHead(route ? route.status ?? 200 : 204, {
       'Content-Type': `${route?.type ?? 'text/html'}; charset=utf-8`,
       'Content-Security-Policy': CSP,
       'Cache-Control': 'no-store',
       ...route?.headers
     });
-    response.end(route?.body ?? '');
+    response.flushHeaders();
+    response.end(await route?.body ?? '');
   });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -52,15 +68,19 @@ after(async () => {
  * - config: the content of the htmx-config meta tag
  * - head: more markup for the head
  * - scripts: { '/name.js': source }, loaded after handrail
- * - routes: { '/path': html or { body, status, headers } }, for requests the page makes
+ * - routes: { '/path': html or { body, status, headers } }, for requests the page makes, or a function of the request
+ *   that gives one of those, a promise of one, or 'hang up'. A promise as `body` sends the headers first. Anything else
+ *   answers 204
  * - exposed: load the build that has htmx.handrail.internals
  * - handrail, htmx: false to leave that script out; htmx: 'min' for the minified one
  * - path: where the page is served
  *
- * When the test ends, it fails if anything broke the CSP, threw, or logged an error, unless `allow` matches it.
+ * A test has one page at a time: opening the next closes the last. The test fails if, by then, anything broke the CSP,
+ * threw, or logged an error, unless `allow` matches it.
  */
 export async function open(t, body, options = {}) {
   const { config, head = '', scripts = {}, exposed = false, handrail = true, htmx = true, path = '/page', allow = null } = options;
+  await finish();
   const script = src => `<script src="${src}"></script>`;
   const client = handrail ? script(exposed ? '/hx-handrail-exposed.js' : '/hx-handrail.js') : '';
   const meta = config ? `<meta name="htmx-config" content='${config}'>` : '';
@@ -68,19 +88,24 @@ export async function open(t, body, options = {}) {
     [at, typeof route === 'string' ? { body: route } : route]));
   for (const [at, source] of Object.entries(scripts)) routes.set(at, { type: 'text/javascript', body: source });
   routes.set(path.split('?')[0], {
+    headers: options.headers,
     body: `<!DOCTYPE html><html lang="en"><head><title>Test page</title>${meta}${head}${htmx ? script(htmx === 'min' ? '/htmx.min.js' : '/htmx.js') : ''}${client}`
       + `${Object.keys(scripts).map(script).join('')}</head><body>${body}</body></html>`
   });
 
+  received = [];
+  pagePath = path.split('?')[0];
   const page = await browser.newPage();
   const problems = [];
   page.on('pageerror', error => problems.push(`threw: ${error.message}`));
   page.on('console', message => { if (message.type() === 'error') problems.push(`logged: ${message.text()}`); });
-  t.after(async () => {
+  finish = async () => {
+    finish = async () => {};
     const violations = await page.evaluate(() => window.cspViolations ?? []).catch(() => []);
     await page.close();
     assert.deepEqual([...problems, ...violations].filter(text => !allow?.test(text)), []);
-  });
+  };
+  t.after(() => finish());
   await page.addInitScript(() => {
     window.cspViolations = [];
     document.addEventListener('securitypolicyviolation', event => {
@@ -90,6 +115,13 @@ export async function open(t, body, options = {}) {
   await page.goto(origin + path);
   return page;
 }
+
+/** What reached the server, as "POST /path?query body". */
+export const sent = () => received.map(({ method, path, query, body }) =>
+  `${method} ${path}${query ? `?${query}` : ''}${body ? ` ${body}` : ''}`);
+/** The same requests whole, and the HX-Handrail header of each. */
+export const requests = () => received;
+export const marks = () => received.map(({ headers }) => headers['hx-handrail'] ?? null);
 
 export const snapshot = page => page.evaluate(() => htmx.handrail.snapshot());
 export const query = (page, input) => page.evaluate(given => htmx.handrail.query(given), input);

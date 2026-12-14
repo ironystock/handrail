@@ -95,7 +95,7 @@ function finish(control, verb) {
   if (verb !== 'submit') return { control };
   const form = formControlOf(control);
   if (hasHiddenSubmitter(form)) {
-    return notFound({ label: form.label ?? '', do: verb }, form.page);
+    return fail('unsupported', `${nameOf(form)} can't submit. An agent can do nothing with it.`, { control: describe(form) });
   }
   const button = form.page.defaultButton(form.el);
   return { control: form, submitter: button ? form.page.controlOf(button) : null };

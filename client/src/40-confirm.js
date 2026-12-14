@@ -40,15 +40,22 @@ function confirmMark(control) {
   return nearestMarkedContainer(el) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
 }
 
-/** The whole sentence, or null when nothing asks. */
+/** The whole sentence, or null when nothing asks. Words from a secret region are for the person only (§10.2). */
 function confirmOf(control, verb) {
-  const mark = confirmMark(control);
-  let sentence = mark ? clean(markValue(mark, 'confirm')) || plainSentence(control, verb) : '';
   const { request } = control;
+  const mark = confirmMark(control);
   const asked = request?.live ? api.attributeValue(request.owner, 'hx-confirm') : null;
+  const plain = plainSentence(control, verb);
+  const sentence = joinSentence(mark, asked, plain);
+  return sentence && ((mark && isUnreadable(mark)) || (asked && isUnreadable(request.owner))) ? plain : sentence;
+}
+
+/** The mark's words, then those of hx-confirm if they differ. `plain` stands in for an empty mark and for code. */
+function joinSentence(mark, asked, plain) {
+  let sentence = mark ? clean(markValue(mark, 'confirm')) || plain : '';
   if (asked) {
     const words = isScript(asked) ? '' : clean(asked);
-    if (!words) sentence ||= plainSentence(control, verb);
+    if (!words) sentence ||= plain;
     else if (words !== sentence) sentence = sentence ? `${sentence} ${words}` : words;
   }
   return sentence || null;

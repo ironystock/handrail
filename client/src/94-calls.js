@@ -1,0 +1,176 @@
+// 94-calls: the queue of calls, and act and call (§4.5, §7.3, §9.5, §9.6, §10.5).
+
+const STEPS_MAX = 50;
+
+/** Calls that haven't begun, in order. One queue for the whole document. */
+const waitingCalls = [];
+let runningCall = null;
+
+const VERB_NAMES = ['press', 'set', 'open', 'close', 'follow', 'submit', 'expect'];
+const STATES = ['present', 'absent', 'enabled', 'disabled', 'open', 'closed', 'filled', 'empty'];
+const NAMES = ['ref', 'label', 'row', 'section', 'kind'];
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const extraKey = (object, known) => Object.keys(object).find(key => !known.includes(key));
+
+/** What is wrong with a call's shape: { text, step? }, or null. Every step is checked before any runs (§7.3). */
+function shapeProblem(input) {
+  if (!isObject(input)) return { text: 'The input must be an object with steps.' };
+  const extra = extraKey(input, ['steps']);
+  if (extra) return { text: `${quote(extra)} is not something act accepts.` };
+  const { steps } = input;
+  if (!Array.isArray(steps) || steps.length === 0) return { text: 'steps must be a list of at least one step.' };
+  if (steps.length > STEPS_MAX) return { text: `A call takes at most ${STEPS_MAX} steps.` };
+  for (const [i, step] of steps.entries()) {
+    const text = stepProblem(step);
+    if (text) return { text: `Step ${i + 1}: ${text}`, step: i + 1 };
+  }
+  return null;
+}
+
+function stepProblem(step) {
+  if (!isObject(step)) return 'it must be an object.';
+  const extra = extraKey(step, ['do', ...NAMES, 'value', 'state']);
+  if (extra) return `${quote(extra)} is not something a step accepts.`;
+  const { do: verb, ref, label, value, state } = step;
+  if (!VERB_NAMES.includes(verb)) return `do must be one of ${VERB_NAMES.join(', ')}.`;
+  const wrong = NAMES.find(name => step[name] !== undefined && typeof step[name] !== 'string');
+  if (wrong) return `${wrong} must be a string.`;
+  if (ref === undefined && label === undefined) return 'name the control with ref or label.';
+  if (ref !== undefined && !REF.test(ref)) return `${quote(ref)} is not a ref. Use label to name a control by its text.`;
+  if (ref !== undefined && NAMES.some(name => name !== 'ref' && step[name] !== undefined)) {
+    return 'give either ref or label, row, section and kind, not both.';
+  }
+  const isText = typeof value === 'string' || typeof value === 'boolean'
+    || (Array.isArray(value) && value.every(one => typeof one === 'string'));
+  if (value !== undefined && !isText) return 'value must be a string, true or false, or a list of strings.';
+  if (verb === 'set' && value === undefined) return 'set needs a value.';
+  if (value !== undefined && !['set', 'expect'].includes(verb)) return `${verb} takes no value.`;
+  if (state !== undefined && !STATES.includes(state)) return `state must be one of ${STATES.join(', ')}.`;
+  if (state !== undefined && verb !== 'expect') return `${verb} takes no state.`;
+  if (state === 'absent' && value !== undefined) return 'absent can\'t have a value.';
+  return null;
+}
+
+/**
+ * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
+ * are the ones in force now, and they stay with everything the call causes (§9.1).
+ */
+function startCall(given, signal, via) {
+  const call = { via, rules: { ...settings }, results: [], forms: [], setFields: new WeakSet(), setNames: new Set(),
+    stop: null, stopper: new AbortController(), step: null, before: null };
+  return new Promise(resolve => {
+    call.settle = resolve;
+    const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
+    let input;
+    try {
+      input = structuredClone(given); // so that nothing changes between the check and the use
+    } catch {
+      input = null;
+    }
+    const problem = shapeProblem(input);
+    if (problem) return refuse(fail('bad-call', problem.text).error, problem.step);
+    if (signal != null && !(signal instanceof AbortSignal)) return refuse(fail('bad-call', 'signal must be an AbortSignal.').error);
+    if (signal?.aborted) return refuse(abortedError());
+    if (isAsking()) return refuse(busy());
+    call.steps = input.steps;
+    signal?.addEventListener('abort', () => abortCall(call), { once: true });
+    waitingCalls.push(call);
+    runNext();
+    return undefined;
+  });
+}
+
+const abortedError = () => fail('aborted', 'The call was cancelled before it began.').error;
+
+function abortCall(call) {
+  const at = waitingCalls.indexOf(call);
+  if (at !== -1) {
+    waitingCalls.splice(at, 1);
+    call.settle(resultOf(call, { error: abortedError() }));
+  }
+  stopCall(call, { aborted: true });
+}
+
+/** End a call where it stands. Its questions are withdrawn and its held requests are dropped. */
+function stopCall(call, stop) {
+  call.stop ??= stop;
+  call.stopper.abort('aborted');
+  changed();
+}
+
+/** Forget everything that was going on, for a page that came back from the back/forward cache (§9.6). */
+function startAfresh() {
+  for (const call of [...waitingCalls]) abortCall(call);
+  if (runningCall) stopCall(runningCall, { aborted: true });
+  for (const link of inFlight) if (!link.sent) deny(link, 'aborted', 'The page was left and came back.');
+}
+
+onStart(() => window.addEventListener('pageshow', event => { if (event.persisted) startAfresh(); }));
+
+/** The document is being replaced. A queued call must not start something that would replace the navigation (§9.6). */
+function leave(url) {
+  for (const call of [...waitingCalls]) abortCall(call);
+  if (runningCall) stopCall(runningCall, { navigating: url.href.split(/[?#]/)[0] });
+}
+
+async function runNext() {
+  if (runningCall || waitingCalls.length === 0) return;
+  const call = waitingCalls.shift();
+  runningCall = call;
+  let result;
+  try {
+    call.before = look();
+    result = resultOf(call, await runSteps(call));
+  } catch (error) {
+    report(error);
+    result = { ok: false, steps: call.results, error: fail('refused', 'handrail failed. Tell the person.', { outcome: 'unknown' }).error,
+      appeared: [], gone: [], values: [], messages: [], url: pageUrl() };
+  }
+  runningCall = null;
+  announceAct(call, result);
+  call.settle(result);
+  runNext();
+}
+
+/** Run the steps in order, and stop at the first that fails. Gives { error } or { stopped } or {}. */
+async function runSteps(call) {
+  for (const [i, spec] of call.steps.entries()) {
+    const number = i + 1;
+    if (call.stop?.aborted) return { error: { step: number, ...fail('aborted', 'The call was cancelled.').error } };
+    if (call.stop) return { stopped: { step: number, reason: 'navigating' } };
+    const step = makeStep(call, spec, number);
+    call.step = step;
+    let error;
+    try {
+      error = await runStep(step);
+    } catch (thrown) {
+      report(thrown);
+      error = fail('refused', 'handrail failed in this step. Tell the person.', { outcome: step.isDispatched ? 'unknown' : 'not-done' }).error;
+    }
+    if (call.stop?.aborted) error ??= whyAborted(step);
+    endStep(step, error);
+    if (error) return { error: { step: number, ...error } };
+    if (call.stop && !step.isDispatched) return { stopped: { step: number, reason: 'navigating' } };
+  }
+  return {};
+}
+
+function whyAborted(step) {
+  const wasSent = step.links.some(link => link.sent || link.ctx.response);
+  const text = wasSent ? 'The call was cancelled after a request was sent. Check the page before you repeat it.'
+    : 'The call was cancelled, and nothing was sent.';
+  return fail('aborted', text, { outcome: wasSent ? 'unknown' : 'not-done' }).error;
+}
+
+/** From here on the step's requests are late ones. One that isn't out yet only goes if the step succeeded. */
+function endStep(step, error) {
+  const { call } = step;
+  step.clock.stop();
+  step.over = true;
+  if (error) step.closed ??= 'aborted';
+  if (step.form) call.forms.push(step.form);
+  if (step.isDispatched || (step.do === 'expect' && !error)) call.results.push(stepEntry(step));
+  call.step = null;
+  announceStepEnd(step, error);
+}

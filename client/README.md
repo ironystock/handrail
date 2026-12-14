@@ -12,55 +12,99 @@ Don't `defer` either one. The script has no dependencies and runs under `script-
 
 ## What is built
 
-The read side of Level 1: spec §4.1 to §4.5, §5, §6, §7.1, §7.2, §10.1 and §10.2.
+Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12).
 
 | Member of `htmx.handrail` | What it does |
 |---|---|
 | `snapshot()` | lists the controls an agent may see, the open modal dialog and the live messages |
 | `query(input)` | searches the controls, 50 at a time |
-| `tools` | the definitions of those two tools, to send to a model |
-| `use({ allow, confirm, ruleApproval })` | stores the page's rules. **Nothing applies them yet**, because nothing can act yet |
+| `act({ steps }, { signal })` | runs up to 50 steps in order, waits for htmx after each, and stops at the first failure |
+| `tools` | the definitions of those three tools, to send to a model |
+| `call(name, input, { signal })` | runs one of `tools` by name |
+| `use({ allow, confirm, ruleApproval })` | sets the page's rule and its confirm handler |
 | `spec`, `version` | the spec version and the release |
+
+`act` never throws. It resolves with what each step did, the requests it made, and an error with a `code` and an
+`outcome` when something failed.
+
+```js
+htmx.handrail.use({
+  allow: ({ request }) => request?.method !== 'DELETE',
+  confirm: (about, { signal }) => showMyDialog(about, signal) // a promise of true, or anything else for no
+});
+const result = await htmx.handrail.act({ steps: [
+  { do: 'set', label: 'Project name', value: 'Atlas' },
+  { do: 'press', label: 'Save settings' }
+] });
+```
+
+- **Without a `confirm` handler, anything marked `hx-handrail:confirm` or `hx-confirm` is refused to agents.** The
+  script in [`examples/issues`](../examples/issues/static/app.js) has a handler to start from.
+- Every request an agent causes carries `HX-Handrail: agent`, except native links and forms. A server can't trust the
+  header as proof, only as a claim (§12, §16).
+- `htmx:handrail:before:step`, `after:step`, `after:act` and `late` events tell the page what an agent does (§4.6).
 
 ## What isn't
 
-- `act`, `call`, `publish` and named tools. They are absent, not stubs. An agent can read the page but not operate it.
-- `waitingFor` in a snapshot, and `busy` on a control. They are left out until the code that knows them exists.
-- The `HX-Handrail` request header and the `htmx:handrail:*` events.
-
-A control's `confirm` and `request` are predictions read from the markup.
+`publish` (WebMCP, §13) and named tools (§14). They are absent, not stubs.
 
 ## Limits to know
 
-- SVG elements aren't listed, because they have no `click()`.
+- Marks and approvals are for the requests and native actions the client can see. A page script that sends its own
+  `fetch` in answer to a click isn't held, marked or waited for.
+- Code that changes a request after the client's last look isn't caught: another `window` listener for
+  `htmx:before:request` that also replaces `ctx.fetch`, for example.
+- A checkbox the agent unticked sends nothing, so it isn't among the entries a person is shown.
+- A page that navigates by setting `location` from a script isn't reported as `navigating`.
+- After an approval, a person's own request that was queued behind it still sends what it held before.
 - A `<form style="display: contents">` isn't listed, because it isn't rendered by the browser's own test. Its fields and
   buttons are, and naming its default button finds the form.
-- A modal dialog inside a shadow root isn't seen, so the controls behind it are still listed.
-- A secret select or radio group shows no options, and a control under a secret mark shows `[secret]` for its path.
 
 ## Departures from the spec
 
 Where the spec is silent, unclear or unsafe as written, the client does this. Each waits for a decision on the spec.
 
+Reading:
+
 - **§4.3** `:append` spellings of a mark count, and so does the colon when a `metaCharacter` is set.
-- **§5.1** SVG elements aren't listed.
-- **§5.2** A hidden modal dialog wins wherever it is among several, and one that isn't shown counts as hidden. The top one is
-  found by hit testing.
-- **§5.3** A radio group is named only by its fieldset or `radiogroup`. A form or dialog is never named by the text inside it,
-  and `<details>` only by its summary. An input button's `value` is its text. The default words are always `Submit` and
-  `Reset`. An element that isn't rendered still gives its text when it is a label or is named by `aria-labelledby`.
-- **§5.4** A heading counts if its container, looking through `<header>` and `<hgroup>`, also holds the control. A row's own
-  form is not treated as a control when its text is read.
-- **§5.5** A ref doesn't move if a twin has been seen at any time since it was issued. The fingerprint also has `href` and a
-  button's `value`. A ref to a control that is now hidden, unrendered or no longer a control is `gone`.
-- **§5.6** `problem` uses only text that is showing. Options with the `hidden` attribute or mark are left out, and `value`
-  is absent when the chosen option is marked hidden.
-- **§6.2** A near match shares a word. The lists in errors are called `candidates` with `count`, `near`, `closed` and
-  `dialog`.
-- **§7.2** `text` looks in a row's name, not all its cells. A malformed input returns no controls and an `error`.
-- **§8.5** A form whose default button is hidden lists `do: []`.
-- **§10.2** A field is also secret when its form owner is marked. A secret toggle always shows `[secret]`. A secret choice
-  shows no options. A path under a secret mark shows as `[secret]`. A field that a script added and changed is remembered too.
+- **§5.3** An element that isn't rendered still gives its text when it is a label or is named by `aria-labelledby`.
+- **§5.4** A row's name never comes from a cell that holds a link, unless it is `th[scope="row"]`. The spec now allows
+  it, and the client hasn't caught up. A heading also counts when its container is reached through `<header>` or
+  `<hgroup>`. A row's own form is not treated as a control when its text is read.
+- **§5.6** `problem` uses only text that is showing. Options with the `hidden` attribute or mark are left out, and
+  `value` is absent when the chosen option is marked hidden. Under a secret mark, `confirm` is the client's own
+  sentence, because the page's could hold the secret. The person is still shown the page's.
+
+Acting:
+
+- **§8.2** A secret toggle or radio button that already has the wanted state gets `input` and `change` events instead of
+  a click, so the result doesn't say how it was. A toggle that the page turns back is `refused`.
+- **§8** A `value` or `state` on a verb that takes none is `bad-call`. `expect` with `absent` holds for a ref that is
+  `gone`.
+- **§9.1** An `HX-Trigger` header that htmx can't read stops its request from ever finishing. The client then stops
+  treating later events as follow-ups.
+- **§9.1** New content that arrives as an open `<details>` is linked but not waited for. Any other `toggle` or `close`
+  event is waited for at most a second.
+- **§9.4** `invalid` is used only when the step tried to submit something, not when a page script happens to validate.
+- **§9.5** After a timeout or a cancellation, a request of the step that hasn't gone out is cancelled, so `not-done`
+  stays true.
+- **§9.2** A step that waits for a queue fails as `busy` as soon as a question is open.
+- **§9.6** Once a navigation starts, a new call isn't refused. The document may stay, as it does for a download.
+- **§10.2** In a request from under a secret mark, an entry that comes from no field, such as one from `hx-vals`, is
+  `[secret]`.
+- **§10.1** The words of a mark in a hidden region are shown to the person. The agent gets the client's own sentence.
+- **§10.3** A mark on a form covers neither its fields' requests nor those of links inside it.
+- **§10.3** For a native `set`, what the handler gets also has `value`, and the client's own sentence includes it.
+  Nothing is sent, so the person couldn't otherwise see what they approve.
+- **§10.3** Pressing a form's submit button and submitting the form count as the same step after a decline.
+- **§10.3** The comparison before sending is made twice, the second time as htmx calls `fetch`, because a page listener
+  can stop the event before it reaches `window`.
+- **§10.3** An `hx-confirm` on a `js:` action counts as a confirm.
+- **§10.3, §10.4** A `js:` action without a confirm is `refused` when `allow` answers with a promise, even if its answer
+  for the step was `true`.
+- **§11.1** `steps` has an entry for a step only once it was dispatched, or for an `expect` that held. `requests` lists
+  only what was sent. An error about the whole call has no `step`. `after:step` fires for every step, and its
+  `control` is `null` when none was found.
 
 ## Build and test
 
@@ -73,14 +117,16 @@ npm run check   # fails if hx-handrail.js is stale
 npm test
 ```
 
-Edit [`src/`](src/README.md), never `hx-handrail.js`, and commit both. The tests run in a real browser, because the rules
-depend on rendering. By default that is an installed Microsoft Edge. For the Chromium that Playwright installs:
+Edit [`src/`](src/README.md), never `hx-handrail.js`, and commit both. The tests run in a real browser, because the
+rules depend on rendering. By default that is an installed Microsoft Edge. For the Chromium that Playwright installs:
 
 ```sh
 npx playwright-core install chromium
 HANDRAIL_BROWSER=chromium npm test
 ```
 
-Any other value is a Playwright channel, such as `chrome`. Every test page is served under `script-src 'self'`, and a test
-fails if the page breaks that policy, throws, or logs an error. On 2026-12-13 all tests passed in Edge 158.0.4370.61 and in
-Playwright's Chromium headless shell 160. No other browser has been tried.
+Any other value is a Playwright channel, such as `chrome`. `example.test.mjs` also starts the Go server in
+[`examples/issues`](../examples/issues) and is skipped, with a message, where Go isn't installed. The test of the
+browser's own back/forward cache is skipped in the headless shell, which doesn't keep one. Every test page is served
+under `script-src 'self'`, and a test fails if the page breaks that policy, throws, or logs an error. On 2026-12-13 all
+tests passed in Edge 158.0.4370.61 and in Playwright's Chromium headless shell 160. No other browser has been tried.

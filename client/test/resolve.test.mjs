@@ -143,7 +143,7 @@ test('§8.5 a form whose default button is hidden can\'t be submitted, by label 
   assert.deepEqual([form.do, form.request, form.confirm], [[], 'GET /pay', undefined]);
   for (const name of [{ label: 'Pay' }, { ref: form.ref }, { label: 'Classified' }]) {
     const found = await resolve(page, { do: 'submit', ...name });
-    assert.equal(found.error.code, 'not-found');
+    assert.equal(found.error.code, name.label === 'Classified' ? 'not-found' : 'unsupported');
     if (name.label !== 'Classified') assert.ok(!JSON.stringify(found).includes('Classified'));
   }
 });

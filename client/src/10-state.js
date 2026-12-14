@@ -9,11 +9,11 @@ let api = null;
 /** What becomes `htmx.handrail`. A fragment adds a member only once it is built. */
 const members = {};
 
-/** What use() was given (§4.5). The read side only stores it; nothing here is enforced until act exists. */
+/** What use() was given (§4.5). A call copies it when it starts (94-calls.js). */
 const settings = { allow: null, confirm: null, ruleApproval: false };
 
 /**
- * Hooks the act side fills in. While one is null, the member it feeds is left out of results:
+ * What the read side needs from the act side, which fills these in. While one is null, what it feeds is left out:
  * - busy(control): true while the control's request queue is occupied (§5.6, §9.2)
  * - waitingFor(): the confirm sentence a person is being asked, or null (§7.1)
  */

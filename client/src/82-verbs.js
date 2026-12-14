@@ -1,0 +1,55 @@
+// 82-verbs: what each verb refuses, and how it acts (§8). Every action goes through the element a person would use.
+
+/** Why a resolved step can't be done now, as an { error }, or null (§10.5 step 3). For `set` it also plans the write. */
+function whyUnfit(step) {
+  const { do: verb, control, submitter, value } = step;
+  const unusable = whyUnusable(control) ?? (submitter && whyUnusable(submitter));
+  if (unusable) return unusable;
+  if (verb === 'follow') return whyNoFollow(control);
+  if (verb !== 'set') return null;
+  step.plan = planSet(control, value);
+  return step.plan.error ? step.plan : null;
+}
+
+/** A new tab takes the agent out of this page, and so does anything that isn't a web address (§8.4). */
+function whyNoFollow(control) {
+  const { el } = control;
+  const target = el.getAttribute('target') || document.querySelector('base[target]')?.getAttribute('target') || '_self';
+  const refuse = why => fail('needs-person', `${nameOf(control)} ${why}. Ask the person to use it.`);
+  if (target.toLowerCase() !== '_self') return refuse('opens in another tab or window');
+  if (el.hasAttribute('download')) return refuse('downloads a file');
+  if (!/^https?:$/.test(toUrl(el.getAttribute('href'))?.protocol ?? '')) return refuse('is not a web address');
+  return null;
+}
+
+/** Do it. Gives an { error } or null. Sets step.unchanged when there was nothing to do. */
+function perform(step) {
+  const { do: verb, control, submitter, plan } = step;
+  const { el, kind } = control;
+  switch (verb) {
+    case 'press': case 'follow':
+      el.click();
+      return null;
+    case 'submit':
+      if (submitter) submitter.el.click();
+      else HTMLFormElement.prototype.requestSubmit.call(el); // a field can be called requestSubmit
+      return null;
+    case 'set':
+      if (plan.unchanged) return unchanged(step);
+      return writeField(step, plan);
+  }
+  const wanted = verb === 'open';
+  if (el.open === wanted) return unchanged(step);
+  if (kind === 'details') {
+    const summary = summaryOf(el);
+    if (summary) summary.click();
+    else el.open = wanted;
+  } else if (typeof el.requestClose === 'function') el.requestClose(); // the page can cancel this, as it can Escape
+  else el.close();
+  return el.open === wanted ? null : fail('refused', `The page kept ${nameOf(control)} ${wanted ? 'closed' : 'open'}.`);
+}
+
+function unchanged(step) {
+  step.unchanged = true;
+  return null;
+}

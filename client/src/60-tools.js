@@ -2,7 +2,7 @@
 
 const QUERY_PAGE = 50;
 
-/** The definitions of §7. The act side adds its own. */
+/** The definitions of §7. 96-act.js adds handrail_act. */
 const TOOLS = [
   {
     name: 'handrail_snapshot',
@@ -26,7 +26,7 @@ const TOOLS = [
   }
 ];
 
-/** §7.1. `waitingFor` is missing until the act side can tell. */
+/** §7.1. */
 function snapshot() {
   const page = readPage();
   const limit = Math.max(1, Math.floor(configured('limit')));

@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "test": "node --test \"test/*.test.mjs\""
+    "test": "node --test --test-timeout=120000 \"test/*.test.mjs\""
   },
   "devDependencies": {
     "htmx.org": "4.0.2",
