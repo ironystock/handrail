@@ -4,7 +4,7 @@ function makeStep(call, spec, number) {
   const { do: verb, value, state } = spec;
   return { call, spec, number, do: verb, value, state, control: null, submitter: null, mark: null, links: [], events: [],
     toggling: [], coming: new Set(), change: null, plan: null, grant: null, approvedBy: null,
-    closed: null, over: false, endedAt: null, isDispatched: false, unchanged: false,
+    closed: null, over: false, isDispatched: false, unchanged: false,
     // For 77-guard.js: what may still be clicked, left by or sent once, and what it had to stop.
     clicks: new Set(), granted: null, senders: new Set(), isHolding: false, stopped: null, stoppedLater: null,
     clock: makeClock(configured('timeout')) };
@@ -20,10 +20,9 @@ async function runStep(step) {
   if (unfit) return unfit.error;
 
   // 4. The rule, for the step.
-  const seen = foresee(step);
-  const ask = seen.direct ? directCover(step, seen) : null;
-  describeStep(step, seen, ask);
-  const print = printDirect(step, seen, ask);
+  const seen = predict(step);
+  const { ask } = seen;
+  const print = describeStep(step, seen);
   let answer = askRule(call, step.subject, call.stopper.signal);
   if (isPromise(answer)) answer = await pausing(step, answer);
   if (call.stop) return null; // runSteps says so
@@ -32,8 +31,7 @@ async function runStep(step) {
   // 5. The confirm, as the markup predicts it.
   if (declined.has(step.key)) return stepError(step, 'declined', 'A person has just declined this.');
   const mayApprove = ruleMayApprove(call);
-  const predicted = ask ?? seen.owners.map(({ owner }) => predictedCover(step, owner)).find(Boolean);
-  if (predicted && !call.rules.confirm && !mayApprove) return needsPerson(step);
+  if (seen.cover && !call.rules.confirm && !mayApprove) return needsPerson(step);
 
   // 6. The confirm, before dispatch.
   if (ask) {
@@ -61,14 +59,13 @@ async function runStep(step) {
     if (isAsking()) return busy();
     const gone = identify(step, { do: step.do, ref: step.ref }) ?? whyUnfit(step);
     if (gone) return gone.error;
-    const now = foresee(step);
+    const now = predict(step);
     if (!areFree(now.owners)) continue; // a listener of the event has just used it
-    const cover = now.direct ? directCover(step, now) : null;
-    if (printDirect(step, now, cover) !== print) {
+    if (describeStep(step, now) !== print) {
       return stepError(step, 'changed', 'What it would do has changed since it was looked at.', { control: describe(step.control) });
     }
     // 10. Dispatch. 11 happens while htmx holds each request (78-hold.js).
-    const failed = dispatch(step, now, cover, Boolean(predicted));
+    const failed = dispatch(step, now);
     if (failed) return failed.error;
     break;
   }
@@ -108,15 +105,17 @@ function identify(step, spec) {
   step.ref = refFor(isListed ? found.control : submitter ?? found.control);
   step.short = describeShort(found.control);
   step.description = describe(found.control);
-  step.mark = confirmMark(found.control); // what the description's `confirm` comes from
-  step.plain = plainWords(step);
   return null;
 }
 
-/** Everything a rule, a person or an event may be told about the step. Fixed now, because the page will change. */
-function describeStep(step, seen, ask) {
-  const { direct, native } = seen;
-  const { call, control, submitter, value } = step;
+/**
+ * Everything a rule, a person or an event may be told about the step. Fixed now, because the page will change. Gives a
+ * direct action as it is asked about, to compare with just before it (§10.3), or null when nothing depends on it.
+ */
+function describeStep(step, seen) {
+  const { direct, native, ask } = seen;
+  const { call, control, submitter } = step;
+  const value = wantedOf(step);
   step.key = stepKey(step);
   step.form = noteForm(control, stepForm(step));
   const subject = { do: step.do, control: step.description, via: call.via };
@@ -127,21 +126,13 @@ function describeStep(step, seen, ask) {
   step.subject = { ...subject };
   if (ask) step.subject.sentence = ask.sentence;
   // Reading a form's entries fires its formdata event, so only when somebody will see them.
-  if (!direct || (call.rules.allow === null && !ask)) return;
+  if (!direct || (call.rules.allow === null && !ask)) return null;
   const isPrivate = isPrivateUse(control, stepForm(step));
   if (native) step.subject.request = describeRequest(native.method, native.url, isPrivate);
   const pairs = directPairs(step, seen);
   if (pairs) step.subject.entries = describeEntries(pairs, directFields(step), isPrivate);
-}
-
-/** A direct action as it was asked about, to compare with just before it (§10.3). null when nothing depends on it. */
-function printDirect(step, seen, ask) {
-  const { direct, native } = seen;
-  if (!direct) return null;
-  const isJudged = step.call.rules.allow !== null || ask !== null;
-  if (!isJudged) return null;
+  // What the person is shown, and what is behind it that they aren't.
   const button = stepSubmitter(step);
-  return JSON.stringify([ask?.sentence ?? null, native && [native.method, native.url.href], button
-    && [button.value, button.getAttribute('formaction'), button.getAttribute('formmethod')],
-  pairsPrint(directPairs(step, seen) ?? [])]);
+  return JSON.stringify([{ ...step.subject, control: step.short }, native?.url.href, button
+    && [button.value, button.getAttribute('formaction'), button.getAttribute('formmethod')], pairsPrint(pairs ?? [])]);
 }

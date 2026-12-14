@@ -20,14 +20,16 @@ function noteWaiting(event, cause) {
   for (const el of document.querySelectorAll('[data-htmx-powered]')) {
     const now = performance.now();
     const known = waitingIn.get(el);
-    if (known && known.until < now) waitingIn.delete(el);
     if (!cause && !(known?.until >= now)) continue;
     const heard = (isSender(el) ? el._htmx.triggerSpecs : requestSpecs(el)).filter(spec =>
       (waitOf(spec) > 0 || isSender(el)) && hears(spec, el, event.type, start));
     if (heard.length === 0) continue;
     const wait = Math.max(...heard.map(waitOf)) + WAIT_SLACK;
     waitingIn.set(el, { cause: cause ?? known.cause, until: now + wait });
-    setTimeout(changed, timerMs(wait + 1));
+    setTimeout(() => {
+      if (waitingIn.get(el)?.until < performance.now()) waitingIn.delete(el);
+      changed();
+    }, timerMs(wait + 1));
   }
 }
 

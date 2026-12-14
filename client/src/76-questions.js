@@ -79,7 +79,9 @@ const ruleMayApprove = ({ via, rules }) => rules.ruleApproval === true && rules.
 const visible = subject => JSON.parse(JSON.stringify(subject), (key, value) =>
   typeof value === 'string' ? value.replace(UNSEEN, '') : value);
 
-/** Resolves when every question before it has been answered. */
+/** How long after an answer the next question opens, in ms, so that a double-click can't answer it. Provisional. */
+const ANSWER_GAP = 500;
+/** Resolves when the next question may open. */
 let turn = Promise.resolve();
 
 /**
@@ -105,7 +107,7 @@ async function askPerson({ rules }, subject, shown, stop) {
     const { answer, ended } = await answerOf(promise, stop, controller);
     return ended ?? (answer === true ? 'yes' : 'no');
   } finally {
-    done();
+    setTimeout(done, ANSWER_GAP);
     close();
   }
 }
@@ -129,11 +131,12 @@ async function whyNotApproved({ call, key, short }, subject, shown, stop) {
 }
 
 /** A form, its submit button and that button's label are one action, so naming another doesn't get a second question. */
-function stepKey({ do: verb, control, submitter, value }) {
+function stepKey(step) {
+  const { do: verb, control, submitter } = step;
   const used = control.acted ?? control;
   const form = verb === 'press' && isSubmitButton(used.el) ? formOf(used.el) : null;
   const [action, named, clicked] = form ? ['submit', control.page.controlOf(form), used] : [verb, used, submitter];
-  return JSON.stringify([action, named.print, clicked?.print ?? null, value ?? null]);
+  return JSON.stringify([action, named.print, clicked?.print ?? null, wantedOf(step) ?? null]);
 }
 
 onStart(() => {

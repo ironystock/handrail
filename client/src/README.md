@@ -16,7 +16,7 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
 | `30-activates.js` | `activatedBy`: what a click really operates, such as a label's button | §8.1 |
 | `32-labels.js` | `labelOf` | §5.3 |
 | `36-rows.js` | `rowOf`, `rowMatches`, `sectionOf` | §5.4 |
-| `40-confirm.js` | `confirmMark`, and `controlCover`: the sentence a mark or `hx-confirm` would ask, whole and as an agent may read it | §5.6, §10.3 |
+| `40-confirm.js` | `confirmMark`: the mark that covers a control; and `saying`: the sentence, whole and as an agent may read it | §5.6, §10.3 |
 | `44-page.js` | `readPage`, and the control object | §5 |
 | `48-refs.js` | `refFor`, `resolveRef`, `printOf` | §5.5 |
 | `52-describe.js` | `describe`, `describeShort`, `valueOf`, `liveMessages` | §5.6, §7.1, §11.1 |
@@ -29,7 +29,7 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
 | `67-moves.js` | the late events of the hash, scrolling, transitions and animations | §9.1 |
 | `68-changes.js` | the late `toggle` and `close` events of dialogs, details and popovers | §9.1 |
 | `70-links.js` | a link for each request a step caused, its header and its end | §9.1, §12 |
-| `72-covers.js` | which confirm covers a request or a direct action | §10.3 |
+| `72-covers.js` | which confirm covers a request or a direct action; `predict`, which says so beforehand; and the client's own words | §5.6, §10.3 |
 | `74-entries.js` | what a request sends, to show and to compare | §10.3 |
 | `76-questions.js` | `askRule`, `askPerson`, `whyNotApproved`, `isAsking`, and what was declined | §10.3 to §10.5 |
 | `77-guard.js` | judges the real clicks, submits and followed links that a step causes | §10.3 |
@@ -61,9 +61,11 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
   is cancelled. Code that throws on the way must end in `deny`.
 - **A prediction never lets anything through.** `foresee` and `activatedBy` read the markup for a better question. The
   guard in `77-guard.js` and `prepare` judge the event or request itself.
-- **What is described with a confirm is asked about.** `confirmMark` describes a control, and `markOf` judges a request by its
-  owner. `step.mark` carries the first into `coverOf`, so a request that using the control makes is never judged more
-  loosely than it was described.
+- **What is described with a confirm is asked about.** A description and `runStep` both get it from `predict`, and the
+  request itself is judged by the same `coverOf`. Don't work out a confirm anywhere else.
+  [`covers.test.mjs`](../test/covers.test.mjs) crosses every place of a mark with every verb and outcome.
+- **A step outlives itself by a second, and its links by as long as they run.** `endStep` drops the page it read. Code that
+  runs after a step may use only `step.control.el`, `els` and `acted.el`, and `step.submitter.el`.
 - **Nothing may be awaited between the last check in `runStep` and the dispatch.**
 - **`via` comes from the client's own code.** `startCall(input, options, via)` is the only way in. `act` and `call` pass
   `'page'`, and WebMCP will pass `'webmcp'`.
@@ -86,7 +88,7 @@ warnings or an error.
 | `fail(code, message, extra)` | `{ error }` with `outcome: "not-done"`. Use `quote` and `nameOf` for page text in the message |
 | `describe(control)`, `describeShort(control)` | the description in §5.6, and the short form in §11.1. Both issue a ref |
 | `refFor(control)`, `control.print` | the ref, and the fingerprint. Compare prints, not refs, to work out `appeared` and `gone`. Never return a print |
-| `confirmOf(control, verb)`, `confirmMark(control)` | the predicted sentence for an agent to read, and the marked element. `coverOf` and `directCover` decide what is really asked |
+| `confirmOf(control)`, `confirmMark(control)` | the predicted sentence for an agent to read, and the marked element |
 | `markedBy(el, mark)`, `isHidden(el)`, `isSecret(el)` | marks covering an element, read now |
 | `optionsOf(control)`, `rawValue(control)` | options with their elements, and the true value. Don't list a secret control's options in an error |
 | `control.request` | `null`, or `{ owner, live, method, url }`: `live` means htmx sends it. `url` has the query string, so don't return it |

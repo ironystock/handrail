@@ -55,6 +55,11 @@ const result = await htmx.handrail.act({ steps: [
 - Code that changes a request after the client's last look isn't caught: another `window` listener for
   `htmx:before:request` that also replaces `ctx.fetch`, for example.
 - A checkbox the agent unticked sends nothing, so it isn't among the entries a person is shown.
+- A page script's `htmx.ajax()` can't be foretold. Where the action itself asks nothing, such as opening a `<details>` in a
+  marked container, the request is asked about although the description has no `confirm`, and without a handler the step
+  fails after it was dispatched.
+- Chromium doesn't mark `compositionend` as trusted, so what a page script does as it hears one can be taken for the
+  agent's.
 - The client also can't stop `location = …`, `window.open`, or a page script's `form.submit()` into a frame or another
   tab. In a browser without the Navigation API's `sourceElement` it can't stop any `form.submit()`, nor a submit or click
   that a listener hides with `stopImmediatePropagation()`.
@@ -95,8 +100,6 @@ Acting:
 - **§9.4** `invalid` is used only when the step tried to submit something, not when a page script happens to validate.
 - **§9.6** Once a navigation starts, a new call isn't refused. The document may stay, as it does for a download.
 - **§10.1** The words of a mark in a hidden region are shown to the person. The agent gets the client's own sentence.
-- **§10.3** A mark on a form doesn't cover the requests of a link with an `href` inside it, unless a button in that link is
-  pressed.
 - **§10.3** A yes for a native form also covers one `form.submit()` of it by the page, at once or later, in place of the
   submit that was judged.
 - **§10.3** A WebSocket message is asked about only when the control or what covers it has the mark. A sender elsewhere

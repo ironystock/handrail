@@ -1,15 +1,15 @@
 // 91-dispatch: doing the step, and deciding how it went (§9.3 to §9.6).
 
 /** Dispatch a step that has passed every check. Synchronous, so nothing can change on the way. Gives null or an { error }. */
-function dispatch(step, seen, cover, isPredicted) {
+function dispatch(step, seen) {
   step.seen = seen;
-  step.grant = cover && seen.script ? { script: seen.script, action: scriptOf(step, seen.script) } : null;
+  step.grant = seen.ask && seen.script ? { script: seen.script, action: scriptOf(step, seen.script) } : null;
   const { control, submitter, plan } = step;
   step.clicks = new Set([...control.els, control.acted?.el, submitter?.el, plan?.target, control.kind === 'details' && summaryOf(control.el)]);
-  step.granted = grantFor(step, seen, cover);
+  step.granted = grantFor(step, seen);
   step.senders = new Set(seen.senders.filter(el => [null, confirmMark(control)].includes(markOf(el)))); // no other mark has a say
   // A native action that nobody was asked about mustn't slip out while a request of the same step is held.
-  step.isHolding = isPredicted && seen.owners.some(({ owner }) => owner !== seen.script);
+  step.isHolding = seen.cover !== null && seen.owners.some(({ owner }) => owner !== seen.script);
   hearTriggers(document.documentElement);
   const before = pageState();
   let failed = null;
@@ -23,8 +23,8 @@ function dispatch(step, seen, cover, isPredicted) {
     step.isHolding = false;
   }
   noteChanges(before, step, { step, followUp: false });
-  const address = nativeAddress(step);
-  if (address) leave(address);
+  const left = nativeAddress(step);
+  if (left) leave(left.url, isPrivateUse(control, left.from));
   return failed;
 }
 

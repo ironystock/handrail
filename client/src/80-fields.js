@@ -4,8 +4,12 @@
 const nativeValue = el => Object.getOwnPropertyDescriptor(
   (el.localName === 'textarea' ? HTMLTextAreaElement : HTMLInputElement).prototype, 'value');
 
+/** Every radio button of el's group, also those an agent can't see: one of them may be the choice. */
+const radiosOf = el => [...document.querySelectorAll('input[type="radio" i]')].filter(one => one === el
+  || (el.name !== '' && one.name === el.name && formOf(one) === formOf(el)));
+
 /** How to read and write the true state of a control, without events. */
-function stateOf({ el, els, kind }) {
+function stateOf({ el, kind }) {
   if (kind === 'text') {
     const { get, set } = nativeValue(el);
     return { read: () => get.call(el), write: value => set.call(el, value) };
@@ -13,8 +17,8 @@ function stateOf({ el, els, kind }) {
   if (kind === 'toggle') return { read: () => el.checked, write: checked => { el.checked = checked; } };
   if (isRadio(el)) {
     return {
-      read: () => els.find(one => one.checked) ?? null,
-      write: chosen => { for (const one of els) one.checked = one === chosen; }
+      read: () => radiosOf(el).find(one => one.checked) ?? null,
+      write: chosen => { for (const one of radiosOf(el)) one.checked = one === chosen; }
     };
   }
   if (!el.multiple) {
@@ -89,10 +93,11 @@ function planChoice(control, value) {
     return badValue(control, isMany ? 'a list of options' : 'one option, as a string');
   }
   const options = optionsOf(control).filter(option => secret || !isSecretOption(option.el));
+  const forms = options.map(({ label, value: own }) => [textForm(label), textForm(own)]);
   const chosen = [];
-  for (const words of [value].flat()) {
-    const byLabel = options.filter(({ label }) => label !== '' && sameText(label, words));
-    const found = byLabel.length ? byLabel : options.filter(option => sameText(option.value, words));
+  for (const words of [value].flat().map(textForm)) {
+    const byLabel = options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
+    const found = byLabel.length ? byLabel : options.filter((option, i) => sameForm(forms[i][1], words));
     if (found.length !== 1) {
       const count = found.length ? `${found.length} options of` : 'No option of';
       const listed = secret ? {} : describeOptions(control, null);

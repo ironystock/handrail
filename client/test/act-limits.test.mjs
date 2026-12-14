@@ -120,3 +120,35 @@ test('§10.3 hx-ws:send has no request, is asked about before dispatch, and can\
   await pause(page, 50);
   assert.equal(await said(), 2, 'a person\'s goes out');
 });
+
+test('§7.3 a set takes at most 1,000 values, and looks for that many without freezing the page', async t => {
+  const page = await open(t, `<select multiple name="t" aria-label="Tags">${Array.from({ length: 300 }, (_, i) => `<option>tag ${i}</option>`).join('')}</select>`);
+  const set = (count, pad = 0) => page.evaluate(async ([count, pad]) => {
+    const from = performance.now();
+    const done = await htmx.handrail.act({ steps: [{ do: 'set', label: 'Tags', value: Array(count).fill(`tag 299${' '.repeat(pad)}`) }] });
+    return [done, performance.now() - from];
+  }, [count, pad]);
+  const [{ error }] = await set(1001);
+  assert.deepEqual([error.code, error.outcome, error.step, await page.evaluate(() => document.querySelector('select').value)], ['invalid', 'not-done', 1, '']);
+  const [done, ms] = await set(1000, 9000);
+  assertOk(done);
+  assert.ok(ms < 1000, `${ms} ms`);
+});
+
+test('§9.1 a step lets go of the page as it ends, and is forgotten a second later, also where nothing is marked', async t => {
+  const page = await open(t, `<button type="button">Plain</button><table>${Array.from({ length: 800 }, (_, i) => `<tr><th scope="row">User ${i} ${'x'.repeat(80)}</th><td><button type="button">Edit</button></td></tr>`).join('')}</table>`, { exposed: true });
+  const cdp = await page.context().newCDPSession(page);
+  const heap = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return (await cdp.send('Runtime.getHeapUsage')).usedSize / 1e6;
+  };
+  const before = await heap();
+  for (const [calls, steps] of [[1, 50], [20, 1]]) {
+    const all = await page.evaluate(([calls, steps]) => Promise.all(calls.map(() => htmx.handrail.act({ steps }))), [Array(calls).fill(0), Array(steps).fill(press('Plain'))]);
+    for (const one of all) assertOk(one);
+    const grown = await heap() - before;
+    assert.ok(grown < 3, `${grown} MB more after ${calls} calls of ${steps} steps`);
+  }
+  await pause(page, 1200);
+  assert.equal(await page.evaluate(() => htmx.handrail.internals.countSteps()), 0);
+});

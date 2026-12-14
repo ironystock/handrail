@@ -44,7 +44,10 @@ everyone should be asked.
 ```
 
 - Write the confirm sentence for the person who will read it, and say what happens.
-- A mark on a form covers submitting it, but not requests that its fields make on their own.
+- A mark on a form covers submitting it and every button and link in it, such as "Cancel", but not requests that its
+  fields make on their own.
+- A mark covers every request that using the control makes at once, also one by another element or by `htmx.ajax()`.
+- In a radio group, put a mark on each button that needs one, with words for that choice.
 - If a field's script submits the form, put the mark on that field and not on the form. With one on the form, the agent
   is stopped and the person isn't asked.
 - An agent can't set a checkbox or radio button that is under `hx-handrail:secret`. It has to ask the person.
@@ -67,13 +70,15 @@ htmx.handrail?.use({ confirm: showConfirm });
   the agent set marked.
 - Show `ask.value` whenever it isn't `undefined`. It is there when an agent wants to set a marked field that sends nothing
   by itself, so there are no entries, and without it the person approves a value they never saw. It is a string, `true`
-  or `false`, or a list, or `"[secret]"`. Don't drop `false` and `""`, which are values.
+  or `false`, or a list, or `"[secret]"`. Don't drop `false`, `""` and an empty list, which are values.
 - A checkbox that isn't ticked is not among the entries, because the browser doesn't send it. If that matters, mark the
   checkbox itself.
 - `"[secret]"` in place of a value means that handrail withholds it from the person too.
 - Show all of it with `textContent`, never `innerHTML`, because the values can come from an agent or another user.
 - Put the dialog in an `hx-handrail:hidden` element, and make it modal.
 - Act only on a `click` whose `isTrusted` is true, not on `submit`, which is trusted even when a script caused it.
+- Ignore clicks on Approve in the dialog's first 500 ms. One can be the end of a double-click meant for something else.
+  handrail itself waits 500 ms between two questions.
 - Close the dialog and stop waiting when `signal` aborts.
 - If you reuse one `<dialog>`, ignore a `close` event that arrives while it is open. The browser sends `close` late, so
   it can reach the next question and decline it.

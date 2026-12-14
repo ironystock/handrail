@@ -98,7 +98,7 @@ onHook('htmx_finally_request', (el, { ctx }) => {
   if (!link || link.ended) return;
   link.result = outcomeOf(link); // now, while the context says what happened
   const address = leavingFor(ctx);
-  if (address) leave(address);
+  if (address) leave(address, link.isPrivate);
   queueMicrotask(() => end(link));
 });
 

@@ -11,9 +11,10 @@ function forgetAgent(el) {
   for (const one of same) agents.els.delete(one);
 }
 
+// Decided before anything can be set again. Only the browser's own event resets a form, and a listener can cancel that.
 onStart(() => window.addEventListener('reset', event => {
-  if (agents.names.size === 0) return;
-  setTimeout(() => { // a listener may still cancel it
-    if (!event.defaultPrevented) for (const el of domOf(event.target).elements ?? []) forgetAgent(el);
+  if (!event.isTrusted) return;
+  lookLast(event, () => {
+    if (!event.defaultPrevented) for (const el of domOf(event.target).elements) forgetAgent(el);
   });
 }, true));

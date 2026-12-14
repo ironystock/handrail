@@ -49,11 +49,11 @@ const isName = text => typeof text === 'string' && !isLong(text);
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Two texts match exactly (§6.2). */
-function sameText(a, b) {
-  if (a.trim() === b.trim()) return true;
-  const normal = normalize(a);
-  return normal !== '' && normal === normalize(b);
-}
+const sameText = (a, b) => a.trim() === b.trim() || sameForm(textForm(a), textForm(b));
+
+/** The same for many texts, each worked out once. */
+const textForm = text => ({ exact: text.trim(), normal: normalize(text) });
+const sameForm = (a, b) => a.exact === b.exact || (a.normal !== '' && a.normal === b.normal);
 
 /** The last few searched words and their normal form. One search compares them with everything on the page (§7.2). */
 const searched = new Map();

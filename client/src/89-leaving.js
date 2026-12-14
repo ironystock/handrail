@@ -45,7 +45,7 @@ function leavesAsApproved({ method, href, entries }, { destination, formData }) 
 /** The document is about to leave by a link or form. The last look, where the browser has the Navigation API. */
 function guardNavigate(event) {
   const { sourceElement: source, userInitiated } = event;
-  if (!(source instanceof Element) || !event.cancelable || event.hashChange) return;
+  if (!(source instanceof Element) || !event.cancelable || event.destination.sameDocument) return;
   const el = source instanceof HTMLFormElement || ['a', 'area'].includes(source.localName) ? source : formOf(source);
   let known = departures.get(el);
   departures.delete(el);
@@ -80,7 +80,7 @@ onHook('htmx_ws_before_message_outgoing', el => {
   return false;
 });
 
-/** The address a step's native link or form takes the document to, or null (§9.6). */
+/** Where a step's native link or form takes the document, as { url, from }, or null (§9.6). */
 function nativeAddress({ events }) {
   for (const event of events) {
     if (event.defaultPrevented || event.type === 'invalid' || !(event.target instanceof Element)) continue;
@@ -89,7 +89,7 @@ function nativeAddress({ events }) {
     const request = event.type === 'submit' ? nativeSubmit(from, event.submitter) : followRequest(from);
     const target = event.submitter?.getAttribute('formtarget') ?? domOf(from).getAttribute('target') ?? '';
     const staysHere = target === '' || /^_(self|top|parent)$/i.test(target);
-    if (request && staysHere && !domOf(from).hasAttribute('download')) return request.url;
+    if (request && staysHere && !domOf(from).hasAttribute('download')) return { url: request.url, from };
   }
   return null;
 }

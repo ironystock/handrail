@@ -138,8 +138,14 @@ test('Delete: the dialog shows what will happen, and a person declines, then app
 
   // The person touches the page and asks for it after all.
   await click('#issues-h');
+  // The second half of a double-click meant for something else doesn't approve. The dialog's clock is 1.5 s ahead as it
+  // opens, so that a slow machine can't make the first click a late one.
+  await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 1500; });
   await begin(page, press('Delete', SECOND), press('Close', FIRST));
   await dialog();
+  await click('#confirm-yes');
+  assert.equal(await page.locator('#confirm[open]').count(), 1, 'a click on Approve as the dialog opens counted');
+  await page.waitForTimeout(2000);
   await click('#confirm-yes');
   const done = await result(page);
   assertOk(done);

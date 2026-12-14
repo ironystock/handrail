@@ -26,7 +26,7 @@ function eventsOf(step) {
   const { do: verb, control } = step;
   const { el, kind } = control;
   const fieldEvents = at => [...(['checkbox', 'radio'].includes(at.type) ? [['click', at]] : []), ['input', at], ['change', at]];
-  if (verb === 'set') return fieldEvents(step.plan?.target ?? el);
+  if (verb === 'set') return (step.plan ? [step.plan.target] : control.els).flatMap(fieldEvents);
   if (kind === 'details') return [['click', summaryOf(el) ?? el], ['toggle', el]];
   if (kind === 'dialog') return QUIET_EVENTS.map(name => [name, el]);
   const clicked = verb === 'submit' ? step.submitter?.el : el;
@@ -58,11 +58,22 @@ function requestSpecs(owner) {
   }
 }
 
+/** The elements with a trigger that hears events from elsewhere on the page. */
+const farHearers = () => [...document.querySelectorAll('[data-htmx-powered]')].filter(el =>
+  (el._htmx?.triggerSpecs ?? []).some(({ listeners }) => listeners?.some(({ fromElt }) => fromElt !== el)));
+
+/** Everything that could hear these events, nearest first: what they start in, and `far`, from farHearers(). */
+function hearersOf(events, far) {
+  const found = new Set();
+  for (const [, start] of events) for (let at = start; at; at = domOf(at).parentElement) if (at._htmx) found.add(at);
+  return [...found, ...far.filter(el => !found.has(el))];
+}
+
 /** The likely owners of requests that a step makes: [{ owner, specs }]. */
-function likelyOwners(step) {
+function likelyOwners(step, far = farHearers()) {
   const events = eventsOf(step);
   const found = [];
-  for (const owner of document.querySelectorAll('[data-htmx-powered]')) {
+  for (const owner of hearersOf(events, far)) {
     const specs = requestSpecs(owner).filter(spec => events.some(([name, start]) => hears(spec, owner, name, start)));
     if (specs.length) found.push({ owner, specs });
   }
@@ -70,9 +81,9 @@ function likelyOwners(step) {
 }
 
 /** Elements that will send a WebSocket message because of a step. Nothing holds one, so it is a direct action (§10.3). */
-function likelySenders(step) {
+function likelySenders(step, far) {
   const events = eventsOf(step);
-  return [...document.querySelectorAll('[data-htmx-powered]')].filter(el => isSender(el)
+  return hearersOf(events, far).filter(el => isSender(el)
     && el._htmx.triggerSpecs.some(spec => events.some(([name, start]) => hears(spec, el, name, start))));
 }
 
@@ -108,13 +119,14 @@ function nativeRequest(step) {
  * - native: the request the browser itself would make, unless htmx stops it
  */
 function foresee(step) {
-  const owners = likelyOwners(step);
+  const { far } = step.control.page;
+  const owners = likelyOwners(step, far);
   const own = owners.filter(({ owner }) => isOwnOwner(step, owner));
   const submitter = stepSubmitter(step);
   const script = own.find(({ owner }) => isScriptOwner(owner, submitter))?.owner ?? null;
   const clicked = stepLink(step) ?? submitter;
   const form = submits(step) ? stepForm(step) : null;
-  const senders = likelySenders(step);
+  const senders = likelySenders(step, far);
   // Both ways: htmx takes the event, and the browser may act on it too.
   const stopped = own.some(({ specs }) => (clicked && (listensOn(specs, 'click', clicked)
     || (clicked.contains(step.control.el) && listensOn(specs, 'click', step.control.el))))

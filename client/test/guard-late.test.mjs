@@ -141,3 +141,49 @@ test('§10.3 a late native action that is stopped is reported as an event', asyn
   const [{ request, ok, code }] = await page.evaluate(() => late);
   assert.deepEqual([request, ok, code], [{ method: 'POST', path: '/pay' }, false, 'needs-person']);
 });
+
+test('§9.1 what a page script does while it hears a person drag, paste, cut, compose or scroll is the person\'s', async t => {
+  const at = async (page, id) => { const { x, y } = await page.locator(id).boundingBox(); return [x + 4, y + 4]; };
+  const touch = async (page, type) => {
+    const cdp = await page.context().newCDPSession(page);
+    const [x, y] = await at(page, '#a');
+    for (const one of ['touchStart', type]) await cdp.send('Input.dispatchTouchEvent', { type: one, touchPoints: one === 'touchCancel' ? [] : [{ x: one === 'touchStart' ? x : x + 30, y }] });
+  };
+  const drag = async page => {
+    await page.mouse.move(...await at(page, '#a'));
+    await page.mouse.down();
+    await page.mouse.move(...await at(page, '#z'), { steps: 5 });
+    await page.mouse.up();
+  };
+  const keys = (...all) => async page => { for (const key of ['Control+a', ...all]) await page.locator('#i').press(key); };
+  const compose = async page => {
+    await page.focus('#i');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'x', selectionStart: 1, selectionEnd: 1 });
+    await cdp.send('Input.insertText', { text: 'xy' });
+  };
+  const ways = { dragstart: drag, dragover: drag, drop: drag, dragend: drag, wheel: async page => { await page.mouse.move(...await at(page, '#a')); await page.mouse.wheel(0, 10); },
+    touchmove: page => touch(page, 'touchMove'), touchcancel: page => touch(page, 'touchCancel'), copy: keys('Control+c'), cut: keys('Control+x'), paste: keys('Control+c', 'Control+v'),
+    beforeinput: keys('b'), input: keys('b'), search: keys('Enter'), compositionstart: compose, compositionupdate: compose }; // Chromium doesn't mark compositionend as trusted, so that one can't be told from a script's
+  for (const [name, way] of Object.entries(ways)) {
+    const page = await openAsking(t, `${GO}<form id="list" hx-post="/order" hx-swap="none" hx-trigger="end" hx-handrail:confirm="Reorders."></form><input type="search" id="i" value="a"><div id="a" draggable="true">A</div><div id="z">Z</div>`,
+      { scripts: ready(`a.addEventListener('dragstart', e => e.dataTransfer.setData('text', 'a')); z.addEventListener('dragover', e => e.preventDefault()); z.addEventListener('drop', e => e.preventDefault());
+        document.addEventListener('${name}', () => list.dispatchEvent(new Event('end')), { once: true });`) });
+    assertOk(await act(page, press('Go')));
+    await way(page);
+    await pause(page, 60);
+    assert.deepEqual([await page.evaluate(() => asked.length), await settled(page), marks()[0]], [0, ['POST /order'], null], name);
+  }
+});
+
+test('§9.1 … but not when a script made the browser send such an event', async t => {
+  for (const [name, command] of [['input', 'insertText'], ['cut', 'cut'], ['copy', 'copy']]) {
+    const page = await openAsking(t, `${GO}<form id="list" hx-post="/order" hx-swap="none" hx-trigger="end" hx-handrail:confirm="Reorders."></form><input id="i" value="a">`,
+      { scripts: ready(`document.addEventListener('${name}', () => list.dispatchEvent(new Event('end')), { once: true }); go.onclick = () => setTimeout(() => { i.select(); document.execCommand('${command}', false, 'x'); }, 60);`) });
+    assertOk(await act(page, press('Go')));
+    assert.equal((await question(page)).sentence, 'Reorders.', name);
+    await answer(page, false);
+    await pause(page, 30);
+    assert.deepEqual(await settled(page), [], name);
+  }
+});

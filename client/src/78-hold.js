@@ -9,6 +9,7 @@ function prepare(link) {
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
   link.cover = coverOf(step, { owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp });
   link.fields = fieldsFor(ctx);
+  link.written = writtenNames(ctx);
   link.isPrivate = isPrivateUse(step.control, owner);
   link.places = [placeOf(step.control.el), placeOf(ctx.target)];
   link.target = ctx.target;
@@ -40,13 +41,13 @@ function allowScript(link) {
 }
 
 /** What `allow` gets about a linked request (§10.4). */
-function subjectOf({ step, ctx, fields, cover, isPrivate }) {
+function subjectOf({ step, ctx, fields, written, cover, isPrivate }) {
   const subject = { ...step.aboutStep };
   if (isScript(ctx.request.action)) {
-    subject.entries = describeEntries([...ctx.request.body].map(pair => [...pair, true]), fields, isPrivate);
+    subject.entries = describeEntries([...ctx.request.body].map(pair => [...pair, true]), fields, isPrivate, written);
   } else {
     subject.request = describeRequest(ctx.request.method, ctx.request.action, isPrivate);
-    subject.entries = requestEntries(ctx.request, fields, isPrivate);
+    subject.entries = requestEntries(ctx.request, fields, isPrivate, written);
   }
   if (cover) subject.sentence = cover.sentence;
   return subject;

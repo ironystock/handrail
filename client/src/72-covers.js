@@ -1,43 +1,38 @@
 // 72-covers: whether a request or a direct action has a confirm, and what it says (§10.3 "What has a confirm").
 
-/** The form whose mark covers a request of owner's: for the form itself and what is in it, but not its fields and links. */
-function coveringForm(owner) {
-  if (isField(owner) || (owner.localName === 'a' && owner.hasAttribute('href'))) return null;
-  const form = formOf(owner) ?? domOf(owner).closest('form');
-  return form && hasMark(form, 'confirm') ? form : null;
-}
-
-/** The mark that covers a request of owner's, whatever it follows from. The nearest one wins. */
+/** The mark that covers a request or a native action of owner's, whatever it follows from. The nearest one wins. */
 const markOf = (owner, submitter = null) => [submitter, owner].find(el => el && hasMark(el, 'confirm'))
-  ?? coveringForm(owner) ?? nearestMarkedContainer(owner) ?? (submitter && nearestMarkedContainer(submitter));
+  ?? coveringForm(owner) ?? (submitter && nearestMarkedContainer(submitter)) ?? nearestMarkedContainer(owner);
 
 /**
  * The confirm of one htmx request, as { sentence, shown }, or null. `asked` is what htmx itself would ask. The nearest
- * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark on the control that
- * the step names covers every primary request of the step, whoever owns it. The mark that the control was described
- * with covers the request that using it makes, also when something outside that mark owns it.
+ * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark that covers the
+ * step's control covers every primary request of the step, whoever owns it. For a `set` only a mark on the field itself
+ * does, and any other covers just the field's own request.
  */
 function coverOf(step, { owner, submitter = null, asked, primary }) {
-  const named = primary ? [...step.control.els, step.control.acted?.el, step.submitter?.el] : [];
-  const mark = named.find(el => el && hasMark(el, 'confirm')) ?? markOf(owner, submitter)
-    ?? (primary && isUseOf(step, owner) ? step.mark : null);
-  return saying(mark, asked, primary ? step.plain : `Send a request that follows from this? ${step.plain}`, owner);
+  const { control } = step;
+  const isOwn = [...control.els, control.acted?.el, step.submitter?.el].includes(step.mark);
+  const reaches = primary && (isOwn || step.do !== 'set' || control.els.includes(owner));
+  const mark = (reaches && isOwn && step.mark) || markOf(owner, submitter) || (reaches ? step.mark : null);
+  return sayingFor(step, mark, asked, owner, primary ? step.plain : `Send a request that follows from this? ${step.plain}`);
 }
 
-/** A request of owner's is what using the step's control makes. A `set` makes only the field's own. */
-const isUseOf = (step, owner) => step.do === 'set' ? step.control.els.includes(owner) : isOwnOwner(step, owner);
+/** What another radio button of the group says is about that choice. It still asks, but in the client's own words. */
+function sayingFor({ control, plan }, mark, asked, owner, plain) {
+  const isOther = el => Boolean(plan) && el !== plan.target && control.els.includes(el);
+  return saying(mark, asked && isOther(owner) ? 'js:' : asked, plain, owner, isOther(mark));
+}
 
-/**
- * The confirm of a step's direct action, or null. For a native action this is the mark that 40-confirm.js finds. An
- * owner's js: code has the same confirm as a request of that owner would.
- */
+/** The confirm of a step's direct action, or null. An owner's js: code has the same one as a request of that owner would. */
 function directCover(step, { script }) {
-  const { control } = step;
   if (script) {
     const cover = predictedCover(step, script);
     return cover && { sentence: `${cover.sentence} ${RUNS_CODE}`, shown: `${cover.shown} ${RUNS_CODE}` };
   }
-  return controlCover(control, step.plain);
+  const owner = step.control.request?.owner;
+  const asked = owner && isLive(owner) ? api.attributeValue(owner, 'hx-confirm') : null;
+  return sayingFor(step, confirmMark(step.control, undefined, step.plan?.target), asked, owner, step.plain);
 }
 
 const RUNS_CODE = 'This runs code on the page.';
@@ -47,10 +42,41 @@ const predictedCover = (step, owner) => coverOf(step, {
   owner, submitter: stepSubmitter(step), asked: api.attributeValue(owner, 'hx-confirm'), primary: true
 });
 
+/**
+ * What foresee() says of the step, with `ask`, the confirm of its direct action, and `cover`, the first that it will
+ * meet at all. A description and the step itself both come here, so they can't disagree.
+ */
+function predict(step) {
+  step.mark = confirmMark(step.control, true, step.plan?.target);
+  step.plain = plainWords(step);
+  const seen = foresee(step);
+  const ask = seen.direct ? directCover(step, seen) : null;
+  return { ...seen, ask, cover: ask ?? seen.owners.map(({ owner }) => predictedCover(step, owner)).find(Boolean) ?? null };
+}
+
+/** The sentence that using the control would ask, as an agent may read it, or null when nothing asks. */
+function confirmOf(control) {
+  const button = control.kind === 'form' ? control.page.defaultButton(control.el) : null;
+  const submitter = button && !isHidden(button) ? { el: button } : null;
+  return predict({ do: control.verbs[0] ?? 'set', control, submitter }).cover?.shown ?? null;
+}
+
+/** An option as a person is shown it: its label, and its value as well when the two differ. */
+const choiceText = (label, value) => label && label !== value ? `${label} (${value})` : value;
+
+/** What a `set` was asked to write. For a choice it is the options that were found, because an agent can word them its own way. */
+function wantedOf({ control, plan, value }) {
+  if (!plan || control.kind !== 'choice') return value;
+  const texts = [plan.wanted].flat().map(el => choiceText(isRadio(el) ? elementLabel(el) : clean(el.label), el.value));
+  return Array.isArray(plan.wanted) ? texts : texts[0];
+}
+
 /** The client's own words for a step, for a mark that has none (§10.3). Read now, because the page will change. */
-function plainWords({ do: verb, control, value }) {
+function plainWords(step) {
+  const { do: verb, control } = step;
+  const value = wantedOf(step);
   if (verb !== 'set' || control.secret || value === undefined) return plainSentence(control, verb);
-  const to = Array.isArray(value) ? value.map(quote).join(', ') : typeof value === 'string' ? quote(value)
+  const to = Array.isArray(value) ? value.map(quote).join(', ') || 'nothing' : typeof value === 'string' ? quote(value)
     : value ? 'on' : 'off';
   return `${plainSentence(control, verb).slice(0, -1)} to ${to}?`;
 }

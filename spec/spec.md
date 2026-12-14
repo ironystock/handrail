@@ -181,9 +181,9 @@ likely to be taken.
 | `limit` | `100` | the most controls a `snapshot` lists, and the most `values` an `act` returns |
 
 A value that is not a finite number greater than 0 counts as the default. These numbers are provisional until they have
-been measured. So are the 50 steps of one call and the lengths of its strings (§7.3), the second in which a late request
-is still linked (§9.1), the 20 waiting calls and the 50 ms between pauses (§10.5), and the 2048 bytes of a server's
-answer (§15.2).
+been measured. So are the 50 steps of one call, the lengths of its strings and the 1,000 values of a `set` (§7.3), the
+second in which a late request is still linked (§9.1), the 500 ms between questions (§10.3), the 20 waiting calls and the
+50 ms between pauses (§10.5), and the 2048 bytes of a server's answer (§15.2).
 
 ### 4.5 The JavaScript API
 
@@ -540,7 +540,8 @@ It returns `{ controls, total, next }`, where `next` is the `from` value for the
   a getter, a proxy or a `toString` that throws, gives `bad-call`. It MUST NOT make `snapshot`, `query`, `act` or `call`
   throw.
 - A string of more than 1,000 characters fails as `bad-call`, before any step runs. The `value` of a `set` may have
-  10,000, and a longer one fails as `invalid`. Otherwise one call could freeze the page.
+  10,000, and a longer one fails as `invalid`. So does a list of more than 1,000 values. Otherwise one call could freeze
+  the page.
 - Steps run in order, and the client MUST stop at the first failure.
 - The client MUST NOT try to undo earlier steps.
 
@@ -591,7 +592,8 @@ then dispatches a bubbling `input` event and a bubbling `change` event. On a che
 - When a request that a `set` caused is held (§10.3), the client MUST put the old value back as soon as the `set`'s
   events have been dispatched, or at once if they already have, and the new one again on approval, both without
   events. Otherwise a poll or the person's own request would send the unapproved value. It does either only while the
-  field still holds what the client last put there, so it never overwrites the person's typing.
+  field still holds what the client last put there, so it never overwrites the person's typing. The old choice of a radio
+  group can be a button that isn't listed, such as a hidden one.
 - When such a request is approved, the client MUST cancel, in `htmx_before_request`, an `every` request of the same
   owner that was configured during the hold and is still queued. It carries the old value and would undo the approved
   one. The owner's next poll sends the current value.
@@ -672,15 +674,18 @@ client MUST link a context to a step when any of these holds:
 5. Its owner is covered by a confirm mark or has an `hx-confirm` (§10.3), and it starts between a step's dispatch and
    1 second after that step ended. The client MUST link it as a follow-up unless it can show that the request is a
    person's, a timer's or a history restore. This catches a page script that makes the owner act after its own `await`
-   or timer. The second is provisional.
+   or timer. The second is provisional. The client MUST let go of what it knows of the page as a step ends, and of the
+   step itself after that second, unless one of its requests still runs.
 
 Rules 3 and 4 leave out what a person or the page started:
 
-- a request whose source event is a trusted device event (pointer, mouse, click, key or touch), or that starts while
-  such an event is still being dispatched, such as a click that a page script relays. The client tells from the
-  recorded event's `eventPhase`, which is 0 once dispatch is over;
-- a request whose source event is a trusted `submit` or `input` that the browser dispatched with no script running, or
-  a `change` that is known to be a person's (see below);
+- a request whose source event is a trusted device event (pointer, mouse, click, wheel, drag and drop, key or touch), or
+  that starts while such an event is still being dispatched, such as a click or a drop that a page script relays. The
+  client tells from the recorded event's `eventPhase`, which is 0 once dispatch is over. What starts while a move or a
+  hover is being dispatched isn't left out, because the browser also sends those when the page changes under a pointer
+  at rest;
+- the same for a trusted `submit`, `input`, `beforeinput`, `search`, `copy`, `cut`, `paste` or composition event that the
+  browser dispatched with no script running, and for a `change` that is known to be a person's (see below);
 - `every` and `intersect`;
 - a history restore, which has the header `HX-History-Restore-Request` (htmx.js:1660).
 
@@ -690,9 +695,10 @@ fails the test. This keeps a person's Save or live search from being taken for t
 §21.1).
 
 Being trusted is not by itself proof of a person. A browser marks `submit`, `input`, `change`, `cancel`, `close` and
-`toggle` as trusted even when a script's `click()` caused them. The client MUST NOT apply the microtask test to
-`change`, `close` or `toggle`: the browser can fire those later, with no script running, because of something a script
-did. The window of an event stream closes when its headers arrive, because it could stay open for minutes.
+`toggle` as trusted even when a script's `click()` caused them, and `cut` and `copy` when its `execCommand()` did. The
+client MUST NOT apply the microtask test to `change`, `close` or `toggle`: the browser can fire those later, with no
+script running, because of something a script did. The window of an event stream closes when its headers arrive, because
+it could stay open for minutes.
 
 A `change` is known to be a person's in one case only: it is trusted, it is on a checkbox, radio button or `<select>`,
 and it comes right after an `input` on the same element that passed the microtask test. A text field sends its `change`
@@ -839,8 +845,9 @@ The client takes the first row that applies to a request.
 A step navigates when a native link or form takes its default action, or when a linked response has `HX-Redirect` or
 `HX-Refresh` (htmx.js:654-661).
 
-- The client MUST resolve the call at once with `navigating` set to the URL. Queued calls then fail as `aborted`, so
-  they can't replace the navigation with another.
+- The client MUST resolve the call at once with `navigating` set to the URL, without its query string and fragment. When
+  the control, the link, the form or the request's owner is under a secret mark, it is the origin alone (§10.2). Queued
+  calls then fail as `aborted`, so they can't replace the navigation with another.
 - The document may come back from the back/forward cache with its promises alive. On a `pageshow` whose `persisted` is
   true, the client MUST empty its queue, abort pending questions, drop held requests, and settle every call that
   hadn't ended as `aborted`. Requests already sent stay linked, as late ones (§9.1).
@@ -891,6 +898,10 @@ starting with `cc-`.
 - In such a request, an entry (§10.3) that comes from no field, such as one from `hx-vals`, keeps its name, and its value
   is `[secret]`. `allow` and the confirm handler get it like that too, so a person approves it without seeing it. An
   agent isn't given entries at all.
+- In any other request, an entry is withheld when it has the name of a secret field, or when it comes from no field and
+  its value is a secret field's, because a script can copy one. One that the page itself wrote, in the address or in
+  `hx-vals`, is shown even if its value equals a secret's. Otherwise an agent could hide a total from the person by typing
+  the same number into a secret field.
 - When the words of a confirm stand under a secret mark, an agent gets the client's own sentence instead, in `confirm`
   (§5.6) and in `waitingFor` (§7.1), because the page's words can hold the secret. `allow` and the person get the page's.
 - Text inside a secret region is left out of labels, rows, sections and messages.
@@ -912,12 +923,17 @@ wasn't judged. What it can't see is listed under "What confirm doesn't cover".
 
 A **mark** is `hx-handrail:confirm`, and where it stands decides what it covers:
 
-- on a control, that control, the action it takes, and every primary request of a step that names it;
-- on a form, submitting it, the requests the form owns, and the requests its buttons own, but not those its fields
-  own. Validating a field as it is filled in doesn't ask "Send payment?". Anything in the form that is pressed is one of
-  its buttons, such as an element with `role="button"` or an `<a>` without `href`;
+- on a control, that control and the action it takes. A submit button's counts also when the step names its form;
+- on a form, submitting it, the requests the form owns, and what its buttons and links do, but not the requests its fields
+  own. Validating a field as it is filled in doesn't ask "Send payment?". Anything in the form that is pressed is
+  one of its buttons, such as an element with `role="button"` or an `<a>` without `href`. A `<details>` in it counts as
+  one for the requests that opening it makes;
 - on any other container, every request owned by an element inside it, and every native action of one except
-  `set`, `open` and `close`.
+  `set`, `open` and `close`. A container around only a form's submit button covers submitting by that button.
+
+**A mark that covers the control of a step covers every primary request that the step makes**, whoever owns it, and also
+one that a page script makes with `htmx.ajax()`. For a `set` only a mark on the field itself reaches that far. Any other
+covers what is owned inside it.
 
 From those:
 
@@ -928,10 +944,13 @@ From those:
 - A **direct action** is one htmx won't hold: a native link, form, button or field, an owner's `js:` code, or an
   `hx-ws:send` message. It has a confirm when a mark covers it. For a native `set`, `open` or `close`, only a mark on
   the control itself counts. For `js:` code, an `hx-confirm` counts as well, although htmx runs the code without asking
-  it (htmx.js:518-522).
+  it (htmx.js:518-522). It also counts where the browser may act as well as htmx ("Both ways" below), but not on a link or
+  form that htmx hasn't wired up.
 - The sentence is the nearest covering mark's: the control's or submitter's, then the owner's or form's, then a
   container's. The `hx-confirm` text follows if there is one and it differs. Where the mark is empty, or
   `hx-confirm` is `js:` code, the client writes the sentence, such as `Press "Remove" for "Sam Example"?`.
+- In a radio group the mark on the chosen button comes first. If only another button has one, the client still asks, but
+  in its own words, because the mark's are about the other choice.
 - One approval covers one direct action or one request, once. The client MUST NOT reuse it for another, even one with
   the same sentence.
 
@@ -959,13 +978,16 @@ returns a promise of `true` or `false`.
   `null` where it has none. `request.origin` is present when it isn't the page's own. `submitter`, `request` and
   `entries` are absent when there is none.
 - `setByAgent` marks a field that an agent has set, in this call or an earlier one. It lasts as long as the document, or
-  until a person's own input in that field or a reset of its form.
+  until a person's own input in that field or a reset of its form. A reset counts as it happens, so a field set after it
+  keeps the mark, and one that a listener cancels doesn't count.
 - `value` is present when the question is about a `set` that is a direct action. It is what the agent asked to write, or
-  `"[secret]"`. Nothing is being sent, so no entry shows it. A question about a held request has no `value`.
+  `"[secret]"`. For a choice it is the option that was found, worded like an entry, because an agent's `+50 %` can match
+  `-50%` (§6.2). Nothing is being sent, so no entry shows it. A question about a held request has no `value`.
 - **An unticked checkbox sends nothing, so it isn't among the entries, even if the agent has just unticked it.** Where
   that matters and the checkbox makes no request of its own, authors SHOULD mark the checkbox itself. Its own question
   then has the `value` `false`.
-- For a `<select>`, an entry shows the chosen option's label, and its value as well when the two differ.
+- For a `<select>`, an entry shows the chosen option's label, and its value as well when the two differ. A multiple select
+  that an agent has emptied sends nothing, but the client MUST add an entry for it, with the value `""`.
 - An entry gets its label only from a field that is sent. A disabled field, or another one that isn't sent, MUST NOT lend
   its label to it.
 - In a question the client MUST quote a row's name as it quotes a label, and MUST remove characters that are invisible
@@ -978,7 +1000,8 @@ returns a promise of `true` or `false`.
   payment?" means little without the amount the agent typed.
 - Authors MUST put the confirm UI in an `hx-handrail:hidden` region, SHOULD make it modal, and SHOULD act only on
   clicks whose `isTrusted` is true. A `submit` event won't do, because it is trusted even when a script clicked the
-  button.
+  button. They SHOULD ignore a click that approves in the first 500 ms that the UI is open, because it can be the end of a
+  double-click meant for something else.
 - Anything other than `true` fails as `declined`. No answer within `confirmTimeout` aborts the handler's `signal` and
   fails as `needs-person`. A later answer is ignored.
 - After a person declines, the client MUST fail any step with the same control (by fingerprint), verb and value as
@@ -990,7 +1013,8 @@ returns a promise of `true` or `false`.
   dispatches anything.
 - The client MUST NOT let `window.confirm` run for a linked request. It blocks the page, and a browser agent may be
   able to answer it (inference; not tested).
-- The client asks one question at a time.
+- The client asks one question at a time, and MUST open the next one no sooner than 500 ms after the last one ended.
+  Otherwise a double-click on one could answer both.
 
 #### Asking about an htmx request: hold the real one
 
@@ -1046,9 +1070,10 @@ marked and no likely owner is the control itself or its form. The approval cover
 request that follows from it is held and asked about on its own.
 
 - After the answer the client MUST check, with nothing able to run between the check and the dispatch, that the
-  control is connected or its ref moves (§5.5), that its fingerprint and sentence are the same, that the submitter's
-  fingerprint, value, `formaction` and `formmethod` are the same, and that the form's entries are the same. Any
-  difference voids the approval, and the step fails as `changed`.
+  control is connected or its ref moves (§5.5), and that everything the person was shown is the same: the sentence, the
+  control with its row and section, the submitter, the `value`, the request and every entry. So must be what they weren't
+  shown: the fingerprints, the full URL, the submitter's value, `formaction` and `formmethod`, and the entries as they will
+  be sent. Any difference voids the approval, and the step fails as `changed`.
 - **Both ways.** A link or a submitter can go to the server natively although htmx also takes the event. So the client
   asks before dispatch as well when the owner's trigger has `once` or `passive`, or when its listener isn't on the
   link, the submitter or its form. A spent `once` listener is gone (htmx.js:771-773), a passive one can't stop the
@@ -1058,6 +1083,7 @@ request that follows from it is held and asked about on its own.
 - **Backstop.** The client MUST guard every dispatch. When the step causes a native submit or follows a link natively,
   the client lets it through only in two cases. Either it is the one that was judged and passed: the same form, submitter
   or link, with the same method and URL. Or no `allow` is set and no confirm mark covers that form, submitter or link.
+  What `allow` alone has permitted MUST NOT let through one that a mark covers.
   Otherwise the client prevents it, drops any request being held, and the step fails as `needs-person`. The `outcome` is
   `not-done` unless something else was sent.
 - The client MUST also prevent a click that the step causes on another control, if a confirm mark covers that control and
@@ -1725,7 +1751,8 @@ parts of the design:
 - how dropped and cancelled requests look (§9.4), and the merged header (§12);
 - which events are trusted, `eventPhase`, and when state changes show (§9.1);
 - telling a person's event from a script's by whether a microtask runs between two `window` listeners (§9.1). It held
-  for `submit` and `input` in every case tried, so §9.1 uses it for those two. It failed for `change`: when a script
+  for `submit` and `input` in every case tried, so §9.1 uses it for those two, and since 2026-12-14 for the others that
+  it names. It failed for `change`: when a script
   hides or disables a field that a person had edited, the browser fires a late `change` that looks like the person's,
   even if it carries a value a script wrote;
 - that a page returns from the back/forward cache with promises alive (§9.6);

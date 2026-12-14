@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, sent } from './helpers.mjs';
-import { act, assertOk, codeOf, settled } from './acting.mjs';
+import { act, answer, assertOk, begin, codeOf, openAsking, question, result, settled } from './acting.mjs';
 
 const EVENTS = `window.seen = [];
   for (const type of ['input', 'change', 'click', 'focusin']) addEventListener(type, e => seen.push(type + ':' + (e.target.id || e.target.localName)), true);`;
@@ -151,4 +151,28 @@ test('§9.4 a page script that calls checkValidity() doesn\'t make a set invalid
   });
   assertOk(await set(page, 'Email', 'half'));
   assert.deepEqual(sent(), []);
+});
+
+test('§8.2 a declined radio set gives back the choice there was, also one that an agent can\'t see', async t => {
+  const radio = (value, more) => `<label><input type="radio" name="plan" value="${value}" ${more}>${value}</label>`;
+  for (const hide of ['hx-handrail:hidden', 'hidden']) {
+    const page = await openAsking(t, `<form><fieldset><legend>Plan</legend><div ${hide}>${radio('ent', 'checked')}</div>${radio('free', 'hx-post="/plan" hx-swap="none" hx-handrail:confirm="Changes it."')}</fieldset><input type="radio" aria-label="Nameless" checked><fieldset><legend>Extra</legend><input type="radio" aria-label="Other" hx-post="/plan" hx-swap="none" hx-handrail:confirm></fieldset></form>
+      <form>${radio('ent', '')}</form><input type="radio" name="plan" aria-label="Alone" checked>`);
+    const chosen = () => page.evaluate(() => [...document.querySelectorAll('input')].map(one => one.checked));
+    await begin(page, { do: 'set', label: 'Extra', value: 'Other' });
+    await question(page);
+    await answer(page, true);
+    await result(page);
+    const before = await chosen();
+    assert.deepEqual(before, [true, false, true, true, false, true], 'radio buttons without a name aren\'t a group');
+    for (const yes of [false, true]) {
+      await page.keyboard.press('Shift');
+      await begin(page, { do: 'set', label: 'Plan', value: 'free' });
+      await question(page, yes ? 3 : 2);
+      assert.deepEqual(await chosen(), before, hide);
+      await answer(page, yes);
+      await result(page);
+      assert.deepEqual(await chosen(), yes ? [false, true, true, true, false, true] : before, hide);
+    }
+  }
 });

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, snapshot } from './helpers.mjs';
-import { act, answer, assertOk, begin, codeOf, openAsking, question, result, settled } from './acting.mjs';
+import { act, answer, assertOk, begin, codeOf, openAsking, question, ready, result, settled } from './acting.mjs';
 
 const FORM = `<form id="f" hx-post="/pay" hx-swap="none" hx-handrail:confirm="Pay?"><input id="a" name="amount" value="5" aria-label="Amount">
   <label><input type="checkbox" id="c" name="gift" value="yes"> Gift</label><select id="s" name="plan" aria-label="Plan"><option>free</option><option>paid</option></select>
@@ -100,4 +100,52 @@ test('§8.2 a secret select can still be set, and always sends', async t => {
   const page = await open(t, '<select name="k" aria-label="Kind" hx-handrail:secret hx-post="/x"><option>a</option><option>b</option></select>');
   for (const value of ['b', 'b']) assertOk(await act(page, { do: 'set', label: 'Kind', value }));
   assert.deepEqual(await settled(page), ['POST /x k=b', 'POST /x k=b']);
+});
+
+test('§10.3 a reset forgets what an agent set before it, and nothing that it sets after', async t => {
+  asks = 0;
+  const form = FORM.replace('<button>', '<button type="reset">Clear</button><button>');
+  const clear = { do: 'press', label: 'Clear' };
+  let page = await openAsking(t, form);
+  assertOk(await act(page, SETS[0], SETS[2], clear, SETS[0]));
+  assert.deepEqual(await marked(page), ['amount'], 'in one call');
+  await page.evaluate(() => { f.dispatchEvent(new Event('reset', { bubbles: true })); });
+  assert.deepEqual(await marked(page), ['amount'], 'an event that resets nothing');
+  asks = 0;
+  page = await openAsking(t, form, { scripts: ready('f.addEventListener("reset", e => e.preventDefault());') });
+  assertOk(await act(page, SETS[0], clear));
+  assert.deepEqual(await marked(page), ['amount'], 'a reset that the page cancels');
+  asks = 0;
+  page = await openAsking(t, `<button id="go" type="button" hx-post="/x" hx-swap="none">Go</button>${form}`, { scripts: ready('document.addEventListener("htmx:finally:request", e => { if (e.target === go) f.reset(); });') });
+  assertOk(await act(page, SETS[2], { do: 'press', label: 'Go' }, SETS[0]));
+  assert.deepEqual(await marked(page), ['amount'], 'a script\'s reset as the answer comes');
+});
+
+test('§9.6, §10.2 under a secret mark, navigating is the origin alone', async t => {
+  const CODE = '/invite/TOKEN-123';
+  const leave = { status: 204, body: '' };
+  const cases = [
+    [`<div hx-handrail:secret><a aria-label="Go" href="${CODE}">x</a></div>`, ''],
+    [`<form hx-handrail:secret aria-label="F" action="${CODE}" method="post"><button aria-label="Go">x</button></form>`, ''],
+    ['<div hx-handrail:secret><button aria-label="Go" hx-post="/x" hx-swap="none">x</button></div>', ''],
+    [`<a href="${CODE}">Go</a>`, CODE]
+  ];
+  for (const [html, path] of cases) {
+    const page = await open(t, html, { routes: { [CODE]: leave, '/x': { headers: { 'HX-Redirect': CODE } } } });
+    const origin = new URL(page.url()).origin;
+    const ref = (await snapshot(page)).controls.at(-1).ref;
+    const done = await act(page, { do: html.includes('<a') ? 'follow' : 'press', ref });
+    assert.equal(done.navigating, origin + path, html);
+  }
+});
+
+test('§10.2, §10.3 what hx-vals or the address adds is shown, also when it equals a secret', async t => {
+  const page = await openAsking(t, `<form hx-post="/pay?fee=9999" hx-swap="none" hx-vals='js:{total: document.querySelector("#qty").value, cvv: "8"}' hx-handrail:confirm="Pays.">
+    <input id="qty" value="5" aria-label="Amount"><input name="cvc" autocomplete="cc-csc" aria-label="Code"><input name="pin" type="password" aria-label="Pin" value="1"><button>Pay</button></form><input name="cvv" type="password" aria-label="Back">`);
+  await begin(page, SETS[0], { do: 'set', label: 'Code', value: '9999' }, { do: 'press', label: 'Pay' });
+  assert.deepEqual((await question(page)).entries, [{ label: null, name: 'fee', value: '9999' }, { label: 'Code', name: 'cvc', value: '[secret]', setByAgent: true },
+    { label: 'Pin', name: 'pin', value: '[secret]' }, { label: null, name: 'total', value: '9999' },
+    { label: null, name: 'cvv', value: '[secret]' }], 'but one with a secret field\'s name stays secret');
+  await answer(page, false);
+  await result(page);
 });

@@ -5,21 +5,24 @@ let dispatching = null;
 
 /** event -> { step, followUp } for the events a step caused. They last as long as the event does. */
 const causes = new WeakMap();
-/** Trusted `submit`, `input` and `formdata` events that the browser dispatched with no script running: a person's own. */
+/** Trusted events of these names that the browser dispatched with no script running: a person's own. */
 const unprompted = new WeakSet();
-const UNPROMPTED = ['submit', 'input', 'formdata'];
+const UNPROMPTED = ['submit', 'input', 'formdata', 'beforeinput', 'search', 'copy', 'cut', 'paste', 'compositionstart',
+  'compositionupdate', 'compositionend'];
 /** The checkbox, radio button or select that a person has just changed. Its `change` follows in the same task. */
 let changedByPerson = null;
 /** Every event that noteEvent has had. */
 const noted = new WeakSet();
-/** Events that may still be being dispatched: a person's device events, and those a step caused. */
+/** Events that may still be being dispatched: a person's own, and those a step caused. */
 const deviceEvents = new Set();
 const causedEvents = new Set();
 
-// Every name that the client itself needs to hear. Trigger names are added as htmx meets them.
-const BASE_NAMES = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
-  'keydown', 'keyup', 'keypress', 'touchstart', 'touchend', 'submit', 'reset', 'formdata', 'input', 'change',
-  'invalid', 'beforetoggle', 'toggle', 'close', 'cancel'];
+// Every name that the client itself needs to hear. Trigger names are added as htmx meets them. Moves and hovers aren't here,
+// because the browser also sends those by itself when the page changes under a pointer that is at rest.
+const BASE_NAMES = ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick',
+  'contextmenu', 'wheel', 'keydown', 'keyup', 'keypress', 'touchstart', 'touchmove', 'touchend', 'touchcancel',
+  'dragstart', 'drag', 'dragenter', 'dragover', 'dragleave', 'drop', 'dragend', ...UNPROMPTED,
+  'reset', 'change', 'invalid', 'beforetoggle', 'toggle', 'close', 'cancel'];
 const heard = new Set();
 /** Those that an element of htmx's is triggered by. */
 const triggerNames = new Set();
@@ -38,7 +41,8 @@ function hear(name) {
       if (name === 'input') noteTyped(event);
     });
   }, true);
-  window.addEventListener(name, noteEvent, true);
+  // Only 77-guard.js stops anything here, and a listener that might would slow down scrolling.
+  window.addEventListener(name, noteEvent, { capture: true, passive: !['click', 'submit'].includes(name) });
 }
 
 /** A person has put something into a field themselves. */
@@ -66,6 +70,9 @@ function hearTriggers(root) {
 const isDeviceEvent = event => event.isTrusted && (event instanceof MouseEvent || event instanceof KeyboardEvent
   || (typeof TouchEvent === 'function' && event instanceof TouchEvent));
 
+/** A person did this, as far as the event itself shows. */
+const isPersonal = event => isDeviceEvent(event) || unprompted.has(event);
+
 /** Those of a set of events that are still being dispatched. eventPhase is 0 once dispatch is over. */
 function stillRunning(events) {
   for (const event of events) if (event.eventPhase === 0) events.delete(event);
@@ -75,7 +82,7 @@ function stillRunning(events) {
 /** A person or the page itself started this, so the follow-up rules don't apply (§9.1). */
 function isTheirs(event) {
   if (event instanceof Event) {
-    if (isDeviceEvent(event) || unprompted.has(event)) return true;
+    if (isPersonal(event)) return true;
     if (event.isTrusted && event.type === 'change' && event.target === changedByPerson) return true;
   }
   return stillRunning(deviceEvents).size > 0;
@@ -100,7 +107,7 @@ function causeOfEvent(event) {
     return { step: dispatching, followUp: false };
   }
   if (event.type === 'invalid') runningCall?.step?.events.push(event); // a trigger with a delay validates late
-  if (isDeviceEvent(event)) stillRunning(deviceEvents).add(event);
+  if (isPersonal(event)) stillRunning(deviceEvents).add(event);
   return expectedCause(event) ?? runningCause(event) ?? windowCause(event);
 }
 
@@ -118,7 +125,6 @@ const recentSteps = new Set();
 /** Rule 5: the step that could be behind this, unless it is shown to be a person's. Only for what a mark covers. */
 function lateCause(event) {
   if (isTheirs(event) || isSent(event, 'every')) return null;
-  for (const step of recentSteps) if (performance.now() - (step.endedAt ?? Infinity) > LATE_MS) recentSteps.delete(step);
   const recent = [...recentSteps];
   const step = recent.findLast(({ call }) => call.via === 'webmcp') ?? recent.at(-1);
   return step ? { step, followUp: true } : null;

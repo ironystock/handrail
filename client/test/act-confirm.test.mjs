@@ -180,7 +180,7 @@ test('§5.6, §10.3 what is described with a confirm is asked about, whoever own
   }
 });
 
-test('§10.3 … also when a script of the step clicks it, and a form\'s mark still doesn\'t cover its links and fields', async t => {
+test('§10.3 … also when a script of the step clicks it, and a form\'s mark covers its links but still not its fields', async t => {
   const PAY = 'hx-post="/pay" hx-swap="none"';
   const clicked = async html => {
     const page = await open(t, `<button type="button" id="go">Go</button>${html}`, { scripts: { ...NO, ...ready('htmx.handrail.use({ confirm: window.no }); go.onclick = () => x.click();') }, routes: { '/leave': 'left' } });
@@ -189,7 +189,7 @@ test('§10.3 … also when a script of the step clicks it, and a form\'s mark st
   assert.deepEqual(await clicked(`<form hx-handrail:confirm="Sure?"><a id="x" role="button" ${PAY}>X</a></form>`), ['declined/not-done', ['Sure?'], []]);
   // Nothing would ask about the request of this one, so the click is stopped.
   assert.deepEqual(await clicked(`<form id="f" hx-handrail:confirm="Sure?"></form><button type="button" form="f"><span id="x" role="button" ${PAY}>X</span></button>`), ['needs-person/not-done', [], []]);
-  assert.deepEqual(await clicked(`<form hx-handrail:confirm="Sure?"><a id="x" href="/leave" ${PAY}>X</a></form>`), ['ok', [], ['POST /pay']]);
+  assert.deepEqual(await clicked(`<form hx-handrail:confirm="Sure?"><a id="x" href="/leave" ${PAY}>X</a></form>`), ['declined/not-done', ['Sure?'], []]);
   const section = inner => `<section hx-handrail:confirm="Sure?">${inner}</section>`;
   const asked = async (html, step, yes, options) => {
     const page = await open(t, html, { scripts: NO, ...options });
@@ -201,7 +201,7 @@ test('§10.3 … also when a script of the step clicks it, and a form\'s mark st
   assert.deepEqual(await asked(`<form ${PAY} hx-trigger="change">${section('<label>Name <input name="n" hx-post="/check" hx-swap="none"></label>')}</form>`, { do: 'set', label: 'Name', value: 'x' }, false),
     [['Sure?'], ['POST /pay n=x']], 'a set makes only the field\'s own request');
   assert.deepEqual(await asked(`${section(`<button id="b" type="button" ${PAY}>Go</button>`)}<p hx-post="/other" hx-swap="none" hx-trigger="click from:#b"></p>`, go, false),
-    [['Sure?'], ['POST /other']], 'what another element makes of the press isn\'t in the container');
+    [['Sure?', 'Sure?'], []], 'the mark covers the button, so also what another element makes of the press');
   let count = 0;
   assert.deepEqual(await asked(`<form ${PAY} hx-trigger="click, more from:body">${section('<button type="button">Go</button>')}</form>`, go, true,
     { routes: { '/pay': () => ({ headers: count++ ? {} : { 'HX-Trigger': 'more' } }) } }), [['Sure?'], ['POST /pay', 'POST /pay']], 'and neither is a request that follows');

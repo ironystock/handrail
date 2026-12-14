@@ -63,8 +63,10 @@
   };
 
   // The confirm handler (spec §10.3). It answers true only for a click by a
-  // person on Approve. Escape, Decline and closing the dialog any other way all
-  // decline. Focus starts on Decline, so a stray Enter can't approve.
+  // person on Approve, and not in the dialog's first half second, when it could
+  // be the end of a double-click meant for something else. Escape, Decline and
+  // closing the dialog any other way all decline. Focus starts on Decline, so a
+  // stray Enter can't approve.
   const showConfirm = (ask, { signal }) => new Promise((resolve) => {
     const dialog = byId('confirm');
     if (signal.aborted || dialog.open) {
@@ -77,13 +79,14 @@
       if (dialog.open) dialog.close();
       resolve(answer);
     };
-    const onTrustedClick = (id, answer) => byId(id).addEventListener('click', (event) => {
-      if (event.isTrusted) finish(answer);
+    const opened = performance.now();
+    const onTrustedClick = (id, answer, after) => byId(id).addEventListener('click', (event) => {
+      if (event.isTrusted && event.timeStamp - opened >= after) finish(answer);
     }, { signal: done.signal });
 
     fill(ask);
-    onTrustedClick('confirm-yes', true);
-    onTrustedClick('confirm-no', false);
+    onTrustedClick('confirm-yes', true, 500);
+    onTrustedClick('confirm-no', false, 0);
     // The browser sends close later, so it can arrive when the next question is
     // already open. That one is not about this question.
     dialog.addEventListener('close', () => {

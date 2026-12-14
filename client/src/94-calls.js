@@ -3,6 +3,7 @@
 const STEPS_MAX = 50;
 const WAITING_MAX = 20;
 const VALUE_MAX = 10000;
+const VALUES_MAX = 1000;
 /** How long the steps of calls may run on, in ms, before the page gets a turn (§10.5). */
 const BUSY_MAX = 50;
 let busySince = 0;
@@ -28,9 +29,9 @@ function shapeProblem(input) {
   for (const [i, step] of steps.entries()) {
     const text = stepProblem(step);
     if (text) return { text: `Step ${i + 1}: ${text}`, step: i + 1 };
-    if (step.do === 'set' && [step.value].flat().some(one => one.length > VALUE_MAX)) {
-      return { code: 'invalid', text: `Step ${i + 1}: value has more than ${VALUE_MAX} characters.`, step: i + 1 };
-    }
+    const values = step.do === 'set' ? [step.value].flat() : [];
+    const over = values.length > VALUES_MAX ? `${VALUES_MAX} entries` : values.some(one => one.length > VALUE_MAX) ? `${VALUE_MAX} characters` : null;
+    if (over) return { code: 'invalid', text: `Step ${i + 1}: value has more than ${over}.`, step: i + 1 };
   }
   return null;
 }
@@ -120,9 +121,9 @@ function startAfresh() {
 onStart(() => window.addEventListener('pageshow', event => { if (event.persisted) startAfresh(); }));
 
 /** The document is being replaced. A queued call must not start something that would replace the navigation (§9.6). */
-function leave(url) {
+function leave(url, isPrivate) {
   for (const call of [...waitingCalls]) abortCall(call);
-  if (runningCall) stopCall(runningCall, { navigating: url.href.split(/[?#]/)[0] });
+  if (runningCall) stopCall(runningCall, { navigating: isPrivate ? url.origin : url.href.split(/[?#]/)[0] });
 }
 
 async function runNext() {
@@ -139,6 +140,7 @@ async function runNext() {
       appeared: [], gone: [], values: [], messages: [], url: pageUrl() };
   }
   runningCall = null;
+  call.before = null; // late requests still refer to the call
   announceAct(call, result);
   call.settle(result);
   runNext();
@@ -185,7 +187,13 @@ function endStep(step, error) {
   const { call } = step;
   step.clock.stop();
   step.over = true;
-  step.endedAt = performance.now();
+  if (step.isDispatched) setTimeout(() => recentSteps.delete(step), LATE_MS);
+  // What a late request still needs. The rest is the whole page as it was.
+  if (step.control) {
+    const { el, els, acted } = step.control;
+    step.control = { el, els, acted: acted && { el: acted.el } };
+    step.submitter &&= { el: step.submitter.el };
+  }
   if (error) step.closed ??= 'aborted';
   if (step.form) call.forms.push(step.form);
   if (step.isDispatched || (step.do === 'expect' && !error)) call.results.push(stepEntry(step));

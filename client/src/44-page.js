@@ -21,6 +21,7 @@ function makePage(modal = null) {
   const page = { rows: new Map(), hiddenIn: new Map(), modal, all: [], listed: [] };
   lazy(page, 'headings', () => [...document.querySelectorAll(HEADING)]);
   lazy(page, 'defaults', readDefaultButtons);
+  lazy(page, 'far', farHearers);
   lazy(page, 'prints', countPrints);
   page.defaultButton = form => page.defaults.get(form) ?? null;
   page.controlOf = el => page.all.find(control => control.els.includes(el))
