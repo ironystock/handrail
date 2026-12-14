@@ -38,6 +38,9 @@ function kindOf(el) {
   return ROLES.includes(role) ? `role-${role}` : null;
 }
 
+/** A field, as opposed to a button. A mark on its form doesn't cover its own requests. */
+const isField = el => el.matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
+
 function inputKind(type) {
   switch (type) {
     case 'hidden': return null;

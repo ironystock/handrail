@@ -42,6 +42,8 @@ function planSet(control, value) {
   if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) {
     return fail('disabled', `${name} is read-only. Look for what makes it editable.`);
   }
+  // Setting one that is right already would look different from setting one that isn't.
+  if (isSecretState(control)) return fail('needs-person', `${name} is secret, so only a person can set it. Ask them.`);
   const state = stateOf(control);
   const found = kind === 'text' ? planText(control, value) : kind === 'toggle' ? planToggle(control, value)
     : planChoice(control, value);
@@ -86,7 +88,7 @@ function planChoice(control, value) {
   if (typeof value !== 'string' && !(isMany && Array.isArray(value))) {
     return badValue(control, isMany ? 'a list of options' : 'one option, as a string');
   }
-  const options = optionsOf(control);
+  const options = optionsOf(control).filter(option => secret || !isSecretOption(option.el));
   const chosen = [];
   for (const words of [value].flat()) {
     const byLabel = options.filter(({ label }) => label !== '' && sameText(label, words));

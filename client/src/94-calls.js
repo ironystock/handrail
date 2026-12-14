@@ -1,6 +1,11 @@
 // 94-calls: the queue of calls, and act and call (§4.5, §7.3, §9.5, §9.6, §10.5).
 
 const STEPS_MAX = 50;
+const WAITING_MAX = 20;
+const VALUE_MAX = 10000;
+/** How long the steps of calls may run on, in ms, before the page gets a turn (§10.5). */
+const BUSY_MAX = 50;
+let busySince = 0;
 
 /** Calls that haven't begun, in order. One queue for the whole document. */
 const waitingCalls = [];
@@ -13,7 +18,7 @@ const NAMES = ['ref', 'label', 'row', 'section', 'kind'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const extraKey = (object, known) => Object.keys(object).find(key => !known.includes(key));
 
-/** What is wrong with a call's shape: { text, step? }, or null. Every step is checked before any runs (§7.3). */
+/** What is wrong with a call's shape: { text, step?, code? }, or null. Every step is checked before any runs (§7.3). */
 function shapeProblem(input) {
   if (!isObject(input)) return { text: 'The input must be an object with steps.' };
   const extra = extraKey(input, ['steps']);
@@ -24,6 +29,9 @@ function shapeProblem(input) {
   for (const [i, step] of steps.entries()) {
     const text = stepProblem(step);
     if (text) return { text: `Step ${i + 1}: ${text}`, step: i + 1 };
+    if (step.do === 'set' && [step.value].flat().some(one => one.length > VALUE_MAX)) {
+      return { code: 'invalid', text: `Step ${i + 1}: value has more than ${VALUE_MAX} characters.`, step: i + 1 };
+    }
   }
   return null;
 }
@@ -34,8 +42,8 @@ function stepProblem(step) {
   if (extra) return `${quote(extra)} is not something a step accepts.`;
   const { do: verb, ref, label, value, state } = step;
   if (!VERB_NAMES.includes(verb)) return `do must be one of ${VERB_NAMES.join(', ')}.`;
-  const wrong = NAMES.find(name => step[name] !== undefined && typeof step[name] !== 'string');
-  if (wrong) return `${wrong} must be a string.`;
+  const wrong = NAMES.find(name => step[name] !== undefined && (typeof step[name] !== 'string' || isLong(step[name])));
+  if (wrong) return `${wrong} must be a string of at most ${INPUT_MAX} characters.`;
   if (ref === undefined && label === undefined) return 'name the control with ref or label.';
   if (ref !== undefined && !REF.test(ref)) return `${quote(ref)} is not a ref. Use label to name a control by its text.`;
   if (ref !== undefined && NAMES.some(name => name !== 'ref' && step[name] !== undefined)) {
@@ -44,6 +52,7 @@ function stepProblem(step) {
   const isText = typeof value === 'string' || typeof value === 'boolean'
     || (Array.isArray(value) && value.every(one => typeof one === 'string'));
   if (value !== undefined && !isText) return 'value must be a string, true or false, or a list of strings.';
+  if (verb === 'expect' && [value].flat().some(isLong)) return `value has more than ${INPUT_MAX} characters.`;
   if (verb === 'set' && value === undefined) return 'set needs a value.';
   if (value !== undefined && !['set', 'expect'].includes(verb)) return `${verb} takes no value.`;
   if (state !== undefined && !STATES.includes(state)) return `state must be one of ${STATES.join(', ')}.`;
@@ -56,26 +65,29 @@ function stepProblem(step) {
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1).
  */
-function startCall(given, signal, via) {
+function startCall(given, options, via) {
   const call = { via, rules: { ...settings }, results: [], forms: [], setFields: new WeakSet(), setNames: new Set(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     call.settle = resolve;
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
-    let input;
-    try {
-      input = structuredClone(given); // so that nothing changes between the check and the use
-    } catch {
-      input = null;
-    }
+    const input = copyOf(given);
     const problem = shapeProblem(input);
-    if (problem) return refuse(fail('bad-call', problem.text).error, problem.step);
-    if (signal != null && !(signal instanceof AbortSignal)) return refuse(fail('bad-call', 'signal must be an AbortSignal.').error);
+    if (problem) return refuse(fail(problem.code ?? 'bad-call', problem.text).error, problem.step);
+    let signal = null;
+    try {
+      signal = options?.signal ?? null;
+      if (signal !== null) signal = AbortSignal.any([signal]); // throws for anything else
+    } catch {
+      return refuse(fail('bad-call', 'signal must be an AbortSignal.').error);
+    }
     if (signal?.aborted) return refuse(abortedError());
     if (isAsking()) return refuse(busy());
+    if (waitingCalls.length >= WAITING_MAX) return refuse(fail('busy', 'Too many calls are waiting. Wait for one to end, then try again.').error);
     call.steps = input.steps;
     signal?.addEventListener('abort', () => abortCall(call), { once: true });
     waitingCalls.push(call);
+    if (!runningCall) busySince = performance.now();
     runNext();
     return undefined;
   });
@@ -137,6 +149,12 @@ async function runNext() {
 async function runSteps(call) {
   for (const [i, spec] of call.steps.entries()) {
     const number = i + 1;
+    if (performance.now() - busySince > BUSY_MAX) {
+      const { port1, port2 } = new MessageChannel(); // not a timer, which a hidden tab slows down
+      await new Promise(done => { port1.onmessage = done; port2.postMessage(null); });
+      port1.close();
+      busySince = performance.now();
+    }
     if (call.stop?.aborted) return { error: { step: number, ...fail('aborted', 'The call was cancelled.').error } };
     if (call.stop) return { stopped: { step: number, reason: 'navigating' } };
     const step = makeStep(call, spec, number);
@@ -168,6 +186,7 @@ function endStep(step, error) {
   const { call } = step;
   step.clock.stop();
   step.over = true;
+  step.endedAt = performance.now();
   if (error) step.closed ??= 'aborted';
   if (step.form) call.forms.push(step.form);
   if (step.isDispatched || (step.do === 'expect' && !error)) call.results.push(stepEntry(step));

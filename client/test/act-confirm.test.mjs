@@ -139,7 +139,7 @@ test('§10.3 where a mark stands decides what it covers', async t => {
   assert.deepEqual(await covered('<form hx-post="/p"><button hx-handrail:confirm="Default.">Go</button></form>', press), ['Default.'], 'the submitter\'s mark');
   assert.deepEqual(await covered('<button hx-post="/p" hx-handrail:confirm="Mine." hx-confirm="Theirs?">Go</button>', press), ['Mine. Theirs?'], 'both sentences');
   assert.deepEqual(await covered('<button hx-post="/p" hx-confirm="">Go</button>', press), [], 'an empty hx-confirm asks nothing');
-  assert.deepEqual(await covered('<ul><li>Sam <button hx-post="/p" hx-handrail:confirm>Go</button></li></ul>', press), ['Press "Go" for Sam?'], 'an empty mark is still a mark');
+  assert.deepEqual(await covered('<ul><li>Sam <button hx-post="/p" hx-handrail:confirm>Go</button></li></ul>', press), ['Press "Go" for "Sam"?'], 'an empty mark is still a mark');
 });
 
 test('§10.3 a mark that a swap adds is read at the time', async t => {

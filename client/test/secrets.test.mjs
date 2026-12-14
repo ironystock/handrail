@@ -32,7 +32,7 @@ test('§10.2 what makes a field secret, and what it shows', async t => {
   assert.ok(!(await everything(page, ['pw', 'mark', 'area'])).includes(VALUE));
 });
 
-test('§5.6, §10.2 a secret field\'s problem is fixed text, though the browser and the page quote the value', async t => {
+test('§5.6, §10.2 a secret field has no invalid and no problem: the browser and the page quote the value there', async t => {
   const page = await open(t, `<input id="a" type="password" aria-label="a" value="${VALUE}">
     <input type="password" aria-label="b" value="${VALUE}" pattern="[0-9]+" title="b">
     <input type="password" aria-label="c" value="${VALUE}" aria-invalid="true" aria-describedby="m"><p id="m">${VALUE} is too short</p>`,
@@ -44,7 +44,7 @@ test('§5.6, §10.2 a secret field\'s problem is fixed text, though the browser 
   }, VALUE);
   assert.ok(message.includes(VALUE), 'the browser does quote it');
   const found = (await snapshot(page)).controls;
-  assert.deepEqual(found.map(c => [c.invalid, c.problem]), Array(3).fill([true, 'Not accepted.']));
+  assert.deepEqual(found.map(c => [c.invalid, c.problem]), Array(3).fill([undefined, undefined]));
 });
 
 test('§10.2 the text of a secret region is left out of labels, rows, sections, messages and paths', async t => {

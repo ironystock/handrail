@@ -8,7 +8,7 @@
  */
 const makeChange = ({ target, state, wanted }) => ({
   target, state, wanted, old: state.read(), now: wanted, holds: new Set(), approvals: new Set(), isDenied: false,
-  isOut: false, isWritten: false
+  isOut: false, isWritten: false, wasAgents: isAgents(target)
 });
 
 /** Set the field as a person would, with the events that follow. Gives an { error } or null. */
@@ -18,11 +18,10 @@ function writeField(step, plan) {
   const change = makeChange(plan);
   step.change = change;
   noteSet(step.call, control);
+  noteAgent(control);
   let error = null;
   if (target.type === 'checkbox' || target.type === 'radio') {
-    // A secret that is already right must look the same as one that isn't, and a click would turn a checkbox off.
-    if (control.secret && sameState(state.read(), wanted)) sendFieldEvents(target);
-    else target.click();
+    target.click();
     if (!sameState(state.read(), wanted) && step.events.some(event => event.type === 'click' && event.defaultPrevented)) {
       error = fail('refused', `The page didn't let ${nameOf(control)} change.`);
     }
@@ -78,9 +77,11 @@ const changeOf = ({ step, followUp }) => followUp ? null : step.change;
 function settleField(change) {
   if (!change.isWritten) return;
   const shouldBeOut = change.holds.size > 0 || (change.isDenied && change.approvals.size === 0);
-  if (shouldBeOut === change.isOut) return;
-  const [from, to] = shouldBeOut ? [change.now, change.old] : [change.old, change.now];
-  if (!sameState(change.state.read(), from)) return;
-  change.state.write(to);
-  change.isOut = shouldBeOut;
+  if (shouldBeOut !== change.isOut) {
+    const [from, to] = shouldBeOut ? [change.now, change.old] : [change.old, change.now];
+    if (!sameState(change.state.read(), from)) return;
+    change.state.write(to);
+    change.isOut = shouldBeOut;
+  }
+  if (change.isOut && change.holds.size === 0 && !change.wasAgents) forgetAgent(change.target);
 }

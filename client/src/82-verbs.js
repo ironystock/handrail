@@ -5,15 +5,28 @@ function whyUnfit(step) {
   const { do: verb, control, submitter, value } = step;
   const unusable = whyUnusable(control) ?? (submitter && whyUnusable(submitter));
   if (unusable) return unusable;
-  if (verb === 'follow') return whyNoFollow(control);
+  if (verb === 'follow') return whyNoFollow(control, control.el);
+  if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
   step.plan = planSet(control, value);
   return step.plan.error ? step.plan : null;
 }
 
+/** A press does what the control that it activates would do, so it is refused what that one is (§8.1). */
+function whyNoPress(control) {
+  const { acted } = control;
+  const at = acted ?? control;
+  if (at.els.some(isSecret) && (at.kind === 'toggle' || isRadio(at.el))) {
+    return fail('needs-person', `${nameOf(control)} changes something secret. Ask the person to do it.`);
+  }
+  if (!acted) return null;
+  if (isHidden(acted.el)) return fail('unsupported', `${nameOf(control)} can't be pressed. An agent can do nothing with it.`);
+  if (isDisabled(acted.el)) return fail('disabled', `${nameOf(control)} is for something that is disabled.`);
+  return isLink(acted.el) ? whyNoFollow(control, acted.el) : null;
+}
+
 /** A new tab takes the agent out of this page, and so does anything that isn't a web address (§8.4). */
-function whyNoFollow(control) {
-  const { el } = control;
+function whyNoFollow(control, el) {
   const target = el.getAttribute('target') || document.querySelector('base[target]')?.getAttribute('target') || '_self';
   const refuse = why => fail('needs-person', `${nameOf(control)} ${why}. Ask the person to use it.`);
   if (target.toLowerCase() !== '_self') return refuse('opens in another tab or window');

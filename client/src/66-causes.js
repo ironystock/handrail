@@ -5,17 +5,24 @@ let dispatching = null;
 
 /** event -> { step, followUp } for the events a step caused. They last as long as the event does. */
 const causes = new WeakMap();
-/** Trusted `submit` and `input` events that the browser dispatched with no script running: a person's own. */
+/** Trusted `submit`, `input` and `formdata` events that the browser dispatched with no script running: a person's own. */
 const unprompted = new WeakSet();
+const UNPROMPTED = ['submit', 'input', 'formdata'];
+/** The checkbox, radio button or select that a person has just changed. Its `change` follows in the same task. */
+let changedByPerson = null;
+/** Every event that noteEvent has had. */
+const noted = new WeakSet();
 /** Events that may still be being dispatched: a person's device events, and those a step caused. */
 const deviceEvents = new Set();
 const causedEvents = new Set();
 
 // Every name that the client itself needs to hear. Trigger names are added as htmx meets them.
 const BASE_NAMES = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
-  'keydown', 'keyup', 'keypress', 'touchstart', 'touchend', 'submit', 'reset', 'input', 'change', 'invalid',
-  'beforetoggle', 'toggle', 'close', 'cancel'];
+  'keydown', 'keyup', 'keypress', 'touchstart', 'touchend', 'submit', 'reset', 'formdata', 'input', 'change',
+  'invalid', 'beforetoggle', 'toggle', 'close', 'cancel'];
 const heard = new Set();
+/** Those that an element of htmx's is triggered by. */
+const triggerNames = new Set();
 
 /** Listen for an event name from now on. `window` in the capture phase comes before any listener on an element. */
 function hear(name) {
@@ -24,16 +31,36 @@ function hear(name) {
   // A microtask runs between two listeners only when no script is on the stack, so a script's click() or
   // requestSubmit() fails the test. It proves nothing for change, close and toggle (§9.1).
   window.addEventListener(name, event => {
-    if (event.isTrusted && (name === 'submit' || name === 'input')) queueMicrotask(() => unprompted.add(event));
+    if (!event.isTrusted || !UNPROMPTED.includes(name)) return;
+    queueMicrotask(() => {
+      if (event.eventPhase === 0) return; // a script's, and over
+      unprompted.add(event);
+      if (name === 'input') noteTyped(event);
+    });
   }, true);
   window.addEventListener(name, noteEvent, true);
+}
+
+/** A person has put something into a field themselves. */
+function noteTyped({ target }) {
+  forgetAgent(target);
+  if (!['checkbox', 'radio', 'select-one', 'select-multiple'].includes(target.type)) return;
+  changedByPerson = target;
+  setTimeout(() => { changedByPerson = null; });
 }
 
 /** Listen for what the elements under root are triggered by. htmx never says which event it got. */
 function hearTriggers(root) {
   const powered = [...root.querySelectorAll('[data-htmx-powered]')];
   if (root._htmx) powered.push(root);
-  for (const el of powered) for (const spec of el._htmx?.triggerSpecs ?? []) hear(eventName(spec));
+  for (const el of powered) {
+    for (const spec of el._htmx?.triggerSpecs ?? []) {
+      const name = eventName(spec);
+      triggerNames.add(name);
+      if (waitOf(spec) > 0 || isSender(el)) slowNames.add(name);
+      hear(name);
+    }
+  }
 }
 
 const isDeviceEvent = event => event.isTrusted && (event instanceof MouseEvent || event instanceof KeyboardEvent
@@ -49,24 +76,52 @@ function stillRunning(events) {
 function isTheirs(event) {
   if (event instanceof Event) {
     if (isDeviceEvent(event) || unprompted.has(event)) return true;
-    if (['every', 'intersect'].includes(event.type) && !event.isTrusted && !event.bubbles) return true; // htmx's timers
+    if (event.isTrusted && event.type === 'change' && event.target === changedByPerson) return true;
   }
   return stillRunning(deviceEvents).size > 0;
 }
 
+/** An event that htmx sends itself: on a timer, or when something scrolls into view. */
+const isSent = (event, name) => event instanceof Event && event.type === name && !event.isTrusted && !event.bubbles;
+
 function noteEvent(event) {
+  if (noted.has(event)) return;
+  noted.add(event);
+  const cause = guardEvent(event, causeOfEvent(event));
+  if (cause) causes.set(event, cause);
+  if (cause && !dispatching) stillRunning(causedEvents).add(event);
+  noteWaiting(event, cause);
+}
+
+function causeOfEvent(event) {
   if (dispatching) {
-    causes.set(event, { step: dispatching, followUp: false });
     if (['click', 'submit', 'invalid'].includes(event.type)) dispatching.events.push(event);
     if (event.type === 'beforetoggle') dispatching.toggling.push(event);
-    return;
+    return { step: dispatching, followUp: false };
   }
   if (event.type === 'invalid') runningCall?.step?.events.push(event); // a trigger with a delay validates late
   if (isDeviceEvent(event)) stillRunning(deviceEvents).add(event);
-  const cause = expectedCause(event) ?? windowCause(event);
-  if (!cause) return;
-  causes.set(event, cause);
-  stillRunning(causedEvents).add(event);
+  return expectedCause(event) ?? runningCause(event) ?? windowCause(event);
+}
+
+/** The cause of a caused event that is still being dispatched, when this one starts inside it. */
+function runningCause(event) {
+  const running = [...stillRunning(causedEvents)].map(one => causes.get(one)).filter(Boolean);
+  return running.find(({ followUp }) => !followUp) ?? (isTheirs(event) ? null : running.at(-1)) ?? null;
+}
+
+/** How long after a step something covered by a mark still counts as following from it (§9.1 rule 5). Provisional. */
+const LATE_MS = 1000;
+/** Steps that have been dispatched, until LATE_MS after they ended. */
+const recentSteps = new Set();
+
+/** Rule 5: the step that could be behind this, unless it is shown to be a person's. Only for what a mark covers. */
+function lateCause(event) {
+  if (isTheirs(event) || isSent(event, 'every')) return null;
+  for (const step of recentSteps) if (performance.now() - (step.endedAt ?? Infinity) > LATE_MS) recentSteps.delete(step);
+  const recent = [...recentSteps];
+  const step = recent.findLast(({ call }) => call.via === 'webmcp') ?? recent.at(-1);
+  return step ? { step, followUp: true } : null;
 }
 
 /** Rule 4: an event in the follow-up window of a linked request, unless a person or the page caused it. */
@@ -75,7 +130,7 @@ function windowCause(event) {
   if (!link) return null;
   if (event.type === 'beforetoggle') link.toggling.push(event);
   if (event.type === 'toggle' || event.type === 'close') link.toggled.push(event);
-  return isTheirs(event) ? null : { step: link.step, followUp: true };
+  return isTheirs(event) || isSent(event, 'every') || isSent(event, 'intersect') ? null : { step: link.step, followUp: true };
 }
 
 /**
@@ -93,19 +148,19 @@ const isStream = ({ response }) =>
   (response?.raw?.headers?.get('Content-Type') ?? '').toLowerCase().includes('text/event-stream');
 
 /** The step that caused this request, as { step, followUp }, or null. Called while htmx configures it. */
-function causeOf({ sourceEvent, request }) {
+function causeOf({ sourceElement, sourceEvent, request, confirm }) {
+  const waiting = takeWaiting(sourceElement, isSent(sourceEvent, 'every'));
   if (dispatching) return { step: dispatching, followUp: false };
-  const known = causes.get(sourceEvent);
+  // For an event on window itself, htmx can have added its listener before the client did.
+  if (sourceEvent instanceof Event && sourceEvent.eventPhase !== 0) noteEvent(sourceEvent);
+  const known = causes.get(sourceEvent) ?? waiting ?? runningCause(sourceEvent);
   if (known) return known;
-  const running = [...stillRunning(causedEvents)].map(event => causes.get(event));
-  const primary = running.find(({ followUp }) => !followUp);
-  if (primary) return primary;
-  if (isTheirs(sourceEvent)) return null;
+  if (isTheirs(sourceEvent) || isSent(sourceEvent, 'every')) return null;
   const isRestore = !(sourceEvent instanceof Event) && request.headers?.['HX-History-Restore-Request'] !== undefined;
   if (isRestore) return null;
-  if (running.length) return running.at(-1);
-  const link = openWindow();
-  return link ? { step: link.step, followUp: true } : null;
+  const link = isSent(sourceEvent, 'intersect') ? null : openWindow();
+  if (link) return { step: link.step, followUp: true };
+  return confirm || markOf(sourceElement, sourceEvent?.submitter) ? lateCause(sourceEvent) : null;
 }
 
 /** The names in an HX-Trigger header, so that a delayed listener's event is recorded too. */

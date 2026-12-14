@@ -63,19 +63,18 @@ function addList(out, name, list) {
 
 /** The result of §11.1. `error` is null or an error with its step. */
 function resultOf(call, { error = null, stopped = null }) {
-  const page = readPage();
   const out = { ok: !error && !stopped, steps: call.results };
   if (error) out.error = error;
   if (stopped) out.stopped = stopped;
   if (call.stop?.navigating) out.navigating = call.stop.navigating;
-  const before = call.before ?? { controls: [], messages: [] };
+  const { before } = call;
+  if (!before) return Object.assign(out, { appeared: [], gone: [], values: [], messages: [], url: pageUrl() });
+  const page = readPage();
   const print = one => one.print;
-  if (call.before) {
-    addList(out, 'appeared', surplus(page.listed, before.controls, print).map(describeShort));
-    addList(out, 'gone', surplus(before.controls, page.listed, print).map(({ short }) => short));
-  } else Object.assign(out, { appeared: [], gone: [] });
+  addList(out, 'appeared', surplus(page.listed, before.controls, print).map(describeShort));
+  addList(out, 'gone', surplus(before.controls, page.listed, print).map(({ short }) => short));
   out.values = valuesIn(call, page);
-  out.messages = call.before ? surplus(liveMessages(), before.messages, text => text) : [];
+  out.messages = surplus(liveMessages(), before.messages, text => text);
   out.url = pageUrl();
   return out;
 }

@@ -9,8 +9,8 @@ function prepare(link) {
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
   link.asked = ctx.confirm;
   link.cover = coverOf(step, { owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp });
-  link.fields = fieldsFor(ctx, call);
-  link.isPrivate = markedBy(step.control.el, 'secret') !== null || markedBy(owner, 'secret') !== null;
+  link.fields = fieldsFor(ctx);
+  link.isPrivate = isPrivateUse(step.control, owner);
   link.places = [placeOf(step.control.el), placeOf(ctx.target)];
   link.target = ctx.target;
   link.guarded = link.cover !== null || call.rules.allow !== null;

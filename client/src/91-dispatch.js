@@ -2,26 +2,27 @@
 
 /** Dispatch a step that has passed every check. Synchronous, so nothing can change on the way. Gives null or an { error }. */
 function dispatch(step, seen, cover, isPredicted) {
-  const { allow } = step.call.rules;
   step.seen = seen;
   step.grant = cover && seen.script ? { script: seen.script, action: scriptOf(step, seen.script) } : null;
+  const { control, submitter, plan } = step;
+  step.clicks = new Set([...control.els, control.acted?.el, submitter?.el, plan?.target, control.kind === 'details' && summaryOf(control.el)]);
+  step.granted = grantFor(step, seen, cover);
+  step.senders = new Set(seen.senders.filter(el => [null, confirmMark(control)].includes(markOf(el)))); // no other mark has a say
   // A native action that nobody was asked about mustn't slip out while a request of the same step is held.
-  const holdsSome = seen.owners.some(({ owner }) => owner !== seen.script) && (allow !== null || isPredicted);
-  const isAsked = seen.direct && (allow !== null || cover !== null);
-  const unguard = holdsSome && !isAsked ? guardNative(step) : null;
+  step.isHolding = isPredicted && seen.owners.some(({ owner }) => owner !== seen.script);
   hearTriggers(document.documentElement);
-  const before = openStates();
+  const before = pageState();
   let failed = null;
   step.isDispatched = true;
   dispatching = step;
+  recentSteps.add(step);
   try {
     failed = perform(step);
   } finally {
     dispatching = null;
-    unguard?.();
+    step.isHolding = false;
   }
   noteChanges(before, step, { step, followUp: false });
-  expectDelayed(step, seen.owners);
   const address = nativeAddress(step);
   if (address) leave(address);
   return failed;
@@ -34,9 +35,9 @@ const scriptOf = (step, owner) =>
 /** Decide how a dispatched step went. `ended` is what until() gave. Gives null or an error. */
 function conclude(step, ended) {
   const { links: made, seen } = step;
-  if (step.wentNative) {
-    return stepError(step, 'needs-person', 'The browser would have sent it without waiting for an answer. Ask the person to do it.',
-      { outcome: outcomeSoFar(made) });
+  if (step.stopped) {
+    const { code, text } = step.stopped;
+    return stepError(step, code, text, { outcome: made.some(link => link.sent || link.ctx.response) ? 'unknown' : 'not-done' });
   }
   if (ended === 'stopped') return null; // runSteps says why
   const primary = made.filter(({ followUp }) => !followUp);
@@ -48,7 +49,7 @@ function conclude(step, ended) {
   const failed = primary.find(({ result }) => result.code);
   if (failed) return requestError(step, failed, primary);
   step.warnings = warningsOf(step, made);
-  const isQuiet = made.length === 0 && seen.owners.length > 0 && !step.unchanged;
+  const isQuiet = made.length === 0 && (seen.owners.length > 0 || step.control.request?.live) && !step.unchanged;
   if (isQuiet) step.warnings.push({ code: 'no-request', message: warnings['no-request'] });
   return null;
 }
@@ -79,13 +80,19 @@ function outcomeSoFar(primary) {
 function requestError(step, { result }, primary) {
   const isMixed = primary.some(link => link.result.code === null && (link.sent || link.ctx.response));
   const extra = { outcome: isMixed ? 'unknown' : result.outcome };
-  if (result.code === 'http') extra.fields = invalidFields(step);
-  return stepError(step, result.code, `${result.message} ${advice[result.code] ?? ''}`.trim(), extra);
+  let next = advice[result.code] ?? '';
+  if (result.code === 'http') {
+    extra.fields = invalidFields(step);
+    const isNew = surplus(liveMessages(), step.call.before.messages, text => text).length > 0;
+    const told = [extra.fields.length > 0 && 'fields', isNew && 'messages'].filter(Boolean);
+    if (told.length) next = `Read the ${told.join(' and the ')}.`;
+  }
+  return stepError(step, result.code, `${result.message} ${next}`.trim(), extra);
 }
 
 const advice = {
   refused: 'Stop, and tell the person.', declined: 'Stop.', dropped: 'Try once more.',
-  'needs-person': 'Ask the person to do it themselves.', http: 'Read the result, the fields and the messages.',
+  'needs-person': 'Ask the person to do it themselves.',
   'not-shown': 'Don\'t repeat it; look at the page.', network: 'Check the page before you repeat it.',
   timeout: 'Check the page before you repeat it.', aborted: 'Check the page before you repeat it.',
   changed: 'It was not sent. Read the page again, then decide.'
@@ -104,6 +111,7 @@ function warningsOf(step, made) {
   const add = (code, message = warnings[code]) => {
     if (!out.some(one => one.code === code && one.message === message)) out.push({ code, message });
   };
+  if (step.stoppedLater) add('follow-up-failed', `Something that followed was stopped as ${step.stoppedLater}. A person has to do it.`);
   for (const { followUp, ended, result } of made) {
     if (!ended) add('follow-up-pending');
     else if (followUp && result.code) add('follow-up-failed', `A later request failed as ${result.code}. ${result.message}`);

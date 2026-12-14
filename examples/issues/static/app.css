@@ -29,6 +29,6 @@ dialog h2 { margin-top: 0; }
 dialog input, dialog textarea { width: 100%; }
 #confirm-sentence { font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
 #confirm-facts { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; }
-#confirm-facts dd { margin: 0; overflow-wrap: anywhere; }
+#confirm-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 #confirm-entries td { white-space: pre-wrap; overflow-wrap: anywhere; }
 #confirm-entries .by-agent { font-weight: 600; }

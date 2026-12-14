@@ -15,6 +15,9 @@ function expectStep(step) {
   if (control.secret && (value !== undefined || !SECRET_STATES.includes(state))) {
     return fail('unsupported', `${nameOf(control)} is secret. Only these can be checked: ${SECRET_STATES.join(', ')}.`);
   }
+  if (isSecretState(control) && ['filled', 'empty'].includes(state)) {
+    return fail('unsupported', `Whether ${nameOf(control)} is ${state} is secret.`);
+  }
   const held = value === undefined ? true : holdsValue(control, value);
   if (held.error) return held;
   const isSo = state === null ? true : inState(control, state);
@@ -47,6 +50,7 @@ function holdsValue(control, value) {
   const words = [value].flat();
   if (words.some(one => typeof one !== 'string')) return badValue(control, 'an option, as a string');
   const chosen = optionsOf(control).filter(option => isRadio(el) ? option.el.checked : option.el.selected);
+  if (chosen.some(option => isSecretOption(option.el))) return false;
   const fits = (option, one) => (option.label !== '' && sameText(option.label, one)) || sameText(option.value, one);
   return chosen.length === words.length && words.every(one => chosen.some(option => fits(option, one)))
     && chosen.every(option => words.some(one => fits(option, one)));

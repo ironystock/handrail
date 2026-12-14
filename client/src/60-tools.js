@@ -56,7 +56,7 @@ function queryProblem(input) {
       if (!Number.isInteger(value) || value < 0) return 'from must be a whole number, 0 or more.';
     } else if (!['text', 'row', 'section', 'kind'].includes(key)) {
       return `${quote(key)} is not something query accepts.`;
-    } else if (typeof value !== 'string') return `${key} must be a string.`;
+    } else if (typeof value !== 'string' || isLong(value)) return `${key} must be a string of at most ${INPUT_MAX} characters.`;
   }
   return null;
 }
@@ -66,11 +66,11 @@ const optionMatches = (control, text) => control.kind === 'choice' && !control.s
   && optionsOf(control).some(({ label }) => label !== '' && hasWords(label, text));
 
 /** §7.2. A bad input gives no controls and an `error`, never an exception (§11.2). */
-function query(input = {}) {
+function query(given = {}) {
+  const input = copyOf(given);
   const problem = queryProblem(input);
   if (problem) return { controls: [], total: 0, next: null, ...fail('bad-call', problem) };
-  const given = key => input[key]?.trim() ? input[key] : null;
-  const [text, row, section, kind] = ['text', 'row', 'section', 'kind'].map(given);
+  const [text, row, section, kind] = ['text', 'row', 'section', 'kind'].map(key => input[key]?.trim() ? input[key] : null);
   const from = input.from ?? 0;
   // For text, a row is its name. Its cells hold the labels of its controls, so one button would match them all.
   const matchesText = control => !REF.test(text.trim()) && (labelMatches(control, text, hasWords)

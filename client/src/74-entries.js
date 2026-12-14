@@ -2,9 +2,10 @@
 
 /**
  * The fields that htmx collects for a request, with what a person calls them. Read when the request is configured: a
- * morph could put another row's label on this row's request. `agent` marks what this call has set.
+ * morph could put another row's label on this row's request. `agent` marks what an agent has set. Fields that aren't
+ * sent are in it only for their secrecy.
  */
-function fieldsFor({ sourceElement, request }, call) {
+function fieldsFor({ sourceElement, sourceEvent, request }) {
   const found = new Set(request.form?.elements ?? []);
   const add = el => {
     if (el instanceof Element) for (const one of [el, ...el.querySelectorAll('[name]')]) found.add(one);
@@ -16,13 +17,22 @@ function fieldsFor({ sourceElement, request }, call) {
       for (const el of window.htmx.findAll(sourceElement, include)) add(el);
     } catch { /* htmx has already failed on it */ }
   }
-  return readFields(found, call);
+  return readFields(found, sourceEvent?.submitter ?? sourceElement);
 }
 
-const readFields = (elements, call) => [...elements].filter(el => el.getAttribute('name')).map(el => ({
+const readFields = (elements, submitter) => [...elements].filter(el => el.getAttribute('name')).map(el => ({
   name: el.getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
-  secret: isSecret(el), agent: wasSetBy(call, el)
+  options: el.localName === 'select' ? [...el.selectedOptions].map(one => ({ label: clean(one.label), value: one.value })) : [],
+  secret: isSecret(el) || (el.localName === 'select' && [...el.selectedOptions].some(isSecretOption)),
+  agent: isAgents(el), isSent: isSentField(el, submitter)
 }));
+
+/** The browser and htmx both send a field like this. A button only when it is the one that was used. */
+function isSentField(el, submitter) {
+  if (el.matches(':disabled') || el.closest('datalist')) return false;
+  if (['checkbox', 'radio'].includes(el.type)) return el.checked;
+  return isField(el) || el === submitter || !el.matches('button,input');
+}
 
 /** A radio button's entry is named by its group, and its value says which one. */
 const entryLabel = el => isRadio(el) ? regionLabel(groupBox([el]) ?? el) || elementLabel(el) : elementLabel(el);
@@ -41,12 +51,15 @@ function describeEntries(pairs, fields, isPrivate) {
   const used = new Set();
   return pairs.map(([name, value, fromField]) => {
     const text = textOf(value);
-    const same = fromField ? fields.filter(field => field.name === name) : [];
+    const named = fromField ? fields.filter(field => field.name === name) : [];
+    const same = named.filter(({ isSent }) => isSent);
     const free = same.filter(field => !used.has(field));
     const field = free.find(one => one.value === text) ?? free[0] ?? same[0];
     used.add(field);
-    const isMasked = field ? same.some(({ secret }) => secret) : isPrivate || isSecretEntry(name, text);
-    const entry = { label: field?.label ?? null, name, value: isMasked && text !== '' ? SECRET : text };
+    const isMasked = named.length ? named.some(({ secret }) => secret) : isPrivate || isSecretEntry(name, text);
+    const chosen = field?.options.find(one => one.value === text)?.label ?? '';
+    const shown = chosen && chosen !== text ? `${chosen} (${text})` : text;
+    const entry = { label: field?.label ?? null, name, value: isMasked && text !== '' ? SECRET : shown };
     if (field?.agent || same.some(one => one.agent && one.value === text)) entry.setByAgent = true;
     return entry;
   });
@@ -62,18 +75,16 @@ function requestEntries({ action, body }, fields, isPrivate) {
   return describeEntries([...query, ...sent], fields, isPrivate);
 }
 
-/** What the browser would send for a direct action, as pairs, or null when it sends nothing. */
-function nativePairs(step, native) {
-  if (!native) return null;
-  const query = [...native.url.searchParams].map(([name, value]) => [name, value, false]);
-  if (step.do === 'follow') return query;
-  const form = stepForm(step);
-  const sent = [...new FormData(form, stepSubmitter(step))].map(pair => [...pair, true]);
-  return native.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
+/** What a direct action sends, or gives to the page's code or a message, as pairs. null when it sends nothing. */
+function directPairs(step, { native, script, senders }) {
+  const query = [...native?.url.searchParams ?? []].map(([name, value]) => [name, value, false]);
+  if (!submits(step)) return native && query;
+  if (!native && !script && senders.length === 0) return null;
+  const sent = readForm(stepForm(step), stepSubmitter(step)).map(pair => [...pair, true]);
+  return native?.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
 }
 
-const nativeFields = (step, call) =>
-  step.do === 'follow' ? [] : readFields(new Set(stepForm(step).elements), call);
+const directFields = step => submits(step) ? readFields(new Set(stepForm(step).elements), stepSubmitter(step)) : [];
 
 /** Method, path and any foreign origin. Never the query string, and not a path that may be the secret (§10.2). */
 function describeRequest(method, address, isPrivate) {
@@ -96,7 +107,7 @@ function bodyPrint(body) {
 }
 
 const pairsPrint = pairs => pairs.map(([name, value]) => value instanceof File
-  ? [name, value.name, value.size, value.type, value.lastModified] : [name, value]);
+  ? [name, value.name, value.size, value.type, value.size && value.lastModified] : [name, value]); // an empty file field says now
 
 /** The request as a string, to compare with later. A copy, because an extension can edit the body in place. */
 const printRequest = ({ method, action, body }) => JSON.stringify([method, action, bodyPrint(body)]);

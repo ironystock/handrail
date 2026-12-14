@@ -51,29 +51,5 @@ function until(step, test) {
   });
 }
 
-/** The longest that a likely owner may take to make its request, because of `delay` or `throttle`. */
-function longestDelay(owners) {
-  const waits = owners.flatMap(({ specs }) => specs.map(({ delay, throttle }) =>
-    window.htmx.parseInterval(delay ?? throttle) ?? 0));
-  return Math.max(0, ...waits);
-}
-
-/**
- * After a dispatch, give those owners their time. `quiet` holds while a delayed request may still come: no request
- * of a delayed owner has been seen, and its delay isn't over.
- */
-function expectDelayed(step, owners) {
-  const slow = owners.filter(one => longestDelay([one]) > 0);
-  if (slow.length === 0) return;
-  step.delayed = new Set(slow.map(({ owner }) => owner));
-  setTimeout(() => {
-    step.delayed = null;
-    changed();
-  }, timerMs(longestDelay(slow) + 1));
-}
-
-const isWaitingForDelayed = ({ delayed, links: made }) => delayed !== null
-  && [...delayed].some(owner => !made.some(link => link.owner === owner));
-
 /** Every request the step caused has ended, and so has every state change (§9.3). */
 const isSettled = step => step.links.every(({ ended }) => ended) && step.coming.size === 0 && !isWaitingForDelayed(step);

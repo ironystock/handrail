@@ -8,7 +8,7 @@ const VERB_WORDS = {
 /** The client's own sentence, for an empty mark or an hx-confirm that is code. */
 function plainSentence(control, verb = control.verbs[0]) {
   const name = control.label === null ? 'this control' : quote(control.label);
-  const row = control.row?.name ? ` for ${cut(control.row.name, ROW_MAX)}` : '';
+  const row = control.row?.name ? ` for ${quote(cut(control.row.name, ROW_MAX))}` : '';
   return `${VERB_WORDS[verb] ?? 'Use'} ${name}${row}?`;
 }
 
@@ -22,22 +22,26 @@ function nearestMarkedContainer(el) {
 
 /**
  * The element whose confirm mark covers using the control, nearest first, or null:
- * the control or its submitter; then its form, for submitting and for requests its buttons own; then any other
- * container, for every request inside it and for native actions other than set, open and close.
+ * the control, its submitter or what pressing it activates; then its form, for submitting and for requests its buttons
+ * own; then any other container, for every request inside it and for native actions other than set, open and close.
  */
 function confirmMark(control) {
   const { el, els, kind, page, request } = control;
   const submitter = kind === 'form' ? page.defaultButton(el) : null;
-  const own = [...els, submitter].find(one => one && hasMark(one, 'confirm') && !isHidden(one));
+  const acted = control.acted?.el ?? null;
+  const own = [...els, submitter, acted].find(one => one && hasMark(one, 'confirm') && !isHidden(one));
   if (own) return own;
 
   let form = kind === 'form' ? el : null;
-  if (isPressable(control) && (request || isSubmitButton(el))) form = formOf(el) ?? el.closest('form');
+  if (isPressable(control) && (request || isSubmitButton(acted ?? el))) {
+    form = formOf(acted ?? el) ?? (acted ?? el).closest('form');
+    if (acted && isField(acted)) form = null; // its form doesn't cover a field's own request
+  }
   if (form && hasMark(form, 'confirm')) return form;
 
   const isNativeAction = isPressable(control) || kind === 'link' || kind === 'form';
   if (!isNativeAction && !request) return null;
-  return nearestMarkedContainer(el) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
+  return nearestMarkedContainer(el) ?? (acted && nearestMarkedContainer(acted)) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
 }
 
 /** The whole sentence, or null when nothing asks. Words from a secret region are for the person only (§10.2). */

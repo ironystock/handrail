@@ -4,8 +4,8 @@
 
 | Part | State |
 |---|---|
-| Go server helpers (`hx/`) and the example page (`examples/issues`) | built |
-| The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | being built in `client/`; this guide describes what the spec asks of it |
+| Go server helpers (`hx/`) and the example page (`examples/issues`) | built, on a branch, under review |
+| The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on a branch, under review. Its [README](../client/README.md) lists its limits and where it differs from the spec. Some rules in this guide are newer than it (spec §21.1) |
 | Publishing to WebMCP and named tools (`hx-handrail:tool`) | not built |
 | npm package, CDN file | not published |
 
@@ -46,6 +46,7 @@ everyone should be asked.
 - Write the confirm sentence for the person who will read it, and say what happens.
 - A mark on a form covers submitting it, but not requests that its fields make on their own.
 - If a field's script submits the form, put the mark on that field too.
+- An agent can't set a checkbox or radio button that is under `hx-handrail:secret`. It has to ask the person.
 - `hidden` isn't access control: the element is still in the page, so the server must check every request.
 - handrail doesn't read UI SDK's `data-agent-*` attributes.
 
@@ -63,6 +64,12 @@ htmx.handrail?.use({ confirm: showConfirm });
 
 - Show the sentence, the control, the submit button if there is one, another site's origin, and every entry, with those
   the agent set marked.
+- Show `ask.value` whenever it isn't `undefined`. It is there when an agent wants to set a marked field that sends nothing
+  by itself, so there are no entries, and without it the person approves a value they never saw. It is a string, `true`
+  or `false`, or a list, or `"[secret]"`. Don't drop `false` and `""`, which are values.
+- A checkbox that isn't ticked is not among the entries, because the browser doesn't send it. If that matters, mark the
+  checkbox itself.
+- `"[secret]"` in place of a value means that handrail withholds it from the person too.
 - Show all of it with `textContent`, never `innerHTML`, because the values can come from an agent or another user.
 - Put the dialog in an `hx-handrail:hidden` element, and make it modal.
 - Act only on a `click` whose `isTrusted` is true, not on `submit`, which is trusted even when a script caused it.
@@ -83,6 +90,8 @@ htmx.handrail?.use({
 
 - `true` means "not blocked". It doesn't answer a confirm, so the person is still asked.
 - `allow` covers actions, not what an agent can read. Use the marks for that.
+- If your page has `js:` actions that agents may use, let the rule answer at once, not with a promise. Such an action
+  can't be held, so without a confirm a promise counts as a no.
 
 To run an agent unattended in your own page, turn on `ruleApproval` and return `'approve'` for exactly the requests
 you mean:
@@ -97,6 +106,18 @@ htmx.handrail?.use({
 
 - Approve named paths, never everything else.
 - `'approve'` never answers for an agent that comes through WebMCP.
+
+## What approvals don't cover
+
+A mark is not a wall around an action. These go ahead without a question of their own:
+
+- a page script that sends its own `fetch()`, or calls `form.submit()`, because an agent pressed or set something;
+- a page script that makes a marked element send its request by a timer, more than a second after the step ended;
+- for an element without a mark or `hx-confirm`, a request that a script makes it send after an `await` or a timer. Your
+  `allow` isn't asked about it either.
+
+Put the mark on the control that the agent uses, and check every request on the server. The full list is in the
+[spec, §10.3](../spec/spec.md#what-confirm-doesnt-cover).
 
 ## Server helpers
 
@@ -145,4 +166,13 @@ if refused {
 go run ./examples/issues
 ```
 
-Then open `http://127.0.0.1:4930`. The page leaves handrail's script out until `client/hx-handrail.js` exists.
+Then open `http://127.0.0.1:4930`. Run it from the root of the repo, because it reads the script from
+`client/hx-handrail.js`. There is no agent on the page. To be one, type in the browser's console:
+
+```js
+await htmx.handrail.act({ steps: [
+  { do: 'press', label: 'Delete', row: 'Example: sign-in page shows a blank error' }
+] })
+```
+
+The page then asks you to approve it.

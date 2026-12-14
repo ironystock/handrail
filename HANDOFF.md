@@ -15,7 +15,8 @@ maintainer's request, with these docs as its first commit. Everything pushed to 
 
 **Status (2026-12-13): Phase 0 is done.** The maintainer chose a concept, the main names, repo shape and licence (§2,
 [`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is approved as a
-working draft to build from. Building has started on a branch; the MIT LICENSE comes with the skeleton.
+working draft to build from. The skeleton, the MIT [`LICENSE`](LICENSE) and the bridge (snapshot, query, act, approvals)
+are built on `build/bridge`, under review. WebMCP publishing, named tools and a release don't exist yet.
 Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---
@@ -503,7 +504,7 @@ Ask the maintainer before any of these:
 - **CSP:** external scripts only (`script-src 'self'`). No inline `<script>`, no `hx-on`, no `eval`. This must
   work under vibehyper's hub and tenant CSPs.
 - **No build step for consumers.** One plain `<script src>` file. A dev-side minify or size script is fine.
-- **Licence:** MIT (decided 2026-12-13; no LICENSE file yet, it comes with the Phase 2 skeleton).
+- **Licence:** MIT (decided 2026-12-13), in [`LICENSE`](LICENSE).
 - **WebMCP:** use `document.modelContext` behind an adapter. `navigator.modelContext` is not used,
   even as a fallback (spec §13.2). Unregister by aborting the `signal`.
 - **Honesty:** never claim browser or agent support that doesn't exist. Use the RESEARCH.md §2.5 table, dated,

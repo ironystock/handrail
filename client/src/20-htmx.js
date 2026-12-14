@@ -69,7 +69,8 @@ function htmxRequest(owner, submitter) {
 
 /** Submitting form with this submitter, or with none. */
 function submitRequest(form, submitter) {
-  return listensFor(form, isSubmit) ? htmxRequest(form, submitter) : nativeSubmit(form, submitter);
+  if (listensFor(form, isSubmit)) return htmxRequest(form, submitter);
+  return sendsMessage(form, isSubmit) ? null : nativeSubmit(form, submitter);
 }
 
 /** The same, when the browser submits it. */
@@ -95,7 +96,9 @@ function requestOf(control) {
   }
   if (control.verbs.includes('press') || kind === 'link') {
     if (listensFor(el, isClick)) return htmxRequest(el);
+    if (sendsMessage(el, isClick)) return null;
     if (kind === 'link') return followRequest(el);
+    if (control.acted) return control.acted.request;
     const form = isSubmitButton(el) ? formOf(el) : null;
     return form ? submitRequest(form, el) : null;
   }
@@ -103,12 +106,16 @@ function requestOf(control) {
   return owner ? htmxRequest(owner) : null;
 }
 
+/** The control, what it activates or the owner of the request is under a secret mark. */
+const isPrivateUse = ({ el, acted }, owner = null) => [el, acted?.el, owner].some(one => markedBy(one, 'secret') !== null);
+
 /** §5.6: method and path, never the query string. Another origin comes before the path. */
 function requestText(control) {
   const { request } = control;
   if (!request) return null;
-  // Under a secret mark the path can be the secret, as in /codes/ABC-123.
-  if (markedBy(control.el, 'secret') || markedBy(request.owner, 'secret')) return `${request.method} ${SECRET}`;
   const { origin, pathname } = request.url;
-  return `${request.method} ${origin === location.origin ? '' : origin}${pathname}`;
+  const foreign = origin === location.origin ? '' : origin;
+  // Under a secret mark the path can be the secret, as in /codes/ABC-123.
+  const path = isPrivateUse(control, request.owner) ? `${foreign && '/'}${SECRET}` : pathname;
+  return `${request.method} ${foreign}${path}`;
 }

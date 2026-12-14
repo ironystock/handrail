@@ -3,6 +3,11 @@
 // Control characters other than whitespace, and the characters that change text direction (§5.3).
 const UNSAFE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;
 
+/** The same, with what else can't be seen. A person who is asked must see all there is (§10.3). */
+const UNSEEN = new RegExp(`${UNSAFE.source}|[\\p{Cf}\\p{DI}]`, 'gu');
+/** The longest name or searched text (§7.3). A long one would be compared with everything on the page. */
+const INPUT_MAX = 1000;
+
 const LABEL_MAX = 120;
 const ROW_MAX = 80;
 const PROBLEM_MAX = 200;
@@ -29,6 +34,17 @@ function normalize(text) {
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+/** A copy of what a caller gave, so that nothing changes between the check and the use. null if it can't be copied. */
+function copyOf(input) {
+  try {
+    return structuredClone(input);
+  } catch {
+    return null;
+  }
+}
+
+const isLong = text => typeof text === 'string' && text.length > INPUT_MAX;
+
 /** Two texts match exactly (§6.2). */
 function sameText(a, b) {
   if (a.trim() === b.trim()) return true;
@@ -36,9 +52,13 @@ function sameText(a, b) {
   return normal !== '' && normal === normalize(b);
 }
 
+/** The last searched words, normalized. One search compares them with everything on the page. */
+let searched = ['', ''];
+
 /** words is in text as a run of whole words, or they match exactly (§6.2). */
 function hasWords(text, words) {
-  const normal = normalize(words);
+  if (searched[0] !== words) searched = [words, normalize(words)];
+  const [, normal] = searched;
   if (normal === '') return sameText(text, words);
   return ` ${normalize(text)} `.includes(` ${normal} `);
 }

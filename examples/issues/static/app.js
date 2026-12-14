@@ -27,12 +27,21 @@
   const describe = ({ kind, label, row, section }) =>
     [`${kind} “${label ?? '(no label)'}”`, row && `in row “${row}”`, section && `in “${section}”`].filter(Boolean).join(' ');
 
+  // A set that sends nothing has no entries, so its new value is shown here. False, empty text and an empty list are
+  // values too, and must not be left out.
+  const valueText = (value) => {
+    if (typeof value === 'boolean') return value ? 'ticked' : 'not ticked';
+    const text = Array.isArray(value) ? value.join(', ') : String(value);
+    return text === '' ? '(empty)' : text;
+  };
+
   const fill = (ask) => {
     byId('confirm-sentence').textContent = ask.sentence;
 
     const facts = [
       ['Action', ask.do],
       ['Control', describe(ask.control)],
+      ['New value', ask.value === undefined ? null : valueText(ask.value)],
       ['Submitted with', ask.submitter && describe(ask.submitter)],
       ['Request', ask.request && `${ask.request.method} ${ask.request.path}`],
       ['Sent to another site', ask.request?.origin],

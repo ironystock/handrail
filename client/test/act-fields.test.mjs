@@ -108,7 +108,7 @@ test('§8.2 a page that undoes the click on a checkbox: refused', async t => {
   assert.equal(codeOf(await set(page, 'Agree', true)), 'refused/not-done');
 });
 
-test('§8.2, §10.2 a secret: always dispatched, never "unchanged", and its options aren\'t listed', async t => {
+test('§8.2, §10.2 a secret: always dispatched, never "unchanged", and its options aren\'t listed; a toggle is left to a person', async t => {
   const page = await open(t, `<label>Pass <input type="password" id="p" value="hunter2"></label>
     <label hx-handrail:secret>Flag <input type="checkbox" id="f" checked></label>
     <div hx-handrail:secret><label>Plan <select id="s" aria-label="Plan"><option>gold</option><option>silver</option></select></label></div>`,
@@ -119,8 +119,7 @@ test('§8.2, §10.2 a secret: always dispatched, never "unchanged", and its opti
   assert.deepEqual([result.steps[0].unchanged, await seen(page)], [undefined, ['input:p', 'change:p']]);
   assert.ok(!JSON.stringify(result).includes('hunter2'));
   result = await act(page, { do: 'set', ref: await find('toggle'), value: true });
-  assert.deepEqual([result.ok, result.steps[0].unchanged, await seen(page)], [true, undefined, ['input:f', 'change:f']]);
-  assert.equal(await page.isChecked('#f'), true);
+  assert.deepEqual([result.error.code, await seen(page)], ['needs-person', []]);
   result = await act(page, { do: 'set', ref: await find('choice'), value: 'bronze' });
   assert.equal(result.error.code, 'invalid');
   assert.ok(!/gold|silver/.test(JSON.stringify(result)));
@@ -138,6 +137,12 @@ test('§9.4 invalid: the browser stops the submit, for htmx and native forms, an
     }
     assert.deepEqual(await settled(page), [], attributes);
   }
+});
+
+test('§9.4 invalid: also when htmx checks the form only after a delay', async t => {
+  const page = await open(t, '<form><input name="e" aria-label="E" required><button type="button" hx-post="/x" hx-validate="true" hx-trigger="click delay:60ms">Go</button></form>');
+  const { error } = await act(page, { do: 'press', label: 'Go' });
+  assert.deepEqual([error?.code, error?.fields.map(({ label }) => label)], ['invalid', ['E']]);
 });
 
 test('§9.4 a page script that calls checkValidity() doesn\'t make a set invalid', async t => {

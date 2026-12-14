@@ -13,6 +13,7 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
 | `20-htmx.js` | what htmx listens for, and the request a control would make | §5.1, §5.6 |
 | `24-visible.js` | rendered, inert, and the modal dialog on top | §5.2 |
 | `28-kinds.js` | `kindOf` and the verbs of each kind | §5.1 |
+| `30-activates.js` | `activatedBy`: what a click really operates, such as a label's button | §8.1 |
 | `32-labels.js` | `labelOf` | §5.3 |
 | `36-rows.js` | `rowOf`, `rowMatches`, `sectionOf` | §5.4 |
 | `40-confirm.js` | `confirmOf`, the sentence a mark or `hx-confirm` would ask | §5.6, §10.3 |
@@ -23,19 +24,24 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
 | `60-tools.js` | `snapshot`, `query`, `use`, `TOOLS` | §4.5, §7 |
 | `62-queues.js` | which htmx queues are occupied, and `changed`, which wakes everything that waits | §9.2 |
 | `64-owners.js` | `foresee`: the likely owners of a step's requests, and its direct action | §9.2, §10.3 |
+| `65-waits.js` | events of a step that wait in an element's `delay` or `throttle` | §9.1 |
 | `66-causes.js` | `causeOf`: which step, if any, caused an event or request | §9.1 |
+| `67-moves.js` | the late events of the hash, scrolling, transitions and animations | §9.1 |
 | `68-changes.js` | the late `toggle` and `close` events of dialogs, details and popovers | §9.1 |
 | `70-links.js` | a link for each request a step caused, its header and its end | §9.1, §12 |
 | `72-covers.js` | which confirm covers a request or a direct action, and what it says | §10.3 |
 | `74-entries.js` | what a request sends, to show and to compare | §10.3 |
 | `76-questions.js` | `askRule`, `askPerson`, `isAsking`, and what was declined | §10.3 to §10.5 |
+| `77-guard.js` | judges the real clicks, submits and followed links that a step causes | §10.3 |
 | `78-hold.js` | `decide`, `hold`, `approve`, `deny` | §10.3, §10.4 |
-| `79-send.js` | the last checks before a request leaves, and the backstop for native actions | §10.3 |
+| `79-send.js` | the last checks before a request leaves | §10.3 |
 | `80-fields.js`, `81-values.js` | what `set` accepts; writing it, and putting it back during a hold | §8.2 |
 | `82-verbs.js` | what each verb refuses and does | §8 |
+| `83-agents.js` | which fields an agent has set, while the document lasts | §10.3 |
 | `84-expect.js` | `expect` | §8.7 |
 | `86-outcomes.js` | `outcomeOf`: what became of a request | §9.4 |
 | `88-waiting.js` | a step's clock, `until`, and when a step is settled | §9.3, §9.5 |
+| `89-leaving.js` | `form.submit()`, the `navigate` event, and WebSocket messages | §9.6, §10.3 |
 | `90-steps.js` | `runStep`, the order of checks | §10.5 |
 | `91-dispatch.js` | the dispatch itself, and the verdict on the step | §9.3 to §9.6 |
 | `92-results.js` | results, errors with a control, and events | §4.6, §11 |
@@ -52,8 +58,10 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
   `rawValue` is for comparing, and its result must not reach a result, an error, an event, `allow` or a confirm handler.
 - **Only `approve` lets a held request go, and `maySend` checks it again.** A request that needed an answer and has none
   is cancelled. Code that throws on the way must end in `deny`.
+- **A prediction never lets anything through.** `foresee` and `activatedBy` read the markup for a better question. The
+  guard in `77-guard.js` and `prepare` judge the event or request itself.
 - **Nothing may be awaited between the last check in `runStep` and the dispatch.**
-- **`via` comes from the client's own code.** `startCall(input, signal, via)` is the only way in. `act` and `call` pass
+- **`via` comes from the client's own code.** `startCall(input, options, via)` is the only way in. `act` and `call` pass
   `'page'`, and WebMCP will pass `'webmcp'`.
 - **Whatever changes what something waits for calls `changed()`.** A missing call leaves a step waiting for its timeout.
 

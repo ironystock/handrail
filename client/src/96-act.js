@@ -37,7 +37,7 @@ TOOLS.push({
 });
 
 /** §7.3. Resolves with a result, also when a step fails. Code in the page is always "page", whatever it says. */
-const act = (input, options) => startCall(input, options?.signal, 'page');
+const act = (input, options) => startCall(input, options, 'page');
 
 /** Run one of `tools` by name (§4.5). */
 async function call(name, input, options) {
@@ -46,7 +46,7 @@ async function call(name, input, options) {
     case 'handrail_query': return query(input);
     case 'handrail_act': return act(input, options);
   }
-  return { ok: false, ...fail('bad-call', `There is no tool called ${quote(name)}.`) };
+  return { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
 }
 
 Object.assign(members, { act, call });

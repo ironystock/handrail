@@ -3,8 +3,10 @@
 function makeStep(call, spec, number) {
   const { do: verb, value, state } = spec;
   return { call, spec, number, do: verb, value, state, control: null, submitter: null, links: [], events: [],
-    toggling: [], coming: new Set(), delayed: null, change: null, plan: null, grant: null, approvedBy: null,
-    closed: null, over: false, isDispatched: false, unchanged: false, wentNative: false,
+    toggling: [], coming: new Set(), change: null, plan: null, grant: null, approvedBy: null,
+    closed: null, over: false, endedAt: null, isDispatched: false, unchanged: false,
+    // For 77-guard.js: what may still be clicked, left by or sent once, and what it had to stop.
+    clicks: new Set(), granted: null, senders: new Set(), isHolding: false, stopped: null, stoppedLater: null,
     clock: makeClock(configured('timeout')) };
 }
 
@@ -118,30 +120,34 @@ function identify(step, spec) {
 }
 
 /** Everything a rule, a person or an event may be told about the step. Fixed now, because the page will change. */
-function describeStep(step, { direct, native }, ask) {
+function describeStep(step, seen, ask) {
+  const { direct, native } = seen;
   const { call, control, submitter, value } = step;
   step.key = stepKey(step);
   step.form = noteForm(control, stepForm(step));
   const subject = { do: step.do, control: step.description, via: call.via };
   if (value !== undefined) subject.value = control.secret ? (value === '' ? '' : SECRET) : value;
   if (submitter) subject.submitter = describeShort(submitter);
+  else if (control.acted && stepSubmitter(step)) subject.submitter = describeShort(control.acted);
   step.aboutStep = subject; // what every question about the step's requests starts from
   step.subject = { ...subject };
   if (ask) step.subject.sentence = ask.sentence;
   // Reading a form's entries fires its formdata event, so only when somebody will see them.
-  if (!direct || !native || (call.rules.allow === null && !ask)) return;
-  const isPrivate = markedBy(control.el, 'secret') !== null;
-  step.subject.request = describeRequest(native.method, native.url, isPrivate);
-  step.subject.entries = describeEntries(nativePairs(step, native), nativeFields(step, call), isPrivate);
+  if (!direct || (call.rules.allow === null && !ask)) return;
+  const isPrivate = isPrivateUse(control, stepForm(step));
+  if (native) step.subject.request = describeRequest(native.method, native.url, isPrivate);
+  const pairs = directPairs(step, seen);
+  if (pairs) step.subject.entries = describeEntries(pairs, directFields(step), isPrivate);
 }
 
 /** A direct action as it was asked about, to compare with just before it (§10.3). null when nothing depends on it. */
-function printDirect(step, { direct, native }, ask) {
+function printDirect(step, seen, ask) {
+  const { direct, native } = seen;
   if (!direct) return null;
   const isJudged = step.call.rules.allow !== null || ask !== null;
   if (!isJudged) return null;
   const button = stepSubmitter(step);
   return JSON.stringify([ask?.sentence ?? null, native && [native.method, native.url.href], button
     && [button.value, button.getAttribute('formaction'), button.getAttribute('formmethod')],
-  pairsPrint(nativePairs(step, native) ?? [])]);
+  pairsPrint(directPairs(step, seen) ?? [])]);
 }

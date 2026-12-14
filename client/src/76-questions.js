@@ -75,6 +75,10 @@ function askRule({ rules }, subject, stop) {
 /** 'approve' answers a confirm only with ruleApproval, and never for a browser's agent (§10.4). */
 const ruleMayApprove = ({ via, rules }) => rules.ruleApproval === true && rules.allow !== null && via === 'page';
 
+/** A copy without the characters that a person can't see, or that make them see something else. */
+const visible = subject => JSON.parse(JSON.stringify(subject), (key, value) =>
+  typeof value === 'string' ? value.replace(UNSEEN, '') : value);
+
 /** Resolves when every question before it has been answered. */
 let turn = Promise.resolve();
 
@@ -93,7 +97,7 @@ async function askPerson({ rules }, subject, shown, stop) {
     const controller = new AbortController();
     let promise;
     try {
-      promise = Promise.resolve(rules.confirm(structuredClone(subject), { signal: controller.signal }));
+      promise = Promise.resolve(rules.confirm(visible(subject), { signal: controller.signal }));
     } catch (error) {
       report(error);
       return 'threw';
@@ -109,10 +113,11 @@ async function askPerson({ rules }, subject, shown, stop) {
 /** Steps that a person has said no to since they last touched the page (§10.3). */
 const declined = new Set();
 
-/** A form and its submit button are one action, so naming the other one doesn't get a second question. */
+/** A form, its submit button and that button's label are one action, so naming another doesn't get a second question. */
 function stepKey({ do: verb, control, submitter, value }) {
-  const form = verb === 'press' && isSubmitButton(control.el) ? formOf(control.el) : null;
-  const [action, named, clicked] = form ? ['submit', control.page.controlOf(form), control] : [verb, control, submitter];
+  const used = control.acted ?? control;
+  const form = verb === 'press' && isSubmitButton(used.el) ? formOf(used.el) : null;
+  const [action, named, clicked] = form ? ['submit', control.page.controlOf(form), used] : [verb, used, submitter];
   return JSON.stringify([action, named.print, clicked?.print ?? null, value ?? null]);
 }
 

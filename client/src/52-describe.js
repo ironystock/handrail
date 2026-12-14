@@ -18,6 +18,7 @@ function describe(control, { optionText = null } = {}) {
   out.do = [...control.verbs];
   // Its default button can't be named, so submitting fails as not-found (§8.5).
   if (kind === 'form' && hasHiddenSubmitter(control)) out.do = [];
+  if (control.acted && isHidden(control.acted.el)) out.do = [];
   if (kind === 'text') out.type = el.localName === 'textarea' ? 'textarea' : el.type;
   const value = valueOf(control);
   if (value !== undefined) out.value = value;
@@ -36,14 +37,21 @@ const hasHiddenSubmitter = ({ el, page }) => {
   return button !== null && isHidden(button);
 };
 
+/** A secret toggle or radio group. Whatever tells its state tells the secret (§10.2). */
+const isSecretState = ({ kind, el, secret }) => secret && (kind === 'toggle' || (kind === 'choice' && isRadio(el)));
+
+/** An option under a secret mark, in a choice that may not be secret itself. */
+const isSecretOption = option => markedBy(option, 'secret') !== null;
+
 /** A field's value as it may be shown, or undefined when there is none to show. */
 function valueOf(control) {
   const { kind, secret } = control;
   if (!['text', 'file', 'toggle', 'choice'].includes(kind)) return undefined;
   const value = rawValue(control);
+  if (!secret && kind === 'choice' && !isRadio(control.el) && [...control.el.selectedOptions].some(isSecretOption)) return SECRET;
   if (!secret) return value;
-  // "Not ticked" is a value too, so a secret toggle never shows as empty.
-  if (kind === 'toggle') return SECRET;
+  // "Not ticked" is a value too, so a secret toggle or radio group never shows as empty.
+  if (isSecretState(control)) return SECRET;
   return value === undefined || value.length === 0 ? '' : SECRET;
 }
 
@@ -78,8 +86,8 @@ function describeOptions(control, optionText) {
   const shown = options.filter(({ label }, i) =>
     i < OPTIONS_MAX || (optionText !== null && hasWords(label, optionText)));
   const out = {
-    options: shown.map(({ label, value, disabled }) => {
-      const option = { label: cut(label, LABEL_MAX) || null, value };
+    options: shown.map(({ el, label, value, disabled }) => {
+      const option = isSecretOption(el) ? { label: null } : { label: cut(label, LABEL_MAX) || null, value };
       if (disabled) option.disabled = true;
       return option;
     })
@@ -104,10 +112,10 @@ function flagsOf(control) {
   if (isField) {
     if (els.some(one => one.required || isTrue(one, 'aria-required'))) flags.required = true;
     if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) flags.readonly = true;
-    const wrong = els.find(isInvalid);
+    const wrong = secret ? null : els.find(isInvalid); // it would tell something about the value
     if (wrong) {
       flags.invalid = true;
-      const problem = problemOf(wrong, secret);
+      const problem = problemOf(wrong);
       if (problem) flags.problem = problem;
     }
   }
@@ -116,9 +124,8 @@ function flagsOf(control) {
   return flags;
 }
 
-/** What is wrong with a field, as the page shows it or the browser words it. A message can quote a secret. */
-function problemOf(el, secret) {
-  if (secret) return 'Not accepted.';
+/** What is wrong with a field, as the page shows it or the browser words it. */
+function problemOf(el) {
   const shown = attribute =>
     clean(idList(el, attribute).map(target => readText(target, { visible: true })).join(' '));
   return cut(shown('aria-errormessage') || shown('aria-describedby') || clean(el.validationMessage), PROBLEM_MAX);

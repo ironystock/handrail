@@ -85,7 +85,7 @@ test('§10.1 an ambiguous name counts only the controls that are not hidden', as
 test('§10.1 hidden text stays out of sentences the client writes', async t => {
   const page = await open(t, `<table><tr><th scope="row">Sam <i hx-handrail:hidden>Classified</i></th>
     <td><button hx-handrail:confirm>Remove</button></td></tr></table>`);
-  assert.equal((await control(page, 'Remove')).confirm, 'Press "Remove" for Sam?');
+  assert.equal((await control(page, 'Remove')).confirm, 'Press "Remove" for "Sam"?');
 });
 
 test('§4.2, §5 the minified htmx gives the same snapshot', async t => {

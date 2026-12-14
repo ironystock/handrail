@@ -124,7 +124,7 @@ test('§5.6, §10.3 confirm: what each mark covers, and the sentence', async t =
   const seen = Object.fromEntries((await controls(page)).map(c => [c.label, c.confirm]));
   const zone = 'In a danger zone.';
   assert.deepEqual(seen, {
-    a: 'On the button.', b: 'Press "b" for Sam?', c: 'Pays.', d: undefined, e: undefined, f: 'Pays.', g: undefined,
+    a: 'On the button.', b: 'Press "b" for "Sam"?', c: 'Pays.', d: undefined, e: undefined, f: 'Pays.', g: undefined,
     h: 'Pays.', i: undefined, j: zone, k: zone, l: zone, m: undefined, n: 'From htmx?', o: 'Mark. From htmx?',
     p: 'Press "p"?', q: undefined, r: 'Inherited?', s: undefined, t: 'On the submitter.', u: 'On the submitter.' });
 });

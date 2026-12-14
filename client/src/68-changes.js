@@ -1,5 +1,5 @@
-// 68-changes: dialogs, details and popovers that open or close. Their `toggle` and `close` events come in a later
-// task, when nothing on the stack shows what caused them (§9.1 "State changes").
+// 68-changes: events that are still to come from what a step changed (§9.1 "State changes"). Dialogs, details and popovers
+// send `toggle` and `close` in a later task, when nothing on the stack shows what caused them. 67-moves.js has the rest.
 
 const CHANGEABLE = 'dialog,details,[popover]';
 /** How long a coming event is waited for. The browser sends it within a task or two; this is only a backstop. */
@@ -19,6 +19,9 @@ function isOpen(el) {
 
 const openStates = () => new Map([...document.querySelectorAll(CHANGEABLE)].map(el => [el, isOpen(el)]));
 
+/** Everything that noteChanges compares with. */
+const pageState = () => ({ ...moveState(), open: openStates() });
+
 /**
  * Compare with the states before, and expect the events that the changes will send. `toggling` holds the beforetoggle
  * events seen in between: a popover that opened and closed looks unchanged, and still sends a toggle. `toggled` holds
@@ -33,15 +36,18 @@ function noteChanges(before, { toggling, toggled = [] }, cause) {
     if (event.newState === 'closed' && event.target.localName === 'dialog') expect(event.target, 'close');
   }
   if (!before) return;
-  for (const [el, open] of openStates()) {
-    const isNew = !before.has(el);
-    if (isNew ? !open : before.get(el) === open) continue;
+  noteMoves(before, cause);
+  // Also what has been removed meanwhile: it still sends its event.
+  for (const el of new Set([...before.open.keys(), ...document.querySelectorAll(CHANGEABLE)])) {
+    const open = isOpen(el);
+    const isNew = !before.open.has(el);
+    if (isNew ? !open : before.open.get(el) === open) continue;
     if (el.localName === 'details') expect(el, 'toggle', !isNew);
     if (el.localName === 'dialog' && !open) expect(el, 'close');
   }
 }
 
-function expectEvent(el, name, cause, waits) {
+function expectEvent(el, name, cause, waits, ms = CHANGE_WAIT) {
   if ([...expectedEvents].some(one => one.el === el && one.name === name)) return;
   const expected = { el, name, cause };
   expectedEvents.add(expected);
@@ -59,7 +65,7 @@ function expectEvent(el, name, cause, waits) {
     causedEvents.add(event);
     setTimeout(over); // after the page's own listeners have run
   };
-  const timer = setTimeout(over, CHANGE_WAIT);
+  const timer = setTimeout(over, timerMs(ms));
   el.addEventListener(name, arrived, true);
 }
 
@@ -71,7 +77,7 @@ function expectedCause({ target, type }) {
 // The states before a linked request's answer changes the page. Without this hook, beforetoggle still shows most.
 onHook('htmx_before_response', (el, { ctx }) => {
   const link = links.get(ctx);
-  if (link) link.before = openStates();
+  if (link) link.before = pageState();
 });
 
 onHook('htmx_finally_request', (el, { ctx }) => {

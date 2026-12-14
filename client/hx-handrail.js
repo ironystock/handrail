@@ -65,6 +65,11 @@ function lazy(obj, name, make) {
 // Control characters other than whitespace, and the characters that change text direction (§5.3).
 const UNSAFE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;
 
+/** The same, with what else can't be seen. A person who is asked must see all there is (§10.3). */
+const UNSEEN = new RegExp(`${UNSAFE.source}|[\\p{Cf}\\p{DI}]`, 'gu');
+/** The longest name or searched text (§7.3). A long one would be compared with everything on the page. */
+const INPUT_MAX = 1000;
+
 const LABEL_MAX = 120;
 const ROW_MAX = 80;
 const PROBLEM_MAX = 200;
@@ -91,6 +96,17 @@ function normalize(text) {
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+/** A copy of what a caller gave, so that nothing changes between the check and the use. null if it can't be copied. */
+function copyOf(input) {
+  try {
+    return structuredClone(input);
+  } catch {
+    return null;
+  }
+}
+
+const isLong = text => typeof text === 'string' && text.length > INPUT_MAX;
+
 /** Two texts match exactly (§6.2). */
 function sameText(a, b) {
   if (a.trim() === b.trim()) return true;
@@ -98,9 +114,13 @@ function sameText(a, b) {
   return normal !== '' && normal === normalize(b);
 }
 
+/** The last searched words, normalized. One search compares them with everything on the page. */
+let searched = ['', ''];
+
 /** words is in text as a run of whole words, or they match exactly (§6.2). */
 function hasWords(text, words) {
-  const normal = normalize(words);
+  if (searched[0] !== words) searched = [words, normalize(words)];
+  const [, normal] = searched;
   if (normal === '') return sameText(text, words);
   return ` ${normalize(text)} `.includes(` ${normal} `);
 }
@@ -388,7 +408,8 @@ function htmxRequest(owner, submitter) {
 
 /** Submitting form with this submitter, or with none. */
 function submitRequest(form, submitter) {
-  return listensFor(form, isSubmit) ? htmxRequest(form, submitter) : nativeSubmit(form, submitter);
+  if (listensFor(form, isSubmit)) return htmxRequest(form, submitter);
+  return sendsMessage(form, isSubmit) ? null : nativeSubmit(form, submitter);
 }
 
 /** The same, when the browser submits it. */
@@ -414,7 +435,9 @@ function requestOf(control) {
   }
   if (control.verbs.includes('press') || kind === 'link') {
     if (listensFor(el, isClick)) return htmxRequest(el);
+    if (sendsMessage(el, isClick)) return null;
     if (kind === 'link') return followRequest(el);
+    if (control.acted) return control.acted.request;
     const form = isSubmitButton(el) ? formOf(el) : null;
     return form ? submitRequest(form, el) : null;
   }
@@ -422,14 +445,18 @@ function requestOf(control) {
   return owner ? htmxRequest(owner) : null;
 }
 
+/** The control, what it activates or the owner of the request is under a secret mark. */
+const isPrivateUse = ({ el, acted }, owner = null) => [el, acted?.el, owner].some(one => markedBy(one, 'secret') !== null);
+
 /** §5.6: method and path, never the query string. Another origin comes before the path. */
 function requestText(control) {
   const { request } = control;
   if (!request) return null;
-  // Under a secret mark the path can be the secret, as in /codes/ABC-123.
-  if (markedBy(control.el, 'secret') || markedBy(request.owner, 'secret')) return `${request.method} ${SECRET}`;
   const { origin, pathname } = request.url;
-  return `${request.method} ${origin === location.origin ? '' : origin}${pathname}`;
+  const foreign = origin === location.origin ? '' : origin;
+  // Under a secret mark the path can be the secret, as in /codes/ABC-123.
+  const path = isPrivateUse(control, request.owner) ? `${foreign && '/'}${SECRET}` : pathname;
+  return `${request.method} ${foreign}${path}`;
 }
 
 // 24-visible: rendered, inert, and which modal dialog is in the way (§5.2).
@@ -524,6 +551,9 @@ function kindOf(el) {
   return ROLES.includes(role) ? `role-${role}` : null;
 }
 
+/** A field, as opposed to a button. A mark on its form doesn't cover its own requests. */
+const isField = el => el.matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
+
 function inputKind(type) {
   switch (type) {
     case 'hidden': return null;
@@ -542,6 +572,42 @@ function isSubmitButton(el) {
   return (el.localName === 'button' && el.type === 'submit')
     || (el.localName === 'input' && (el.type === 'submit' || el.type === 'image'));
 }
+
+// 30-activates: what a click on an element really operates (§8.1). A prediction from the markup, for a better question.
+// 77-guard.js judges the real events.
+
+const isLink = el => (el.localName === 'a' || el.localName === 'area') && el.hasAttribute('href');
+
+/**
+ * The element that the browser's own action for a click at `el` belongs to, which may be el: the nearest link, submit or
+ * reset button, or <details>, or the control of a label. Without one it is the button around el, else null.
+ */
+function activatedBy(el) {
+  let button = null;
+  for (let at = el; at; at = at.parentElement) {
+    if (isLink(at)) return at;
+    if (at.localName === 'input' || at.localName === 'select' || at.localName === 'textarea') return at;
+    if (at.localName === 'button') {
+      if (at.disabled || (at.type !== 'button' && formOf(at))) return at;
+      button ??= at;
+    }
+    // A click on a button inside a label doesn't count as one on the label.
+    if (at.localName === 'label' && !button && at.control) return at.control;
+    if (at.localName === 'summary' && at.parentElement?.localName === 'details') return at.parentElement;
+  }
+  return button;
+}
+
+/** For a control that is pressed: the control its click activates instead of itself, or null. */
+function actedOn({ el, page, verbs }) {
+  if (!verbs.includes('press')) return null;
+  const at = activatedBy(el);
+  return at && at !== el ? page.controlOf(at) : null;
+}
+
+/** An element that sends over a WebSocket when it hears such an event (hx-ws). Nothing can hold that. */
+const sendsMessage = (el, test) => el._htmx?.ws?.sendInitialized === true
+  && el._htmx.triggerSpecs.some(spec => test(spec.name.replace(/\[.*$/, '')) && reaches(spec, el));
 
 // 32-labels: what a control is called (§5.3). A subset of the accessible-name computation, not the whole of it.
 
@@ -695,7 +761,7 @@ const VERB_WORDS = {
 /** The client's own sentence, for an empty mark or an hx-confirm that is code. */
 function plainSentence(control, verb = control.verbs[0]) {
   const name = control.label === null ? 'this control' : quote(control.label);
-  const row = control.row?.name ? ` for ${cut(control.row.name, ROW_MAX)}` : '';
+  const row = control.row?.name ? ` for ${quote(cut(control.row.name, ROW_MAX))}` : '';
   return `${VERB_WORDS[verb] ?? 'Use'} ${name}${row}?`;
 }
 
@@ -709,22 +775,26 @@ function nearestMarkedContainer(el) {
 
 /**
  * The element whose confirm mark covers using the control, nearest first, or null:
- * the control or its submitter; then its form, for submitting and for requests its buttons own; then any other
- * container, for every request inside it and for native actions other than set, open and close.
+ * the control, its submitter or what pressing it activates; then its form, for submitting and for requests its buttons
+ * own; then any other container, for every request inside it and for native actions other than set, open and close.
  */
 function confirmMark(control) {
   const { el, els, kind, page, request } = control;
   const submitter = kind === 'form' ? page.defaultButton(el) : null;
-  const own = [...els, submitter].find(one => one && hasMark(one, 'confirm') && !isHidden(one));
+  const acted = control.acted?.el ?? null;
+  const own = [...els, submitter, acted].find(one => one && hasMark(one, 'confirm') && !isHidden(one));
   if (own) return own;
 
   let form = kind === 'form' ? el : null;
-  if (isPressable(control) && (request || isSubmitButton(el))) form = formOf(el) ?? el.closest('form');
+  if (isPressable(control) && (request || isSubmitButton(acted ?? el))) {
+    form = formOf(acted ?? el) ?? (acted ?? el).closest('form');
+    if (acted && isField(acted)) form = null; // its form doesn't cover a field's own request
+  }
   if (form && hasMark(form, 'confirm')) return form;
 
   const isNativeAction = isPressable(control) || kind === 'link' || kind === 'form';
   if (!isNativeAction && !request) return null;
-  return nearestMarkedContainer(el) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
+  return nearestMarkedContainer(el) ?? (acted && nearestMarkedContainer(acted)) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
 }
 
 /** The whole sentence, or null when nothing asks. Words from a secret region are for the person only (§10.2). */
@@ -760,20 +830,28 @@ function joinSentence(mark, asked, plain) {
  */
 function readPage() {
   noteSecrets(document);
-  const page = { rows: new Map(), modal: findModal() };
+  const page = makePage(findModal());
   page.all = collect(page);
   page.listed = page.all.filter(control => !control.behind);
+  return page;
+}
+
+/** A page whose controls haven't been collected: enough to look at one element with controlOf. */
+function makePage(modal = null) {
+  const page = { rows: new Map(), modal, all: [], listed: [] };
   lazy(page, 'headings', () => [...document.querySelectorAll(HEADING)]);
   lazy(page, 'defaults', readDefaultButtons);
   lazy(page, 'prints', countPrints);
   page.defaultButton = form => page.defaults.get(form) ?? null;
-  page.controlOf = el => page.all.find(control => control.els.includes(el)) ?? makeControl(page, kindOf(el), el);
+  page.controlOf = el => page.all.find(control => control.els.includes(el))
+    ?? makeControl(page, kindOf(el) ?? (isLink(el) ? 'link' : 'element'), el);
   return page;
 }
 
 /**
  * A control: { kind, el, els, page, verbs, behind } and, worked out when asked for, label (cut, or null), fullLabel,
- * row (36-rows.js, or null), section, request (20-htmx.js), secret and print (48-refs.js).
+ * row (36-rows.js, or null), section, acted (30-activates.js, or null), request (20-htmx.js), secret and print
+ * (48-refs.js).
  * `els` has one element, except for a radio group, where it holds the buttons that are listed and `el` is the first.
  */
 function makeControl(page, kind, el) {
@@ -783,6 +861,7 @@ function makeControl(page, kind, el) {
   lazy(control, 'label', ({ fullLabel }) => cut(fullLabel, LABEL_MAX) || null);
   lazy(control, 'row', rowOf);
   lazy(control, 'section', sectionOf);
+  lazy(control, 'acted', actedOn);
   lazy(control, 'request', requestOf);
   lazy(control, 'secret', ({ els }) => els.some(isSecret));
   lazy(control, 'print', printOf);
@@ -957,6 +1036,7 @@ function describe(control, { optionText = null } = {}) {
   out.do = [...control.verbs];
   // Its default button can't be named, so submitting fails as not-found (§8.5).
   if (kind === 'form' && hasHiddenSubmitter(control)) out.do = [];
+  if (control.acted && isHidden(control.acted.el)) out.do = [];
   if (kind === 'text') out.type = el.localName === 'textarea' ? 'textarea' : el.type;
   const value = valueOf(control);
   if (value !== undefined) out.value = value;
@@ -975,14 +1055,21 @@ const hasHiddenSubmitter = ({ el, page }) => {
   return button !== null && isHidden(button);
 };
 
+/** A secret toggle or radio group. Whatever tells its state tells the secret (§10.2). */
+const isSecretState = ({ kind, el, secret }) => secret && (kind === 'toggle' || (kind === 'choice' && isRadio(el)));
+
+/** An option under a secret mark, in a choice that may not be secret itself. */
+const isSecretOption = option => markedBy(option, 'secret') !== null;
+
 /** A field's value as it may be shown, or undefined when there is none to show. */
 function valueOf(control) {
   const { kind, secret } = control;
   if (!['text', 'file', 'toggle', 'choice'].includes(kind)) return undefined;
   const value = rawValue(control);
+  if (!secret && kind === 'choice' && !isRadio(control.el) && [...control.el.selectedOptions].some(isSecretOption)) return SECRET;
   if (!secret) return value;
-  // "Not ticked" is a value too, so a secret toggle never shows as empty.
-  if (kind === 'toggle') return SECRET;
+  // "Not ticked" is a value too, so a secret toggle or radio group never shows as empty.
+  if (isSecretState(control)) return SECRET;
   return value === undefined || value.length === 0 ? '' : SECRET;
 }
 
@@ -1017,8 +1104,8 @@ function describeOptions(control, optionText) {
   const shown = options.filter(({ label }, i) =>
     i < OPTIONS_MAX || (optionText !== null && hasWords(label, optionText)));
   const out = {
-    options: shown.map(({ label, value, disabled }) => {
-      const option = { label: cut(label, LABEL_MAX) || null, value };
+    options: shown.map(({ el, label, value, disabled }) => {
+      const option = isSecretOption(el) ? { label: null } : { label: cut(label, LABEL_MAX) || null, value };
       if (disabled) option.disabled = true;
       return option;
     })
@@ -1043,10 +1130,10 @@ function flagsOf(control) {
   if (isField) {
     if (els.some(one => one.required || isTrue(one, 'aria-required'))) flags.required = true;
     if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) flags.readonly = true;
-    const wrong = els.find(isInvalid);
+    const wrong = secret ? null : els.find(isInvalid); // it would tell something about the value
     if (wrong) {
       flags.invalid = true;
-      const problem = problemOf(wrong, secret);
+      const problem = problemOf(wrong);
       if (problem) flags.problem = problem;
     }
   }
@@ -1055,9 +1142,8 @@ function flagsOf(control) {
   return flags;
 }
 
-/** What is wrong with a field, as the page shows it or the browser words it. A message can quote a secret. */
-function problemOf(el, secret) {
-  if (secret) return 'Not accepted.';
+/** What is wrong with a field, as the page shows it or the browser words it. */
+function problemOf(el) {
   const shown = attribute =>
     clean(idList(el, attribute).map(target => readText(target, { visible: true })).join(' '));
   return cut(shown('aria-errormessage') || shown('aria-describedby') || clean(el.validationMessage), PROBLEM_MAX);
@@ -1295,7 +1381,7 @@ function queryProblem(input) {
       if (!Number.isInteger(value) || value < 0) return 'from must be a whole number, 0 or more.';
     } else if (!['text', 'row', 'section', 'kind'].includes(key)) {
       return `${quote(key)} is not something query accepts.`;
-    } else if (typeof value !== 'string') return `${key} must be a string.`;
+    } else if (typeof value !== 'string' || isLong(value)) return `${key} must be a string of at most ${INPUT_MAX} characters.`;
   }
   return null;
 }
@@ -1305,11 +1391,11 @@ const optionMatches = (control, text) => control.kind === 'choice' && !control.s
   && optionsOf(control).some(({ label }) => label !== '' && hasWords(label, text));
 
 /** §7.2. A bad input gives no controls and an `error`, never an exception (§11.2). */
-function query(input = {}) {
+function query(given = {}) {
+  const input = copyOf(given);
   const problem = queryProblem(input);
   if (problem) return { controls: [], total: 0, next: null, ...fail('bad-call', problem) };
-  const given = key => input[key]?.trim() ? input[key] : null;
-  const [text, row, section, kind] = ['text', 'row', 'section', 'kind'].map(given);
+  const [text, row, section, kind] = ['text', 'row', 'section', 'kind'].map(key => input[key]?.trim() ? input[key] : null);
   const from = input.from ?? 0;
   // For text, a row is its name. Its cells hold the labels of its controls, so one button would match them all.
   const matchesText = control => !REF.test(text.trim()) && (labelMatches(control, text, hasWords)
@@ -1434,12 +1520,21 @@ const QUIET_EVENTS = ['toggle', 'close', 'cancel'];
 
 const summaryOf = details => details.querySelector(':scope > summary');
 
+/** What a step operates: the control, or what pressing it activates (30-activates.js). */
+const stepTarget = ({ control }) => control.acted?.el ?? control.el;
+
 /** The form a step is about: the form itself, or the one that owns the control. */
-const stepForm = ({ control }) => control.kind === 'form' ? control.el : formOf(control.el);
+const stepForm = step => step.control.kind === 'form' ? step.control.el : formOf(stepTarget(step));
 
 /** The submit button a step clicks, or null. */
-const stepSubmitter = ({ do: verb, control, submitter }) => verb === 'submit' ? submitter?.el ?? null
-  : verb === 'press' && isSubmitButton(control.el) && formOf(control.el) ? control.el : null;
+function stepSubmitter(step) {
+  if (step.do === 'submit') return step.submitter?.el ?? null;
+  const at = stepTarget(step);
+  return step.do === 'press' && isSubmitButton(at) && formOf(at) ? at : null;
+}
+
+/** The link a step follows, named or around what is pressed, or null. */
+const stepLink = step => ['press', 'follow'].includes(step.do) && isLink(stepTarget(step)) ? stepTarget(step) : null;
 
 const submits = step => step.do === 'submit' || stepSubmitter(step) !== null;
 
@@ -1447,17 +1542,20 @@ const submits = step => step.do === 'submit' || stepSubmitter(step) !== null;
 function eventsOf(step) {
   const { do: verb, control } = step;
   const { el, kind } = control;
-  if (verb === 'set') {
-    const at = step.plan?.target ?? el;
-    return [...(['checkbox', 'radio'].includes(at.type) ? [['click', at]] : []), ['input', at], ['change', at]];
-  }
+  const fieldEvents = at => [...(['checkbox', 'radio'].includes(at.type) ? [['click', at]] : []), ['input', at], ['change', at]];
+  if (verb === 'set') return fieldEvents(step.plan?.target ?? el);
   if (kind === 'details') return [['click', summaryOf(el) ?? el], ['toggle', el]];
   if (kind === 'dialog') return QUIET_EVENTS.map(name => [name, el]);
   const clicked = verb === 'submit' ? step.submitter?.el : el;
   const events = clicked ? [['click', clicked]] : [];
+  const at = stepTarget(step);
+  if (at.localName === 'details') events.push(['toggle', at]);
+  else if (isField(at)) events.push(...fieldEvents(at));
+  else if (clicked && at !== el && !at.contains(el)) events.push(['click', at]); // a label's button
   // When htmx takes the click of a submit button, the browser doesn't submit.
-  if (submits(step) && !(clicked && takesClick(clicked))) events.push(['submit', stepForm(step)]);
-  else if (el.type === 'reset' && formOf(el)) events.push(['reset', formOf(el)]);
+  const button = stepSubmitter(step);
+  if (submits(step) && !(button && takesClick(button))) events.push(['submit', stepForm(step)]);
+  else if (at.type === 'reset' && formOf(at)) events.push(['reset', formOf(at)]);
   return events;
 }
 
@@ -1483,14 +1581,14 @@ const eventName = ({ name }) => name.replace(/\[[^]*$/, '');
 function hears(spec, owner, name, start) {
   if (eventName(spec) !== name) return false;
   if (spec.from === 'self' && start !== owner) return false;
-  if (spec.from === 'outside' && owner.contains(start)) return false;
-  try {
+  try { // start can be window, which has neither
+    if (spec.from === 'outside' && owner.contains(start)) return false;
     if (spec.target && !start.matches(spec.target)) return false;
   } catch {
     return false;
   }
   return (spec.listeners ?? []).some(({ fromElt, capture }) => fromElt === start
-    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || Boolean(fromElt.contains?.(start)))));
+    || ((capture || !QUIET_EVENTS.includes(name)) && (fromElt === window || (start instanceof Node && Boolean(fromElt.contains?.(start))))));
 }
 
 /** The likely owners of requests that a step makes: [{ owner, specs }]. */
@@ -1504,9 +1602,16 @@ function likelyOwners(step) {
   return found;
 }
 
+/** Elements that will send a WebSocket message because of a step. Nothing holds one, so it is a direct action (§10.3). */
+function likelySenders(step) {
+  const events = eventsOf(step);
+  return [...document.querySelectorAll('[data-htmx-powered]')].filter(el => el._htmx?.ws?.sendInitialized === true
+    && el._htmx.triggerSpecs.some(spec => events.some(([name, start]) => hears(spec, el, name, start))));
+}
+
 /** The control itself, what is clicked for it, or its form. */
 const isOwnOwner = (step, owner) => step.control.els.includes(owner) || owner === step.submitter?.el
-  || owner === stepForm(step) || (step.control.kind === 'details' && owner === summaryOf(step.control.el));
+  || owner === stepTarget(step) || owner === stepForm(step) || (step.control.kind === 'details' && owner === summaryOf(step.control.el));
 
 // `once` may be spent, and a passive listener can't stop the browser (§10.3).
 const isFirm = ({ once, passive }) => !once && !passive;
@@ -1522,7 +1627,8 @@ const isScriptOwner = (owner, submitter) => isScript(api.determineMethodAndActio
 
 /** The request the browser itself would make for a step: { method, url } or null. */
 function nativeRequest(step) {
-  if (step.do === 'follow') return followRequest(step.control.el);
+  const link = stepLink(step);
+  if (link) return followRequest(link);
   return submits(step) ? nativeSubmit(stepForm(step), stepSubmitter(step)) : null;
 }
 
@@ -1531,6 +1637,7 @@ function nativeRequest(step) {
  * - owners: its likely owners
  * - direct: something happens that can't be held: a native action, or an owner's js: code (§10.3)
  * - script: the owner of that js: code, or null
+ * - senders: elements that will send a WebSocket message
  * - native: the request the browser itself would make, unless htmx stops it
  */
 function foresee(step) {
@@ -1538,17 +1645,70 @@ function foresee(step) {
   const own = owners.filter(({ owner }) => isOwnOwner(step, owner));
   const submitter = stepSubmitter(step);
   const script = own.find(({ owner }) => isScriptOwner(owner, submitter))?.owner ?? null;
-  const clicked = step.do === 'follow' ? step.control.el : submitter;
+  const clicked = stepLink(step) ?? submitter;
   const form = submits(step) ? stepForm(step) : null;
+  const senders = likelySenders(step);
   // Both ways: htmx takes the event, and the browser may act on it too.
-  const stopped = own.some(({ specs }) =>
-    (clicked && listensOn(specs, 'click', clicked)) || (form && listensOn(specs, 'submit', form)));
-  const native = nativeRequest(step);
+  const stopped = own.some(({ specs }) => (clicked && (listensOn(specs, 'click', clicked)
+    || (clicked.contains(step.control.el) && listensOn(specs, 'click', step.control.el))))
+    || (form && listensOn(specs, 'submit', form)));
+  // hx-ws always stops a submit that it takes.
+  const native = form && senders.includes(form) ? null : nativeRequest(step);
   return {
-    owners, script, native,
-    direct: own.length === 0 || script !== null || (native !== null && !stopped)
+    owners, script, senders,
+    // Once htmx runs an owner's code it has stopped the browser, so the browser's own request isn't what happens.
+    native: script && stopped ? null : native,
+    direct: own.length === 0 || script !== null || senders.length > 0 || (native !== null && !stopped)
   };
 }
+
+// 65-waits: events of a step that wait in an element's `delay` or `throttle`, or for hx-ws to send (§9.1).
+
+/** How long after its time a waiting event still counts. Timers run late when the page is busy. */
+const WAIT_SLACK = 40;
+
+/**
+ * element -> { cause, until } while an event that a step caused waits there. A newer event replaces it in htmx, and what
+ * is then sent still has the step's values in it. So the element's next request is the step's, whoever's event it has.
+ */
+const waitingIn = new Map();
+/** Names of the events that some element hears with a delay or throttle, or sends a message for. */
+const slowNames = new Set();
+
+const waitOf = ({ delay, throttle }) => window.htmx.parseInterval(delay ?? throttle) ?? 0;
+const isSender = el => el._htmx?.ws?.sendInitialized === true;
+
+/** Called for every event that the client hears, before htmx gets it. `cause` is null when no step caused it. */
+function noteWaiting(event, cause) {
+  if (!slowNames.has(event.type) || (!cause && waitingIn.size === 0)) return;
+  const [start] = event.composedPath();
+  for (const el of document.querySelectorAll('[data-htmx-powered]')) {
+    const now = performance.now();
+    const known = waitingIn.get(el);
+    if (known && known.until < now) waitingIn.delete(el);
+    if (!cause && !(known?.until >= now)) continue;
+    const heard = (isSender(el) ? el._htmx.triggerSpecs : requestSpecs(el)).filter(spec =>
+      (waitOf(spec) > 0 || isSender(el)) && hears(spec, el, event.type, start));
+    if (heard.length === 0) continue;
+    const wait = Math.max(...heard.map(waitOf)) + WAIT_SLACK;
+    waitingIn.set(el, { cause: cause ?? known.cause, until: now + wait });
+    setTimeout(changed, timerMs(wait + 1));
+  }
+}
+
+/** The cause of what is waiting in el, or null. It is taken out, unless a timer of el's is only passing by. */
+function takeWaiting(el, isTimer = false) {
+  const known = waitingIn.get(el);
+  if (!known) return null;
+  if (!isTimer) waitingIn.delete(el);
+  return known.until >= performance.now() ? known.cause : null;
+}
+
+/** A request of the step's own may still come from an element where its event waits. */
+const isWaitingForDelayed = step => [...waitingIn.values()].some(({ cause, until }) =>
+  cause.step === step && !cause.followUp && until >= performance.now());
+
+onHook('htmx_before_cleanup', el => { waitingIn.delete(el); });
 
 // 66-causes: which step, if any, caused an event (§9.1 rules 1 to 4).
 
@@ -1557,17 +1717,24 @@ let dispatching = null;
 
 /** event -> { step, followUp } for the events a step caused. They last as long as the event does. */
 const causes = new WeakMap();
-/** Trusted `submit` and `input` events that the browser dispatched with no script running: a person's own. */
+/** Trusted `submit`, `input` and `formdata` events that the browser dispatched with no script running: a person's own. */
 const unprompted = new WeakSet();
+const UNPROMPTED = ['submit', 'input', 'formdata'];
+/** The checkbox, radio button or select that a person has just changed. Its `change` follows in the same task. */
+let changedByPerson = null;
+/** Every event that noteEvent has had. */
+const noted = new WeakSet();
 /** Events that may still be being dispatched: a person's device events, and those a step caused. */
 const deviceEvents = new Set();
 const causedEvents = new Set();
 
 // Every name that the client itself needs to hear. Trigger names are added as htmx meets them.
 const BASE_NAMES = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu',
-  'keydown', 'keyup', 'keypress', 'touchstart', 'touchend', 'submit', 'reset', 'input', 'change', 'invalid',
-  'beforetoggle', 'toggle', 'close', 'cancel'];
+  'keydown', 'keyup', 'keypress', 'touchstart', 'touchend', 'submit', 'reset', 'formdata', 'input', 'change',
+  'invalid', 'beforetoggle', 'toggle', 'close', 'cancel'];
 const heard = new Set();
+/** Those that an element of htmx's is triggered by. */
+const triggerNames = new Set();
 
 /** Listen for an event name from now on. `window` in the capture phase comes before any listener on an element. */
 function hear(name) {
@@ -1576,16 +1743,36 @@ function hear(name) {
   // A microtask runs between two listeners only when no script is on the stack, so a script's click() or
   // requestSubmit() fails the test. It proves nothing for change, close and toggle (§9.1).
   window.addEventListener(name, event => {
-    if (event.isTrusted && (name === 'submit' || name === 'input')) queueMicrotask(() => unprompted.add(event));
+    if (!event.isTrusted || !UNPROMPTED.includes(name)) return;
+    queueMicrotask(() => {
+      if (event.eventPhase === 0) return; // a script's, and over
+      unprompted.add(event);
+      if (name === 'input') noteTyped(event);
+    });
   }, true);
   window.addEventListener(name, noteEvent, true);
+}
+
+/** A person has put something into a field themselves. */
+function noteTyped({ target }) {
+  forgetAgent(target);
+  if (!['checkbox', 'radio', 'select-one', 'select-multiple'].includes(target.type)) return;
+  changedByPerson = target;
+  setTimeout(() => { changedByPerson = null; });
 }
 
 /** Listen for what the elements under root are triggered by. htmx never says which event it got. */
 function hearTriggers(root) {
   const powered = [...root.querySelectorAll('[data-htmx-powered]')];
   if (root._htmx) powered.push(root);
-  for (const el of powered) for (const spec of el._htmx?.triggerSpecs ?? []) hear(eventName(spec));
+  for (const el of powered) {
+    for (const spec of el._htmx?.triggerSpecs ?? []) {
+      const name = eventName(spec);
+      triggerNames.add(name);
+      if (waitOf(spec) > 0 || isSender(el)) slowNames.add(name);
+      hear(name);
+    }
+  }
 }
 
 const isDeviceEvent = event => event.isTrusted && (event instanceof MouseEvent || event instanceof KeyboardEvent
@@ -1601,24 +1788,52 @@ function stillRunning(events) {
 function isTheirs(event) {
   if (event instanceof Event) {
     if (isDeviceEvent(event) || unprompted.has(event)) return true;
-    if (['every', 'intersect'].includes(event.type) && !event.isTrusted && !event.bubbles) return true; // htmx's timers
+    if (event.isTrusted && event.type === 'change' && event.target === changedByPerson) return true;
   }
   return stillRunning(deviceEvents).size > 0;
 }
 
+/** An event that htmx sends itself: on a timer, or when something scrolls into view. */
+const isSent = (event, name) => event instanceof Event && event.type === name && !event.isTrusted && !event.bubbles;
+
 function noteEvent(event) {
+  if (noted.has(event)) return;
+  noted.add(event);
+  const cause = guardEvent(event, causeOfEvent(event));
+  if (cause) causes.set(event, cause);
+  if (cause && !dispatching) stillRunning(causedEvents).add(event);
+  noteWaiting(event, cause);
+}
+
+function causeOfEvent(event) {
   if (dispatching) {
-    causes.set(event, { step: dispatching, followUp: false });
     if (['click', 'submit', 'invalid'].includes(event.type)) dispatching.events.push(event);
     if (event.type === 'beforetoggle') dispatching.toggling.push(event);
-    return;
+    return { step: dispatching, followUp: false };
   }
   if (event.type === 'invalid') runningCall?.step?.events.push(event); // a trigger with a delay validates late
   if (isDeviceEvent(event)) stillRunning(deviceEvents).add(event);
-  const cause = expectedCause(event) ?? windowCause(event);
-  if (!cause) return;
-  causes.set(event, cause);
-  stillRunning(causedEvents).add(event);
+  return expectedCause(event) ?? runningCause(event) ?? windowCause(event);
+}
+
+/** The cause of a caused event that is still being dispatched, when this one starts inside it. */
+function runningCause(event) {
+  const running = [...stillRunning(causedEvents)].map(one => causes.get(one)).filter(Boolean);
+  return running.find(({ followUp }) => !followUp) ?? (isTheirs(event) ? null : running.at(-1)) ?? null;
+}
+
+/** How long after a step something covered by a mark still counts as following from it (§9.1 rule 5). Provisional. */
+const LATE_MS = 1000;
+/** Steps that have been dispatched, until LATE_MS after they ended. */
+const recentSteps = new Set();
+
+/** Rule 5: the step that could be behind this, unless it is shown to be a person's. Only for what a mark covers. */
+function lateCause(event) {
+  if (isTheirs(event) || isSent(event, 'every')) return null;
+  for (const step of recentSteps) if (performance.now() - (step.endedAt ?? Infinity) > LATE_MS) recentSteps.delete(step);
+  const recent = [...recentSteps];
+  const step = recent.findLast(({ call }) => call.via === 'webmcp') ?? recent.at(-1);
+  return step ? { step, followUp: true } : null;
 }
 
 /** Rule 4: an event in the follow-up window of a linked request, unless a person or the page caused it. */
@@ -1627,7 +1842,7 @@ function windowCause(event) {
   if (!link) return null;
   if (event.type === 'beforetoggle') link.toggling.push(event);
   if (event.type === 'toggle' || event.type === 'close') link.toggled.push(event);
-  return isTheirs(event) ? null : { step: link.step, followUp: true };
+  return isTheirs(event) || isSent(event, 'every') || isSent(event, 'intersect') ? null : { step: link.step, followUp: true };
 }
 
 /**
@@ -1645,19 +1860,19 @@ const isStream = ({ response }) =>
   (response?.raw?.headers?.get('Content-Type') ?? '').toLowerCase().includes('text/event-stream');
 
 /** The step that caused this request, as { step, followUp }, or null. Called while htmx configures it. */
-function causeOf({ sourceEvent, request }) {
+function causeOf({ sourceElement, sourceEvent, request, confirm }) {
+  const waiting = takeWaiting(sourceElement, isSent(sourceEvent, 'every'));
   if (dispatching) return { step: dispatching, followUp: false };
-  const known = causes.get(sourceEvent);
+  // For an event on window itself, htmx can have added its listener before the client did.
+  if (sourceEvent instanceof Event && sourceEvent.eventPhase !== 0) noteEvent(sourceEvent);
+  const known = causes.get(sourceEvent) ?? waiting ?? runningCause(sourceEvent);
   if (known) return known;
-  const running = [...stillRunning(causedEvents)].map(event => causes.get(event));
-  const primary = running.find(({ followUp }) => !followUp);
-  if (primary) return primary;
-  if (isTheirs(sourceEvent)) return null;
+  if (isTheirs(sourceEvent) || isSent(sourceEvent, 'every')) return null;
   const isRestore = !(sourceEvent instanceof Event) && request.headers?.['HX-History-Restore-Request'] !== undefined;
   if (isRestore) return null;
-  if (running.length) return running.at(-1);
-  const link = openWindow();
-  return link ? { step: link.step, followUp: true } : null;
+  const link = isSent(sourceEvent, 'intersect') ? null : openWindow();
+  if (link) return { step: link.step, followUp: true };
+  return confirm || markOf(sourceElement, sourceEvent?.submitter) ? lateCause(sourceEvent) : null;
 }
 
 /** The names in an HX-Trigger header, so that a delayed listener's event is recorded too. */
@@ -1683,8 +1898,56 @@ onHook('htmx_before_response', (el, { ctx }) => {
   for (const name of namesIn(ctx.hx?.trigger)) hear(name);
 });
 
-// 68-changes: dialogs, details and popovers that open or close. Their `toggle` and `close` events come in a later
-// task, when nothing on the stack shows what caused them (§9.1 "State changes").
+// 67-moves: the hash, scrolling, transitions and animations. What a dispatch starts there sends its events in later tasks,
+// when nothing on the stack shows what caused them (§9.1 "Other late events").
+
+/** What can scroll and has a trigger that hears it: [element, left, top]. A smooth scroll hasn't moved yet when this is read. */
+function scrollPlaces() {
+  if (!triggerNames.has('scroll') && !triggerNames.has('scrollend')) return [];
+  const places = new Set([document]);
+  for (const { _htmx } of document.querySelectorAll('[data-htmx-powered]')) {
+    for (const spec of _htmx?.triggerSpecs ?? []) {
+      if (!/^scroll(end)?$/.test(eventName(spec))) continue;
+      for (const { fromElt } of spec.listeners ?? []) if (fromElt instanceof Element) places.add(fromElt);
+    }
+  }
+  return [...places].map(el => {
+    const box = el === document ? document.scrollingElement ?? document.documentElement : el;
+    return [el, box.scrollLeft, box.scrollTop];
+  });
+}
+
+const animations = () => new Set(document.getAnimations?.() ?? []);
+
+const moveState = () => ({ hash: location.hash, scrolled: scrollPlaces(), animated: animations() });
+
+/** Expect the events of what has begun since `before`. A step waits for one only if an element is triggered by it. */
+function noteMoves(before, cause) {
+  const expect = (el, name, ms = CHANGE_WAIT) => expectEvent(el, name, cause, triggerNames.has(name), ms);
+  if (location.hash !== before.hash) {
+    expectEvent(window, 'popstate', cause, false); // Chromium has sent it by now
+    expect(window, 'hashchange');
+  }
+  const places = new Map(before.scrolled.map(([el, left, top]) => [el, [left, top]]));
+  for (const [el, left, top] of scrollPlaces()) {
+    const [x, y] = places.get(el) ?? [left, top];
+    if (x !== left || y !== top) for (const name of ['scroll', 'scrollend']) if (`on${name}` in window) expect(el, name);
+  }
+  for (const animation of animations()) {
+    const el = animation.effect?.target;
+    if (before.animated.has(animation) || !el) continue;
+    const kind = animation instanceof CSSTransition ? 'transition' : animation instanceof CSSAnimation ? 'animation' : null;
+    if (!kind) continue;
+    const { delay, activeDuration, duration } = animation.effect.getComputedTiming();
+    const ms = delay + (Number.isFinite(activeDuration) ? activeDuration : Number(duration)) + CHANGE_WAIT;
+    const names = kind === 'transition' ? ['run', 'start', 'end'] : ['start', 'iteration', 'end'];
+    for (const name of names) expectEvent(el, kind + name, cause, name !== 'iteration' && triggerNames.has(kind + name), ms);
+    expectEvent(el, `${kind}cancel`, cause, false, ms);
+  }
+}
+
+// 68-changes: events that are still to come from what a step changed (§9.1 "State changes"). Dialogs, details and popovers
+// send `toggle` and `close` in a later task, when nothing on the stack shows what caused them. 67-moves.js has the rest.
 
 const CHANGEABLE = 'dialog,details,[popover]';
 /** How long a coming event is waited for. The browser sends it within a task or two; this is only a backstop. */
@@ -1704,6 +1967,9 @@ function isOpen(el) {
 
 const openStates = () => new Map([...document.querySelectorAll(CHANGEABLE)].map(el => [el, isOpen(el)]));
 
+/** Everything that noteChanges compares with. */
+const pageState = () => ({ ...moveState(), open: openStates() });
+
 /**
  * Compare with the states before, and expect the events that the changes will send. `toggling` holds the beforetoggle
  * events seen in between: a popover that opened and closed looks unchanged, and still sends a toggle. `toggled` holds
@@ -1718,15 +1984,18 @@ function noteChanges(before, { toggling, toggled = [] }, cause) {
     if (event.newState === 'closed' && event.target.localName === 'dialog') expect(event.target, 'close');
   }
   if (!before) return;
-  for (const [el, open] of openStates()) {
-    const isNew = !before.has(el);
-    if (isNew ? !open : before.get(el) === open) continue;
+  noteMoves(before, cause);
+  // Also what has been removed meanwhile: it still sends its event.
+  for (const el of new Set([...before.open.keys(), ...document.querySelectorAll(CHANGEABLE)])) {
+    const open = isOpen(el);
+    const isNew = !before.open.has(el);
+    if (isNew ? !open : before.open.get(el) === open) continue;
     if (el.localName === 'details') expect(el, 'toggle', !isNew);
     if (el.localName === 'dialog' && !open) expect(el, 'close');
   }
 }
 
-function expectEvent(el, name, cause, waits) {
+function expectEvent(el, name, cause, waits, ms = CHANGE_WAIT) {
   if ([...expectedEvents].some(one => one.el === el && one.name === name)) return;
   const expected = { el, name, cause };
   expectedEvents.add(expected);
@@ -1744,7 +2013,7 @@ function expectEvent(el, name, cause, waits) {
     causedEvents.add(event);
     setTimeout(over); // after the page's own listeners have run
   };
-  const timer = setTimeout(over, CHANGE_WAIT);
+  const timer = setTimeout(over, timerMs(ms));
   el.addEventListener(name, arrived, true);
 }
 
@@ -1756,7 +2025,7 @@ function expectedCause({ target, type }) {
 // The states before a linked request's answer changes the page. Without this hook, beforetoggle still shows most.
 onHook('htmx_before_response', (el, { ctx }) => {
   const link = links.get(ctx);
-  if (link) link.before = openStates();
+  if (link) link.before = pageState();
 });
 
 onHook('htmx_finally_request', (el, { ctx }) => {
@@ -1906,9 +2175,6 @@ onHook('htmx_before_swap', (el, detail) => {
 
 // 72-covers: whether a request or a direct action has a confirm, and what it says (§10.3 "What has a confirm").
 
-/** A field, whose own requests a mark on its form doesn't cover. */
-const isField = el => el.matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
-
 /** The form whose mark covers a request of owner's: for the form itself and what is in it, but not for its fields. */
 function coveringForm(owner) {
   if (isField(owner) || owner.localName === 'a') return null;
@@ -1916,15 +2182,18 @@ function coveringForm(owner) {
   return form && hasMark(form, 'confirm') ? form : null;
 }
 
+/** The mark that covers a request of owner's, whatever it follows from. The nearest one wins. */
+const markOf = (owner, submitter = null) => [submitter, owner].find(el => el && hasMark(el, 'confirm'))
+  ?? coveringForm(owner) ?? nearestMarkedContainer(owner) ?? (submitter && nearestMarkedContainer(submitter));
+
 /**
  * The confirm of one htmx request, as { sentence, shown }, or null. `asked` is what htmx itself would ask. The nearest
  * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark on the control that
  * the step names covers every primary request of the step, whoever owns it.
  */
 function coverOf(step, { owner, submitter = null, asked, primary }) {
-  const named = primary ? [...step.control.els, step.submitter?.el] : [];
-  const mark = [...named, submitter, owner].find(el => el && hasMark(el, 'confirm'))
-    ?? coveringForm(owner) ?? nearestMarkedContainer(owner) ?? (submitter && nearestMarkedContainer(submitter));
+  const named = primary ? [...step.control.els, step.control.acted?.el, step.submitter?.el] : [];
+  const mark = named.find(el => el && hasMark(el, 'confirm')) ?? markOf(owner, submitter);
   return saying(mark, asked, primary ? step.plain : `Send a request that follows from this? ${step.plain}`, owner);
 }
 
@@ -1942,11 +2211,16 @@ function saying(mark, asked, plain, owner) {
  */
 function directCover(step, { script }) {
   const { control } = step;
-  if (script) return predictedCover(step, script);
+  if (script) {
+    const cover = predictedCover(step, script);
+    return cover && { sentence: `${cover.sentence} ${RUNS_CODE}`, shown: `${cover.shown} ${RUNS_CODE}` };
+  }
   const { request } = control;
   const asked = request?.live ? api.attributeValue(request.owner, 'hx-confirm') : null;
   return saying(confirmMark(control), asked, step.plain, request?.owner ?? control.el);
 }
+
+const RUNS_CODE = 'This runs code on the page.';
 
 /** The confirm that a request of this likely owner will have, as the markup stands. */
 const predictedCover = (step, owner) => coverOf(step, {
@@ -1977,9 +2251,10 @@ function placeOf(el) {
 
 /**
  * The fields that htmx collects for a request, with what a person calls them. Read when the request is configured: a
- * morph could put another row's label on this row's request. `agent` marks what this call has set.
+ * morph could put another row's label on this row's request. `agent` marks what an agent has set. Fields that aren't
+ * sent are in it only for their secrecy.
  */
-function fieldsFor({ sourceElement, request }, call) {
+function fieldsFor({ sourceElement, sourceEvent, request }) {
   const found = new Set(request.form?.elements ?? []);
   const add = el => {
     if (el instanceof Element) for (const one of [el, ...el.querySelectorAll('[name]')]) found.add(one);
@@ -1991,13 +2266,22 @@ function fieldsFor({ sourceElement, request }, call) {
       for (const el of window.htmx.findAll(sourceElement, include)) add(el);
     } catch { /* htmx has already failed on it */ }
   }
-  return readFields(found, call);
+  return readFields(found, sourceEvent?.submitter ?? sourceElement);
 }
 
-const readFields = (elements, call) => [...elements].filter(el => el.getAttribute('name')).map(el => ({
+const readFields = (elements, submitter) => [...elements].filter(el => el.getAttribute('name')).map(el => ({
   name: el.getAttribute('name'), value: el.value, label: cut(entryLabel(el), LABEL_MAX) || null,
-  secret: isSecret(el), agent: wasSetBy(call, el)
+  options: el.localName === 'select' ? [...el.selectedOptions].map(one => ({ label: clean(one.label), value: one.value })) : [],
+  secret: isSecret(el) || (el.localName === 'select' && [...el.selectedOptions].some(isSecretOption)),
+  agent: isAgents(el), isSent: isSentField(el, submitter)
 }));
+
+/** The browser and htmx both send a field like this. A button only when it is the one that was used. */
+function isSentField(el, submitter) {
+  if (el.matches(':disabled') || el.closest('datalist')) return false;
+  if (['checkbox', 'radio'].includes(el.type)) return el.checked;
+  return isField(el) || el === submitter || !el.matches('button,input');
+}
 
 /** A radio button's entry is named by its group, and its value says which one. */
 const entryLabel = el => isRadio(el) ? regionLabel(groupBox([el]) ?? el) || elementLabel(el) : elementLabel(el);
@@ -2016,12 +2300,15 @@ function describeEntries(pairs, fields, isPrivate) {
   const used = new Set();
   return pairs.map(([name, value, fromField]) => {
     const text = textOf(value);
-    const same = fromField ? fields.filter(field => field.name === name) : [];
+    const named = fromField ? fields.filter(field => field.name === name) : [];
+    const same = named.filter(({ isSent }) => isSent);
     const free = same.filter(field => !used.has(field));
     const field = free.find(one => one.value === text) ?? free[0] ?? same[0];
     used.add(field);
-    const isMasked = field ? same.some(({ secret }) => secret) : isPrivate || isSecretEntry(name, text);
-    const entry = { label: field?.label ?? null, name, value: isMasked && text !== '' ? SECRET : text };
+    const isMasked = named.length ? named.some(({ secret }) => secret) : isPrivate || isSecretEntry(name, text);
+    const chosen = field?.options.find(one => one.value === text)?.label ?? '';
+    const shown = chosen && chosen !== text ? `${chosen} (${text})` : text;
+    const entry = { label: field?.label ?? null, name, value: isMasked && text !== '' ? SECRET : shown };
     if (field?.agent || same.some(one => one.agent && one.value === text)) entry.setByAgent = true;
     return entry;
   });
@@ -2037,18 +2324,16 @@ function requestEntries({ action, body }, fields, isPrivate) {
   return describeEntries([...query, ...sent], fields, isPrivate);
 }
 
-/** What the browser would send for a direct action, as pairs, or null when it sends nothing. */
-function nativePairs(step, native) {
-  if (!native) return null;
-  const query = [...native.url.searchParams].map(([name, value]) => [name, value, false]);
-  if (step.do === 'follow') return query;
-  const form = stepForm(step);
-  const sent = [...new FormData(form, stepSubmitter(step))].map(pair => [...pair, true]);
-  return native.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
+/** What a direct action sends, or gives to the page's code or a message, as pairs. null when it sends nothing. */
+function directPairs(step, { native, script, senders }) {
+  const query = [...native?.url.searchParams ?? []].map(([name, value]) => [name, value, false]);
+  if (!submits(step)) return native && query;
+  if (!native && !script && senders.length === 0) return null;
+  const sent = readForm(stepForm(step), stepSubmitter(step)).map(pair => [...pair, true]);
+  return native?.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
 }
 
-const nativeFields = (step, call) =>
-  step.do === 'follow' ? [] : readFields(new Set(stepForm(step).elements), call);
+const directFields = step => submits(step) ? readFields(new Set(stepForm(step).elements), stepSubmitter(step)) : [];
 
 /** Method, path and any foreign origin. Never the query string, and not a path that may be the secret (§10.2). */
 function describeRequest(method, address, isPrivate) {
@@ -2071,7 +2356,7 @@ function bodyPrint(body) {
 }
 
 const pairsPrint = pairs => pairs.map(([name, value]) => value instanceof File
-  ? [name, value.name, value.size, value.type, value.lastModified] : [name, value]);
+  ? [name, value.name, value.size, value.type, value.size && value.lastModified] : [name, value]); // an empty file field says now
 
 /** The request as a string, to compare with later. A copy, because an extension can edit the body in place. */
 const printRequest = ({ method, action, body }) => JSON.stringify([method, action, bodyPrint(body)]);
@@ -2153,6 +2438,10 @@ function askRule({ rules }, subject, stop) {
 /** 'approve' answers a confirm only with ruleApproval, and never for a browser's agent (§10.4). */
 const ruleMayApprove = ({ via, rules }) => rules.ruleApproval === true && rules.allow !== null && via === 'page';
 
+/** A copy without the characters that a person can't see, or that make them see something else. */
+const visible = subject => JSON.parse(JSON.stringify(subject), (key, value) =>
+  typeof value === 'string' ? value.replace(UNSEEN, '') : value);
+
 /** Resolves when every question before it has been answered. */
 let turn = Promise.resolve();
 
@@ -2171,7 +2460,7 @@ async function askPerson({ rules }, subject, shown, stop) {
     const controller = new AbortController();
     let promise;
     try {
-      promise = Promise.resolve(rules.confirm(structuredClone(subject), { signal: controller.signal }));
+      promise = Promise.resolve(rules.confirm(visible(subject), { signal: controller.signal }));
     } catch (error) {
       report(error);
       return 'threw';
@@ -2187,10 +2476,11 @@ async function askPerson({ rules }, subject, shown, stop) {
 /** Steps that a person has said no to since they last touched the page (§10.3). */
 const declined = new Set();
 
-/** A form and its submit button are one action, so naming the other one doesn't get a second question. */
+/** A form, its submit button and that button's label are one action, so naming another doesn't get a second question. */
 function stepKey({ do: verb, control, submitter, value }) {
-  const form = verb === 'press' && isSubmitButton(control.el) ? formOf(control.el) : null;
-  const [action, named, clicked] = form ? ['submit', control.page.controlOf(form), control] : [verb, control, submitter];
+  const used = control.acted ?? control;
+  const form = verb === 'press' && isSubmitButton(used.el) ? formOf(used.el) : null;
+  const [action, named, clicked] = form ? ['submit', control.page.controlOf(form), used] : [verb, used, submitter];
   return JSON.stringify([action, named.print, clicked?.print ?? null, value ?? null]);
 }
 
@@ -2215,6 +2505,181 @@ function endPageQuestion(ctx) {
 onHook('htmx_before_request', (el, { ctx }) => endPageQuestion(ctx));
 onHook('htmx_finally_request', (el, { ctx }) => endPageQuestion(ctx));
 
+// 77-guard: the clicks, native submits and followed links that a step causes, judged as they happen (§10.3 "Backstop").
+// What was judged before the dispatch goes through once. Anything else goes only if no rule and no mark has a say in it.
+
+/** form or link -> what is known of the way it is about to leave: { cause, act, event, data, isJudged, isOpen } */
+const departures = new WeakMap();
+
+/**
+ * An act is { el, submitter, request }: the form or link, its submit button or null, and what the browser would request.
+ * That is read each time, because a listener can change it until the browser has made it.
+ */
+const submitAct = (form, submitter) => ({ el: form, submitter, get request() { return nativeSubmit(form, submitter); } });
+const linkAct = link => ({ el: link, submitter: null, get request() { return followRequest(link); } });
+
+const isCovered = ({ el, submitter }) => markOf(el, submitter) !== null
+  || (isLive(el) && Boolean(api.attributeValue(el, 'hx-confirm')));
+
+/** What a step's approval or permission covers, for dispatch() to set just before it acts. */
+function grantFor(step, { native, direct }, cover) {
+  if (!direct || !native || (step.call.rules.allow === null && !cover)) return null;
+  const link = stepLink(step);
+  const el = link ?? stepForm(step);
+  const submitter = link ? null : stepSubmitter(step);
+  // A person, or a rule in their place, has seen the entries, so they are part of what was approved.
+  // With the button and without, because form.submit() leaves it out.
+  const entries = cover && !link ? [readForm(el, submitter), readForm(el, null)].map(wirePrint) : null;
+  return { el, submitter, method: native.method, href: native.url.href, entries, isUsed: false };
+}
+
+const CHANGED = 'Something on the page changed it after it was approved, so the browser was stopped.';
+
+/** Why this act may not go on, as [code, text], or null when it may. `data` is what it would send, as pairs. */
+function whyStopped({ step, followUp }, act, data) {
+  const { granted, call } = step;
+  const { el, submitter, request } = act;
+  if (granted && !granted.isUsed && granted.el === el && (submitter === granted.submitter || submitter === null)) {
+    const isSame = request?.method === granted.method && request.url.href === granted.href
+      && (!granted.entries || granted.entries.includes(wirePrint(data)));
+    return isSame ? null : ['changed', CHANGED];
+  }
+  const isHolding = !followUp && (step.isHolding || step.links.some(link => link.guarded && !link.ended));
+  if (!isCovered(act) && !isHolding && (call.rules.allow === null || !request)) return null;
+  return ['needs-person', 'It would have made the browser send something that nobody was asked about. Ask the person to do it.'];
+}
+
+/** Judge an act that nothing has prevented. `prevent` stops it. Anything that goes wrong here stops it too. */
+function judge(known, data, prevent) {
+  const { cause, act } = known;
+  let why;
+  try {
+    why = whyStopped(cause, act, data());
+  } catch (error) {
+    report(error);
+    why = ['refused', 'Something went wrong while it was being checked.'];
+  }
+  if (why) {
+    prevent();
+    stopped(cause, act, ...why);
+  } else {
+    known.isJudged = true;
+    const { granted } = cause.step;
+    if (granted?.el === act.el && !granted.isUsed) {
+      granted.isUsed = true;
+      known.granted = granted;
+    }
+  }
+}
+
+/** How long a step waits for the browser to leave by a submit that its listeners didn't see through to the end. */
+const SUBMIT_WAIT = 50;
+
+/** The step waits until this has been judged, so that its result can say what came of it. */
+function waitFor(known) {
+  const { coming } = known.cause.step;
+  if (known.cause.followUp) return;
+  coming.add(known);
+  setTimeout(() => judged(known), SUBMIT_WAIT);
+}
+
+function judged(known) {
+  if (known.cause?.step.coming.delete(known)) changed();
+}
+
+/** Something that a step caused was stopped. The step fails, or has a warning, or it is told as a late request (§4.6). */
+function stopped({ step, followUp }, act, code, text) {
+  if (!followUp) {
+    for (const link of step.links) if (link.settle) deny(link, 'needs-person', 'The browser would have sent it as well.');
+  }
+  if (step.over) {
+    const { request, el } = act ?? {};
+    const about = request ? describeRequest(request.method, request.url, markedBy(el, 'secret') !== null) : null;
+    announce(document, 'late', { request: about, ok: false, code, via: step.call.via });
+  } else if (followUp) step.stoppedLater = code;
+  else step.stopped ??= { code, text };
+  changed();
+}
+
+/**
+ * Run `look` after every other listener has had the event, also when one of them stops it on the way. Only a listener
+ * that calls stopImmediatePropagation() before ours can keep it from running; guardNavigate sees what comes of that.
+ */
+function lookLast(event, look) {
+  const done = new AbortController();
+  const check = ({ currentTarget, eventPhase }) => {
+    const isEnd = currentTarget === window && eventPhase !== Event.CAPTURING_PHASE;
+    if (!isEnd && !event.cancelBubble && (event.bubbles || currentTarget !== event.target)) return;
+    done.abort();
+    look();
+  };
+  for (const at of event.composedPath()) {
+    if (at !== window) at.addEventListener(event.type, check, { capture: true, signal: done.signal });
+    at.addEventListener(event.type, check, { signal: done.signal });
+  }
+  setTimeout(() => done.abort());
+}
+
+/** Called for every event that the client hears, with its cause. Gives the cause, which rule 5 of §9.1 can still add. */
+function guardEvent(event, cause) {
+  if (!(event.target instanceof Element)) return cause;
+  if (event.type === 'click') return guardClick(event, cause);
+  if (event.type === 'submit') return guardSubmit(event, cause);
+  if (event.type === 'formdata') noteEntries(event, cause);
+  return cause;
+}
+
+function guardClick(event, cause) {
+  const { target } = event;
+  const at = activatedBy(target);
+  const link = at && isLink(at) ? at : null;
+  if (link) departures.delete(link);
+  if (!cause && recentSteps.size === 0) return null;
+  const page = makePage();
+  const used = [...new Set([target.closest(candidateSelector()), at])].filter(Boolean).map(page.controlOf);
+  cause ??= used.some(control => confirmMark(control)) ? lateCause(event) : null;
+  if (!cause) return null;
+  const isOwn = !cause.followUp && cause.step.clicks.delete(target);
+  if (!isOwn && used.some(isUnasked)) {
+    event.preventDefault();
+    event.stopImmediatePropagation(); // its listeners are what the mark is about
+    stopped(cause, link && linkAct(link), 'needs-person', 'It would have used another control that needs a person\'s approval. Ask the person to do it.');
+    return cause;
+  }
+  if (link && followRequest(link)) {
+    const known = { cause, act: linkAct(link), isJudged: false };
+    departures.set(link, known);
+    lookLast(event, () => {
+      if (!event.defaultPrevented) judge(known, () => [], () => event.preventDefault());
+    });
+  }
+  return cause;
+}
+
+/** A control that a mark covers, and whose click nothing further on will ask about: htmx doesn't hold what it does. */
+function isUnasked(control) {
+  if (!confirmMark(control)) return false;
+  const { el, request } = control;
+  const form = isSubmitButton(el) ? formOf(el) : null;
+  return !takesClick(el) && !(form && listensOn(requestSpecs(form), 'submit', form)) && !(isField(el) && request?.live);
+}
+
+function guardSubmit(event, cause) {
+  const { target: form, submitter } = event;
+  const act = submitAct(form, submitter);
+  cause ??= isCovered(act) ? lateCause(event) : null;
+  const known = { cause, act, event, data: null, isJudged: !cause, isOpen: true };
+  departures.set(form, known);
+  queueMicrotask(() => { known.isOpen = false; });
+  if (!cause) return null;
+  waitFor(known);
+  lookLast(event, () => {
+    if (!event.defaultPrevented) judge(known, () => readForm(form, submitter), () => event.preventDefault());
+    judged(known);
+  });
+  return cause;
+}
+
 // 78-hold: holding the real request while the rule and the person are asked, and checking it once more before it goes
 // (§10.3 "hold the real one"). Whatever goes wrong here, a request that needed an answer and has none is not sent.
 
@@ -2226,8 +2691,8 @@ function prepare(link) {
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
   link.asked = ctx.confirm;
   link.cover = coverOf(step, { owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp });
-  link.fields = fieldsFor(ctx, call);
-  link.isPrivate = markedBy(step.control.el, 'secret') !== null || markedBy(owner, 'secret') !== null;
+  link.fields = fieldsFor(ctx);
+  link.isPrivate = isPrivateUse(step.control, owner);
   link.places = [placeOf(step.control.el), placeOf(ctx.target)];
   link.target = ctx.target;
   link.guarded = link.cover !== null || call.rules.allow !== null;
@@ -2376,7 +2841,7 @@ function deny(link, code, message) {
   return false;
 }
 
-// 79-send: the last looks at a request before it leaves (§10.3 steps 5 and 6, §8.2), and the native way around it.
+// 79-send: the last looks at a request before it leaves (§10.3 steps 5 and 6, §8.2).
 
 onHook('htmx_before_request', (el, detail) => {
   const { ctx } = detail;
@@ -2448,46 +2913,6 @@ function noteStalePoll(ctx) {
 
 const isStalePoll = ctx => (pollsDuringHold.get(ctx) ?? []).some(({ approved }) => approved);
 
-/**
- * The backstop of §10.3, for a step that expects its request to be held and hasn't asked before dispatch. If the
- * browser is about to follow the link or submit the form itself, nobody has approved that. Returns a function that
- * takes the listeners away again.
- */
-function guardNative(step) {
-  const guard = event => {
-    if (event.defaultPrevented || !goesNative(event)) return;
-    event.preventDefault();
-    step.wentNative = true;
-    for (const link of step.links) if (link.settle) deny(link, 'needs-person', 'The browser would have sent it as well.');
-  };
-  const types = ['click', 'submit'];
-  for (const type of types) window.addEventListener(type, guard);
-  return () => {
-    for (const type of types) window.removeEventListener(type, guard);
-  };
-}
-
-/** The request the browser makes if nobody prevents this event: { method, url }, or null. */
-function goesNative({ type, target, submitter }) {
-  if (!(target instanceof Element)) return null;
-  if (type === 'submit') return nativeSubmit(target, submitter);
-  const link = target.closest('a[href]');
-  return link && followRequest(link);
-}
-
-/** The address a step's native link or form takes the document to, or null (§9.6). */
-function nativeAddress({ events }) {
-  for (const event of events) {
-    if (event.defaultPrevented || event.type === 'invalid') continue;
-    const request = goesNative(event);
-    const from = event.type === 'submit' ? event.target : event.target.closest('a[href]');
-    const target = event.submitter?.getAttribute('formtarget') ?? from?.getAttribute('target') ?? '';
-    const staysHere = target === '' || /^_(self|top|parent)$/i.test(target);
-    if (request && staysHere && !from.hasAttribute('download')) return request.url;
-  }
-  return null;
-}
-
 // 80-fields: what `set` will write, and what it refuses (§8.2).
 
 /** The browser's own `value` property. A page can put another one on the element. */
@@ -2532,6 +2957,8 @@ function planSet(control, value) {
   if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) {
     return fail('disabled', `${name} is read-only. Look for what makes it editable.`);
   }
+  // Setting one that is right already would look different from setting one that isn't.
+  if (isSecretState(control)) return fail('needs-person', `${name} is secret, so only a person can set it. Ask them.`);
   const state = stateOf(control);
   const found = kind === 'text' ? planText(control, value) : kind === 'toggle' ? planToggle(control, value)
     : planChoice(control, value);
@@ -2576,7 +3003,7 @@ function planChoice(control, value) {
   if (typeof value !== 'string' && !(isMany && Array.isArray(value))) {
     return badValue(control, isMany ? 'a list of options' : 'one option, as a string');
   }
-  const options = optionsOf(control);
+  const options = optionsOf(control).filter(option => secret || !isSecretOption(option.el));
   const chosen = [];
   for (const words of [value].flat()) {
     const byLabel = options.filter(({ label }) => label !== '' && sameText(label, words));
@@ -2614,7 +3041,7 @@ const wasSetBy = (call, el) => call.setFields.has(el) || (call.setNames.size > 0
  */
 const makeChange = ({ target, state, wanted }) => ({
   target, state, wanted, old: state.read(), now: wanted, holds: new Set(), approvals: new Set(), isDenied: false,
-  isOut: false, isWritten: false
+  isOut: false, isWritten: false, wasAgents: isAgents(target)
 });
 
 /** Set the field as a person would, with the events that follow. Gives an { error } or null. */
@@ -2624,11 +3051,10 @@ function writeField(step, plan) {
   const change = makeChange(plan);
   step.change = change;
   noteSet(step.call, control);
+  noteAgent(control);
   let error = null;
   if (target.type === 'checkbox' || target.type === 'radio') {
-    // A secret that is already right must look the same as one that isn't, and a click would turn a checkbox off.
-    if (control.secret && sameState(state.read(), wanted)) sendFieldEvents(target);
-    else target.click();
+    target.click();
     if (!sameState(state.read(), wanted) && step.events.some(event => event.type === 'click' && event.defaultPrevented)) {
       error = fail('refused', `The page didn't let ${nameOf(control)} change.`);
     }
@@ -2684,11 +3110,13 @@ const changeOf = ({ step, followUp }) => followUp ? null : step.change;
 function settleField(change) {
   if (!change.isWritten) return;
   const shouldBeOut = change.holds.size > 0 || (change.isDenied && change.approvals.size === 0);
-  if (shouldBeOut === change.isOut) return;
-  const [from, to] = shouldBeOut ? [change.now, change.old] : [change.old, change.now];
-  if (!sameState(change.state.read(), from)) return;
-  change.state.write(to);
-  change.isOut = shouldBeOut;
+  if (shouldBeOut !== change.isOut) {
+    const [from, to] = shouldBeOut ? [change.now, change.old] : [change.old, change.now];
+    if (!sameState(change.state.read(), from)) return;
+    change.state.write(to);
+    change.isOut = shouldBeOut;
+  }
+  if (change.isOut && change.holds.size === 0 && !change.wasAgents) forgetAgent(change.target);
 }
 
 // 82-verbs: what each verb refuses, and how it acts (§8). Every action goes through the element a person would use.
@@ -2698,15 +3126,28 @@ function whyUnfit(step) {
   const { do: verb, control, submitter, value } = step;
   const unusable = whyUnusable(control) ?? (submitter && whyUnusable(submitter));
   if (unusable) return unusable;
-  if (verb === 'follow') return whyNoFollow(control);
+  if (verb === 'follow') return whyNoFollow(control, control.el);
+  if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
   step.plan = planSet(control, value);
   return step.plan.error ? step.plan : null;
 }
 
+/** A press does what the control that it activates would do, so it is refused what that one is (§8.1). */
+function whyNoPress(control) {
+  const { acted } = control;
+  const at = acted ?? control;
+  if (at.els.some(isSecret) && (at.kind === 'toggle' || isRadio(at.el))) {
+    return fail('needs-person', `${nameOf(control)} changes something secret. Ask the person to do it.`);
+  }
+  if (!acted) return null;
+  if (isHidden(acted.el)) return fail('unsupported', `${nameOf(control)} can't be pressed. An agent can do nothing with it.`);
+  if (isDisabled(acted.el)) return fail('disabled', `${nameOf(control)} is for something that is disabled.`);
+  return isLink(acted.el) ? whyNoFollow(control, acted.el) : null;
+}
+
 /** A new tab takes the agent out of this page, and so does anything that isn't a web address (§8.4). */
-function whyNoFollow(control) {
-  const { el } = control;
+function whyNoFollow(control, el) {
   const target = el.getAttribute('target') || document.querySelector('base[target]')?.getAttribute('target') || '_self';
   const refuse = why => fail('needs-person', `${nameOf(control)} ${why}. Ask the person to use it.`);
   if (target.toLowerCase() !== '_self') return refuse('opens in another tab or window');
@@ -2747,6 +3188,38 @@ function unchanged(step) {
   return null;
 }
 
+// 83-agents: which fields an agent has set, for as long as the document lasts (§10.3 `setByAgent`).
+
+const agentFields = new WeakSet();
+/** Form and name as well, because a swap can replace the element. */
+const agentNames = new Set();
+
+function noteAgent({ els }) {
+  for (const el of els) {
+    agentFields.add(el);
+    const key = fieldKey(el);
+    if (key) agentNames.add(key);
+  }
+}
+
+const isAgents = el => agentFields.has(el) || (agentNames.size > 0 && agentNames.has(fieldKey(el)));
+
+/** A person has typed or chosen here themselves, or the value has been put back. */
+function forgetAgent(el) {
+  if (!(el instanceof Element) || !isAgents(el)) return;
+  const key = fieldKey(el);
+  agentNames.delete(key);
+  const same = isRadio(el) && key ? [...document.querySelectorAll('input[type="radio" i]')].filter(one => fieldKey(one) === key) : [el];
+  for (const one of same) agentFields.delete(one);
+}
+
+onStart(() => window.addEventListener('reset', event => {
+  if (agentNames.size === 0) return;
+  setTimeout(() => { // a listener may still cancel it
+    if (!event.defaultPrevented) for (const el of event.target.elements ?? []) forgetAgent(el);
+  });
+}, true));
+
 // 84-expect: checks that change nothing (§8.7).
 
 const SECRET_STATES = ['filled', 'empty', 'present', 'absent', 'enabled', 'disabled'];
@@ -2763,6 +3236,9 @@ function expectStep(step) {
   const { control } = step;
   if (control.secret && (value !== undefined || !SECRET_STATES.includes(state))) {
     return fail('unsupported', `${nameOf(control)} is secret. Only these can be checked: ${SECRET_STATES.join(', ')}.`);
+  }
+  if (isSecretState(control) && ['filled', 'empty'].includes(state)) {
+    return fail('unsupported', `Whether ${nameOf(control)} is ${state} is secret.`);
   }
   const held = value === undefined ? true : holdsValue(control, value);
   if (held.error) return held;
@@ -2796,6 +3272,7 @@ function holdsValue(control, value) {
   const words = [value].flat();
   if (words.some(one => typeof one !== 'string')) return badValue(control, 'an option, as a string');
   const chosen = optionsOf(control).filter(option => isRadio(el) ? option.el.checked : option.el.selected);
+  if (chosen.some(option => isSecretOption(option.el))) return false;
   const fits = (option, one) => (option.label !== '' && sameText(option.label, one)) || sameText(option.value, one);
   return chosen.length === words.length && words.every(one => chosen.some(option => fits(option, one)))
     && chosen.every(option => words.some(one => fits(option, one)));
@@ -2956,40 +3433,114 @@ function until(step, test) {
   });
 }
 
-/** The longest that a likely owner may take to make its request, because of `delay` or `throttle`. */
-function longestDelay(owners) {
-  const waits = owners.flatMap(({ specs }) => specs.map(({ delay, throttle }) =>
-    window.htmx.parseInterval(delay ?? throttle) ?? 0));
-  return Math.max(0, ...waits);
-}
-
-/**
- * After a dispatch, give those owners their time. `quiet` holds while a delayed request may still come: no request
- * of a delayed owner has been seen, and its delay isn't over.
- */
-function expectDelayed(step, owners) {
-  const slow = owners.filter(one => longestDelay([one]) > 0);
-  if (slow.length === 0) return;
-  step.delayed = new Set(slow.map(({ owner }) => owner));
-  setTimeout(() => {
-    step.delayed = null;
-    changed();
-  }, timerMs(longestDelay(slow) + 1));
-}
-
-const isWaitingForDelayed = ({ delayed, links: made }) => delayed !== null
-  && [...delayed].some(owner => !made.some(link => link.owner === owner));
-
 /** Every request the step caused has ended, and so has every state change (§9.3). */
 const isSettled = step => step.links.every(({ ended }) => ended) && step.coming.size === 0 && !isWaitingForDelayed(step);
+
+// 89-leaving: how the document leaves, with form.submit() and the Navigation API; and messages over a WebSocket (§9.6,
+// §10.3 "Backstop"). 77-guard.js does the judging.
+
+/** True while the client itself reads a form, which fires `formdata` too. */
+let isReading = false;
+
+function readForm(form, submitter) {
+  isReading = true;
+  try {
+    return [...new FormData(form, submitter)];
+  } finally {
+    isReading = false;
+  }
+}
+
+/** A form's entries are being collected: for its submit event, for form.submit(), or for a script that only reads them. */
+function noteEntries(event, cause) {
+  if (isReading || unprompted.has(event)) return; // the browser's own, for a submit that is known already
+  const { target: form, formData: data } = event;
+  const before = departures.get(form);
+  if (before?.isOpen && !before.event.defaultPrevented) {
+    before.data = data; // the last one is the browser's own
+    return;
+  }
+  const act = submitAct(form, null);
+  cause ??= isCovered(act) ? lateCause(event) : null;
+  const known = { cause, act, data, isJudged: !cause, isOpen: false };
+  departures.set(form, known);
+  if (cause && whyStopped(cause, act, [...data])) waitFor(known);
+}
+
+/** Form entries as they travel: a GET form's files are only names, and line breaks have one form. */
+const wirePrint = pairs => JSON.stringify(pairs.map(([name, value]) =>
+  [name, value instanceof File ? value.name : value].map(text => text.replace(/\r\n?/g, '\n'))));
+
+/** What the browser is about to request is what was approved, also after the page's `formdata` listeners (§10.3). */
+function leavesAsApproved({ method, href, entries }, { destination, formData }) {
+  const [to, approved] = [destination.url, href].map(one => new URL(one));
+  if (to.origin !== approved.origin || to.pathname !== approved.pathname) return false;
+  if ((method === 'POST') !== (formData !== null)) return false;
+  if (method === 'POST' && to.search !== approved.search) return false;
+  return entries === null || document.characterSet !== 'UTF-8' || entries.includes(wirePrint([...formData ?? to.searchParams]));
+}
+
+/** The document is about to leave by a link or form. The last look, where the browser has the Navigation API. */
+function guardNavigate(event) {
+  const { sourceElement: source, userInitiated } = event;
+  if (!(source instanceof Element) || !event.cancelable || event.hashChange) return;
+  const el = ['a', 'area'].includes(source.localName) ? source : source.localName === 'form' ? source : formOf(source);
+  let known = departures.get(el);
+  departures.delete(el);
+  if (!known && !userInitiated && el !== null) { // its own events were hidden from the client
+    const act = el.localName === 'form' ? submitAct(el, source === el ? null : source) : linkAct(el);
+    const cause = dispatching ? { step: dispatching, followUp: false } : runningCause(event) ?? (isCovered(act) ? lateCause(event) : null);
+    known = cause && { cause, act, isJudged: false };
+  }
+  if (!known || (known.isJudged && !known.granted)) return;
+  if (!known.isJudged) judge(known, () => [...known.data ?? []], () => event.preventDefault());
+  if (known.isJudged && known.granted && !leavesAsApproved(known.granted, event)) {
+    event.preventDefault();
+    stopped(known.cause, known.act, 'changed', CHANGED);
+  }
+  judged(known);
+}
+
+onStart(() => {
+  if (typeof NavigateEvent === 'function' && 'sourceElement' in NavigateEvent.prototype) {
+    window.navigation.addEventListener('navigate', guardNavigate);
+  }
+});
+
+/** hx-ws is about to send. Nothing can hold a message, so one that the step wasn't judged for is stopped. */
+onHook('htmx_ws_before_message_outgoing', el => {
+  const cause = takeWaiting(el);
+  if (!cause) return undefined;
+  const { step, followUp } = cause;
+  if (!followUp && step.senders.delete(el)) return undefined;
+  if (step.call.rules.allow === null && !markOf(el)) return undefined;
+  stopped(cause, null, 'needs-person', 'It would have sent a message that nobody was asked about. Ask the person to do it.');
+  return false;
+});
+
+/** The address a step's native link or form takes the document to, or null (§9.6). */
+function nativeAddress({ events }) {
+  for (const event of events) {
+    if (event.defaultPrevented || event.type === 'invalid' || !(event.target instanceof Element)) continue;
+    const from = event.type === 'submit' ? event.target : activatedBy(event.target);
+    if (!from || (event.type === 'click' && !isLink(from)) || departures.get(from)?.isJudged === false) continue;
+    const request = event.type === 'submit' ? nativeSubmit(from, event.submitter) : followRequest(from);
+    const target = event.submitter?.getAttribute('formtarget') ?? from.getAttribute('target') ?? '';
+    const staysHere = target === '' || /^_(self|top|parent)$/i.test(target);
+    if (request && staysHere && !from.hasAttribute('download')) return request.url;
+  }
+  return null;
+}
 
 // 90-steps: one step, in the order of §10.5. Nothing here may be reordered.
 
 function makeStep(call, spec, number) {
   const { do: verb, value, state } = spec;
   return { call, spec, number, do: verb, value, state, control: null, submitter: null, links: [], events: [],
-    toggling: [], coming: new Set(), delayed: null, change: null, plan: null, grant: null, approvedBy: null,
-    closed: null, over: false, isDispatched: false, unchanged: false, wentNative: false,
+    toggling: [], coming: new Set(), change: null, plan: null, grant: null, approvedBy: null,
+    closed: null, over: false, endedAt: null, isDispatched: false, unchanged: false,
+    // For 77-guard.js: what may still be clicked, left by or sent once, and what it had to stop.
+    clicks: new Set(), granted: null, senders: new Set(), isHolding: false, stopped: null, stoppedLater: null,
     clock: makeClock(configured('timeout')) };
 }
 
@@ -3103,58 +3654,63 @@ function identify(step, spec) {
 }
 
 /** Everything a rule, a person or an event may be told about the step. Fixed now, because the page will change. */
-function describeStep(step, { direct, native }, ask) {
+function describeStep(step, seen, ask) {
+  const { direct, native } = seen;
   const { call, control, submitter, value } = step;
   step.key = stepKey(step);
   step.form = noteForm(control, stepForm(step));
   const subject = { do: step.do, control: step.description, via: call.via };
   if (value !== undefined) subject.value = control.secret ? (value === '' ? '' : SECRET) : value;
   if (submitter) subject.submitter = describeShort(submitter);
+  else if (control.acted && stepSubmitter(step)) subject.submitter = describeShort(control.acted);
   step.aboutStep = subject; // what every question about the step's requests starts from
   step.subject = { ...subject };
   if (ask) step.subject.sentence = ask.sentence;
   // Reading a form's entries fires its formdata event, so only when somebody will see them.
-  if (!direct || !native || (call.rules.allow === null && !ask)) return;
-  const isPrivate = markedBy(control.el, 'secret') !== null;
-  step.subject.request = describeRequest(native.method, native.url, isPrivate);
-  step.subject.entries = describeEntries(nativePairs(step, native), nativeFields(step, call), isPrivate);
+  if (!direct || (call.rules.allow === null && !ask)) return;
+  const isPrivate = isPrivateUse(control, stepForm(step));
+  if (native) step.subject.request = describeRequest(native.method, native.url, isPrivate);
+  const pairs = directPairs(step, seen);
+  if (pairs) step.subject.entries = describeEntries(pairs, directFields(step), isPrivate);
 }
 
 /** A direct action as it was asked about, to compare with just before it (§10.3). null when nothing depends on it. */
-function printDirect(step, { direct, native }, ask) {
+function printDirect(step, seen, ask) {
+  const { direct, native } = seen;
   if (!direct) return null;
   const isJudged = step.call.rules.allow !== null || ask !== null;
   if (!isJudged) return null;
   const button = stepSubmitter(step);
   return JSON.stringify([ask?.sentence ?? null, native && [native.method, native.url.href], button
     && [button.value, button.getAttribute('formaction'), button.getAttribute('formmethod')],
-  pairsPrint(nativePairs(step, native) ?? [])]);
+  pairsPrint(directPairs(step, seen) ?? [])]);
 }
 
 // 91-dispatch: doing the step, and deciding how it went (§9.3 to §9.6).
 
 /** Dispatch a step that has passed every check. Synchronous, so nothing can change on the way. Gives null or an { error }. */
 function dispatch(step, seen, cover, isPredicted) {
-  const { allow } = step.call.rules;
   step.seen = seen;
   step.grant = cover && seen.script ? { script: seen.script, action: scriptOf(step, seen.script) } : null;
+  const { control, submitter, plan } = step;
+  step.clicks = new Set([...control.els, control.acted?.el, submitter?.el, plan?.target, control.kind === 'details' && summaryOf(control.el)]);
+  step.granted = grantFor(step, seen, cover);
+  step.senders = new Set(seen.senders.filter(el => [null, confirmMark(control)].includes(markOf(el)))); // no other mark has a say
   // A native action that nobody was asked about mustn't slip out while a request of the same step is held.
-  const holdsSome = seen.owners.some(({ owner }) => owner !== seen.script) && (allow !== null || isPredicted);
-  const isAsked = seen.direct && (allow !== null || cover !== null);
-  const unguard = holdsSome && !isAsked ? guardNative(step) : null;
+  step.isHolding = isPredicted && seen.owners.some(({ owner }) => owner !== seen.script);
   hearTriggers(document.documentElement);
-  const before = openStates();
+  const before = pageState();
   let failed = null;
   step.isDispatched = true;
   dispatching = step;
+  recentSteps.add(step);
   try {
     failed = perform(step);
   } finally {
     dispatching = null;
-    unguard?.();
+    step.isHolding = false;
   }
   noteChanges(before, step, { step, followUp: false });
-  expectDelayed(step, seen.owners);
   const address = nativeAddress(step);
   if (address) leave(address);
   return failed;
@@ -3167,9 +3723,9 @@ const scriptOf = (step, owner) =>
 /** Decide how a dispatched step went. `ended` is what until() gave. Gives null or an error. */
 function conclude(step, ended) {
   const { links: made, seen } = step;
-  if (step.wentNative) {
-    return stepError(step, 'needs-person', 'The browser would have sent it without waiting for an answer. Ask the person to do it.',
-      { outcome: outcomeSoFar(made) });
+  if (step.stopped) {
+    const { code, text } = step.stopped;
+    return stepError(step, code, text, { outcome: made.some(link => link.sent || link.ctx.response) ? 'unknown' : 'not-done' });
   }
   if (ended === 'stopped') return null; // runSteps says why
   const primary = made.filter(({ followUp }) => !followUp);
@@ -3181,7 +3737,7 @@ function conclude(step, ended) {
   const failed = primary.find(({ result }) => result.code);
   if (failed) return requestError(step, failed, primary);
   step.warnings = warningsOf(step, made);
-  const isQuiet = made.length === 0 && seen.owners.length > 0 && !step.unchanged;
+  const isQuiet = made.length === 0 && (seen.owners.length > 0 || step.control.request?.live) && !step.unchanged;
   if (isQuiet) step.warnings.push({ code: 'no-request', message: warnings['no-request'] });
   return null;
 }
@@ -3212,13 +3768,19 @@ function outcomeSoFar(primary) {
 function requestError(step, { result }, primary) {
   const isMixed = primary.some(link => link.result.code === null && (link.sent || link.ctx.response));
   const extra = { outcome: isMixed ? 'unknown' : result.outcome };
-  if (result.code === 'http') extra.fields = invalidFields(step);
-  return stepError(step, result.code, `${result.message} ${advice[result.code] ?? ''}`.trim(), extra);
+  let next = advice[result.code] ?? '';
+  if (result.code === 'http') {
+    extra.fields = invalidFields(step);
+    const isNew = surplus(liveMessages(), step.call.before.messages, text => text).length > 0;
+    const told = [extra.fields.length > 0 && 'fields', isNew && 'messages'].filter(Boolean);
+    if (told.length) next = `Read the ${told.join(' and the ')}.`;
+  }
+  return stepError(step, result.code, `${result.message} ${next}`.trim(), extra);
 }
 
 const advice = {
   refused: 'Stop, and tell the person.', declined: 'Stop.', dropped: 'Try once more.',
-  'needs-person': 'Ask the person to do it themselves.', http: 'Read the result, the fields and the messages.',
+  'needs-person': 'Ask the person to do it themselves.',
   'not-shown': 'Don\'t repeat it; look at the page.', network: 'Check the page before you repeat it.',
   timeout: 'Check the page before you repeat it.', aborted: 'Check the page before you repeat it.',
   changed: 'It was not sent. Read the page again, then decide.'
@@ -3237,6 +3799,7 @@ function warningsOf(step, made) {
   const add = (code, message = warnings[code]) => {
     if (!out.some(one => one.code === code && one.message === message)) out.push({ code, message });
   };
+  if (step.stoppedLater) add('follow-up-failed', `Something that followed was stopped as ${step.stoppedLater}. A person has to do it.`);
   for (const { followUp, ended, result } of made) {
     if (!ended) add('follow-up-pending');
     else if (followUp && result.code) add('follow-up-failed', `A later request failed as ${result.code}. ${result.message}`);
@@ -3310,19 +3873,18 @@ function addList(out, name, list) {
 
 /** The result of §11.1. `error` is null or an error with its step. */
 function resultOf(call, { error = null, stopped = null }) {
-  const page = readPage();
   const out = { ok: !error && !stopped, steps: call.results };
   if (error) out.error = error;
   if (stopped) out.stopped = stopped;
   if (call.stop?.navigating) out.navigating = call.stop.navigating;
-  const before = call.before ?? { controls: [], messages: [] };
+  const { before } = call;
+  if (!before) return Object.assign(out, { appeared: [], gone: [], values: [], messages: [], url: pageUrl() });
+  const page = readPage();
   const print = one => one.print;
-  if (call.before) {
-    addList(out, 'appeared', surplus(page.listed, before.controls, print).map(describeShort));
-    addList(out, 'gone', surplus(before.controls, page.listed, print).map(({ short }) => short));
-  } else Object.assign(out, { appeared: [], gone: [] });
+  addList(out, 'appeared', surplus(page.listed, before.controls, print).map(describeShort));
+  addList(out, 'gone', surplus(before.controls, page.listed, print).map(({ short }) => short));
   out.values = valuesIn(call, page);
-  out.messages = call.before ? surplus(liveMessages(), before.messages, text => text) : [];
+  out.messages = surplus(liveMessages(), before.messages, text => text);
   out.url = pageUrl();
   return out;
 }
@@ -3378,6 +3940,11 @@ function announceLate(link) {
 // 94-calls: the queue of calls, and act and call (§4.5, §7.3, §9.5, §9.6, §10.5).
 
 const STEPS_MAX = 50;
+const WAITING_MAX = 20;
+const VALUE_MAX = 10000;
+/** How long the steps of calls may run on, in ms, before the page gets a turn (§10.5). */
+const BUSY_MAX = 50;
+let busySince = 0;
 
 /** Calls that haven't begun, in order. One queue for the whole document. */
 const waitingCalls = [];
@@ -3390,7 +3957,7 @@ const NAMES = ['ref', 'label', 'row', 'section', 'kind'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const extraKey = (object, known) => Object.keys(object).find(key => !known.includes(key));
 
-/** What is wrong with a call's shape: { text, step? }, or null. Every step is checked before any runs (§7.3). */
+/** What is wrong with a call's shape: { text, step?, code? }, or null. Every step is checked before any runs (§7.3). */
 function shapeProblem(input) {
   if (!isObject(input)) return { text: 'The input must be an object with steps.' };
   const extra = extraKey(input, ['steps']);
@@ -3401,6 +3968,9 @@ function shapeProblem(input) {
   for (const [i, step] of steps.entries()) {
     const text = stepProblem(step);
     if (text) return { text: `Step ${i + 1}: ${text}`, step: i + 1 };
+    if (step.do === 'set' && [step.value].flat().some(one => one.length > VALUE_MAX)) {
+      return { code: 'invalid', text: `Step ${i + 1}: value has more than ${VALUE_MAX} characters.`, step: i + 1 };
+    }
   }
   return null;
 }
@@ -3411,8 +3981,8 @@ function stepProblem(step) {
   if (extra) return `${quote(extra)} is not something a step accepts.`;
   const { do: verb, ref, label, value, state } = step;
   if (!VERB_NAMES.includes(verb)) return `do must be one of ${VERB_NAMES.join(', ')}.`;
-  const wrong = NAMES.find(name => step[name] !== undefined && typeof step[name] !== 'string');
-  if (wrong) return `${wrong} must be a string.`;
+  const wrong = NAMES.find(name => step[name] !== undefined && (typeof step[name] !== 'string' || isLong(step[name])));
+  if (wrong) return `${wrong} must be a string of at most ${INPUT_MAX} characters.`;
   if (ref === undefined && label === undefined) return 'name the control with ref or label.';
   if (ref !== undefined && !REF.test(ref)) return `${quote(ref)} is not a ref. Use label to name a control by its text.`;
   if (ref !== undefined && NAMES.some(name => name !== 'ref' && step[name] !== undefined)) {
@@ -3421,6 +3991,7 @@ function stepProblem(step) {
   const isText = typeof value === 'string' || typeof value === 'boolean'
     || (Array.isArray(value) && value.every(one => typeof one === 'string'));
   if (value !== undefined && !isText) return 'value must be a string, true or false, or a list of strings.';
+  if (verb === 'expect' && [value].flat().some(isLong)) return `value has more than ${INPUT_MAX} characters.`;
   if (verb === 'set' && value === undefined) return 'set needs a value.';
   if (value !== undefined && !['set', 'expect'].includes(verb)) return `${verb} takes no value.`;
   if (state !== undefined && !STATES.includes(state)) return `state must be one of ${STATES.join(', ')}.`;
@@ -3433,26 +4004,29 @@ function stepProblem(step) {
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1).
  */
-function startCall(given, signal, via) {
+function startCall(given, options, via) {
   const call = { via, rules: { ...settings }, results: [], forms: [], setFields: new WeakSet(), setNames: new Set(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     call.settle = resolve;
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
-    let input;
-    try {
-      input = structuredClone(given); // so that nothing changes between the check and the use
-    } catch {
-      input = null;
-    }
+    const input = copyOf(given);
     const problem = shapeProblem(input);
-    if (problem) return refuse(fail('bad-call', problem.text).error, problem.step);
-    if (signal != null && !(signal instanceof AbortSignal)) return refuse(fail('bad-call', 'signal must be an AbortSignal.').error);
+    if (problem) return refuse(fail(problem.code ?? 'bad-call', problem.text).error, problem.step);
+    let signal = null;
+    try {
+      signal = options?.signal ?? null;
+      if (signal !== null) signal = AbortSignal.any([signal]); // throws for anything else
+    } catch {
+      return refuse(fail('bad-call', 'signal must be an AbortSignal.').error);
+    }
     if (signal?.aborted) return refuse(abortedError());
     if (isAsking()) return refuse(busy());
+    if (waitingCalls.length >= WAITING_MAX) return refuse(fail('busy', 'Too many calls are waiting. Wait for one to end, then try again.').error);
     call.steps = input.steps;
     signal?.addEventListener('abort', () => abortCall(call), { once: true });
     waitingCalls.push(call);
+    if (!runningCall) busySince = performance.now();
     runNext();
     return undefined;
   });
@@ -3514,6 +4088,12 @@ async function runNext() {
 async function runSteps(call) {
   for (const [i, spec] of call.steps.entries()) {
     const number = i + 1;
+    if (performance.now() - busySince > BUSY_MAX) {
+      const { port1, port2 } = new MessageChannel(); // not a timer, which a hidden tab slows down
+      await new Promise(done => { port1.onmessage = done; port2.postMessage(null); });
+      port1.close();
+      busySince = performance.now();
+    }
     if (call.stop?.aborted) return { error: { step: number, ...fail('aborted', 'The call was cancelled.').error } };
     if (call.stop) return { stopped: { step: number, reason: 'navigating' } };
     const step = makeStep(call, spec, number);
@@ -3545,6 +4125,7 @@ function endStep(step, error) {
   const { call } = step;
   step.clock.stop();
   step.over = true;
+  step.endedAt = performance.now();
   if (error) step.closed ??= 'aborted';
   if (step.form) call.forms.push(step.form);
   if (step.isDispatched || (step.do === 'expect' && !error)) call.results.push(stepEntry(step));
@@ -3591,7 +4172,7 @@ TOOLS.push({
 });
 
 /** §7.3. Resolves with a result, also when a step fails. Code in the page is always "page", whatever it says. */
-const act = (input, options) => startCall(input, options?.signal, 'page');
+const act = (input, options) => startCall(input, options, 'page');
 
 /** Run one of `tools` by name (§4.5). */
 async function call(name, input, options) {
@@ -3600,7 +4181,7 @@ async function call(name, input, options) {
     case 'handrail_query': return query(input);
     case 'handrail_act': return act(input, options);
   }
-  return { ok: false, ...fail('bad-call', `There is no tool called ${quote(name)}.`) };
+  return { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
 }
 
 Object.assign(members, { act, call });

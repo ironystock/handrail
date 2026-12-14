@@ -67,3 +67,19 @@ export function gate() {
   const opened = new Promise(resolve => { open = resolve; });
   return { open, opened };
 }
+
+/**
+ * Runs act on a page that the step may leave, waits a little, and tells what came of it: `done`, the result or null;
+ * `asked`, the questions so far, or null if the page was left; `sent`; and `path`, where the page is now.
+ */
+export async function attempt(page, steps, wait = 300) {
+  await page.evaluate(given => {
+    setTimeout(() => htmx.handrail.act({ steps: given }).then(done => sessionStorage.setItem('done', JSON.stringify(done))));
+  }, [steps].flat());
+  await new Promise(done => setTimeout(done, wait));
+  const read = () => page.evaluate(() => ({ asked: window.asked ?? null, done: JSON.parse(sessionStorage.getItem('done')) }));
+  return { ...await read().catch(read), sent: sent().filter(line => !line.includes('/sentinel')), path: new URL(page.url()).pathname };
+}
+
+/** A page script that runs once the body is there. Elements with an id are globals in it. */
+export const ready = script => ({ '/ready.js': `addEventListener('DOMContentLoaded', () => { ${script} });` });

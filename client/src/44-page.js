@@ -10,20 +10,28 @@
  */
 function readPage() {
   noteSecrets(document);
-  const page = { rows: new Map(), modal: findModal() };
+  const page = makePage(findModal());
   page.all = collect(page);
   page.listed = page.all.filter(control => !control.behind);
+  return page;
+}
+
+/** A page whose controls haven't been collected: enough to look at one element with controlOf. */
+function makePage(modal = null) {
+  const page = { rows: new Map(), modal, all: [], listed: [] };
   lazy(page, 'headings', () => [...document.querySelectorAll(HEADING)]);
   lazy(page, 'defaults', readDefaultButtons);
   lazy(page, 'prints', countPrints);
   page.defaultButton = form => page.defaults.get(form) ?? null;
-  page.controlOf = el => page.all.find(control => control.els.includes(el)) ?? makeControl(page, kindOf(el), el);
+  page.controlOf = el => page.all.find(control => control.els.includes(el))
+    ?? makeControl(page, kindOf(el) ?? (isLink(el) ? 'link' : 'element'), el);
   return page;
 }
 
 /**
  * A control: { kind, el, els, page, verbs, behind } and, worked out when asked for, label (cut, or null), fullLabel,
- * row (36-rows.js, or null), section, request (20-htmx.js), secret and print (48-refs.js).
+ * row (36-rows.js, or null), section, acted (30-activates.js, or null), request (20-htmx.js), secret and print
+ * (48-refs.js).
  * `els` has one element, except for a radio group, where it holds the buttons that are listed and `el` is the first.
  */
 function makeControl(page, kind, el) {
@@ -33,6 +41,7 @@ function makeControl(page, kind, el) {
   lazy(control, 'label', ({ fullLabel }) => cut(fullLabel, LABEL_MAX) || null);
   lazy(control, 'row', rowOf);
   lazy(control, 'section', sectionOf);
+  lazy(control, 'acted', actedOn);
   lazy(control, 'request', requestOf);
   lazy(control, 'secret', ({ els }) => els.some(isSecret));
   lazy(control, 'print', printOf);

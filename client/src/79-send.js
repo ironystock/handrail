@@ -1,4 +1,4 @@
-// 79-send: the last looks at a request before it leaves (§10.3 steps 5 and 6, §8.2), and the native way around it.
+// 79-send: the last looks at a request before it leaves (§10.3 steps 5 and 6, §8.2).
 
 onHook('htmx_before_request', (el, detail) => {
   const { ctx } = detail;
@@ -69,43 +69,3 @@ function noteStalePoll(ctx) {
 }
 
 const isStalePoll = ctx => (pollsDuringHold.get(ctx) ?? []).some(({ approved }) => approved);
-
-/**
- * The backstop of §10.3, for a step that expects its request to be held and hasn't asked before dispatch. If the
- * browser is about to follow the link or submit the form itself, nobody has approved that. Returns a function that
- * takes the listeners away again.
- */
-function guardNative(step) {
-  const guard = event => {
-    if (event.defaultPrevented || !goesNative(event)) return;
-    event.preventDefault();
-    step.wentNative = true;
-    for (const link of step.links) if (link.settle) deny(link, 'needs-person', 'The browser would have sent it as well.');
-  };
-  const types = ['click', 'submit'];
-  for (const type of types) window.addEventListener(type, guard);
-  return () => {
-    for (const type of types) window.removeEventListener(type, guard);
-  };
-}
-
-/** The request the browser makes if nobody prevents this event: { method, url }, or null. */
-function goesNative({ type, target, submitter }) {
-  if (!(target instanceof Element)) return null;
-  if (type === 'submit') return nativeSubmit(target, submitter);
-  const link = target.closest('a[href]');
-  return link && followRequest(link);
-}
-
-/** The address a step's native link or form takes the document to, or null (§9.6). */
-function nativeAddress({ events }) {
-  for (const event of events) {
-    if (event.defaultPrevented || event.type === 'invalid') continue;
-    const request = goesNative(event);
-    const from = event.type === 'submit' ? event.target : event.target.closest('a[href]');
-    const target = event.submitter?.getAttribute('formtarget') ?? from?.getAttribute('target') ?? '';
-    const staysHere = target === '' || /^_(self|top|parent)$/i.test(target);
-    if (request && staysHere && !from.hasAttribute('download')) return request.url;
-  }
-  return null;
-}

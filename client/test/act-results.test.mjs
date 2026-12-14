@@ -77,7 +77,7 @@ test('§11.1 more than 20 new controls are counted', async t => {
 
 test('§11.1, §15.2 the server\'s own result', async t => {
   const cases = [['{"code": "saved", "message": "Caf\\u00e9 saved."}', true], ['not json', false], ['[1]', false], ['"text"', false], ['null', false],
-    [JSON.stringify({ message: 'x'.repeat(2100) }), false]];
+    [JSON.stringify({ message: 'x'.repeat(2100) }), false], ['{"message": "Café"}', false]];
   for (const [header, isRead] of cases) {
     const page = await open(t, '<button hx-post="/x" hx-swap="none">Go</button>', { routes: { '/x': { headers: { 'HX-Handrail-Result': header } } } });
     const done = await act(page, press('Go'));

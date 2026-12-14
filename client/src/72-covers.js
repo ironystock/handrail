@@ -1,8 +1,5 @@
 // 72-covers: whether a request or a direct action has a confirm, and what it says (§10.3 "What has a confirm").
 
-/** A field, whose own requests a mark on its form doesn't cover. */
-const isField = el => el.matches(FIELDS) && !(el.localName === 'input' && inputKind(el.type) === 'button');
-
 /** The form whose mark covers a request of owner's: for the form itself and what is in it, but not for its fields. */
 function coveringForm(owner) {
   if (isField(owner) || owner.localName === 'a') return null;
@@ -10,15 +7,18 @@ function coveringForm(owner) {
   return form && hasMark(form, 'confirm') ? form : null;
 }
 
+/** The mark that covers a request of owner's, whatever it follows from. The nearest one wins. */
+const markOf = (owner, submitter = null) => [submitter, owner].find(el => el && hasMark(el, 'confirm'))
+  ?? coveringForm(owner) ?? nearestMarkedContainer(owner) ?? (submitter && nearestMarkedContainer(submitter));
+
 /**
  * The confirm of one htmx request, as { sentence, shown }, or null. `asked` is what htmx itself would ask. The nearest
  * mark wins: the control's or submitter's, then the owner's or form's, then a container's. A mark on the control that
  * the step names covers every primary request of the step, whoever owns it.
  */
 function coverOf(step, { owner, submitter = null, asked, primary }) {
-  const named = primary ? [...step.control.els, step.submitter?.el] : [];
-  const mark = [...named, submitter, owner].find(el => el && hasMark(el, 'confirm'))
-    ?? coveringForm(owner) ?? nearestMarkedContainer(owner) ?? (submitter && nearestMarkedContainer(submitter));
+  const named = primary ? [...step.control.els, step.control.acted?.el, step.submitter?.el] : [];
+  const mark = named.find(el => el && hasMark(el, 'confirm')) ?? markOf(owner, submitter);
   return saying(mark, asked, primary ? step.plain : `Send a request that follows from this? ${step.plain}`, owner);
 }
 
@@ -36,11 +36,16 @@ function saying(mark, asked, plain, owner) {
  */
 function directCover(step, { script }) {
   const { control } = step;
-  if (script) return predictedCover(step, script);
+  if (script) {
+    const cover = predictedCover(step, script);
+    return cover && { sentence: `${cover.sentence} ${RUNS_CODE}`, shown: `${cover.shown} ${RUNS_CODE}` };
+  }
   const { request } = control;
   const asked = request?.live ? api.attributeValue(request.owner, 'hx-confirm') : null;
   return saying(confirmMark(control), asked, step.plain, request?.owner ?? control.el);
 }
+
+const RUNS_CODE = 'This runs code on the page.';
 
 /** The confirm that a request of this likely owner will have, as the markup stands. */
 const predictedCover = (step, owner) => coverOf(step, {
