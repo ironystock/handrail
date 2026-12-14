@@ -1,0 +1,55 @@
+// 40-confirm: the sentence a person would be asked (§5.6 `confirm`, §10.3 "What has a confirm").
+// This reads the markup. It decides nothing: the act side must still look at the real request.
+
+const VERB_WORDS = {
+  press: 'Press', follow: 'Follow', submit: 'Submit', set: 'Set', open: 'Open', close: 'Close'
+};
+
+/** The client's own sentence, for an empty mark or an hx-confirm that is code. */
+function plainSentence(control, verb = control.verbs[0]) {
+  const name = control.label === null ? 'this control' : quote(control.label);
+  const row = control.row?.name ? ` for ${cut(control.row.name, ROW_MAX)}` : '';
+  return `${VERB_WORDS[verb] ?? 'Use'} ${name}${row}?`;
+}
+
+const isPressable = ({ kind }) => kind === 'button' || kind === 'action' || kind.startsWith('role-');
+
+function nearestMarkedContainer(el) {
+  let at = markedBy(el.parentElement, 'confirm');
+  while (at?.localName === 'form') at = markedBy(at.parentElement, 'confirm');
+  return at ?? null;
+}
+
+/**
+ * The element whose confirm mark covers using the control, nearest first, or null:
+ * the control or its submitter; then its form, for submitting and for requests its buttons own; then any other
+ * container, for every request inside it and for native actions other than set, open and close.
+ */
+function confirmMark(control) {
+  const { el, els, kind, page, request } = control;
+  const submitter = kind === 'form' ? page.defaultButton(el) : null;
+  const own = [...els, submitter].find(one => one && hasMark(one, 'confirm') && !isHidden(one));
+  if (own) return own;
+
+  let form = kind === 'form' ? el : null;
+  if (isPressable(control) && (request || isSubmitButton(el))) form = formOf(el) ?? el.closest('form');
+  if (form && hasMark(form, 'confirm')) return form;
+
+  const isNativeAction = isPressable(control) || kind === 'link' || kind === 'form';
+  if (!isNativeAction && !request) return null;
+  return nearestMarkedContainer(el) ?? (request?.owner === form && form ? nearestMarkedContainer(form) : null);
+}
+
+/** The whole sentence, or null when nothing asks. */
+function confirmOf(control, verb) {
+  const mark = confirmMark(control);
+  let sentence = mark ? clean(markValue(mark, 'confirm')) || plainSentence(control, verb) : '';
+  const { request } = control;
+  const asked = request?.live ? api.attributeValue(request.owner, 'hx-confirm') : null;
+  if (asked) {
+    const words = isScript(asked) ? '' : clean(asked);
+    if (!words) sentence ||= plainSentence(control, verb);
+    else if (words !== sentence) sentence = sentence ? `${sentence} ${words}` : words;
+  }
+  return sentence || null;
+}

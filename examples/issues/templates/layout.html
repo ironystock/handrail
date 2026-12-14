@@ -1,0 +1,50 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · example issues</title>
+<link rel="stylesheet" href="/app.css">
+{{/* In this order, and not deferred: htmx, then handrail, then the page. */ -}}
+<script src="/js/htmx.min.js"></script>
+{{if .Handrail}}<script src="/js/hx-handrail.js"></script>
+{{end -}}
+<script src="/js/app.js"></script>
+</head>
+<body>
+{{end}}
+
+{{define "foot"}}
+{{/* app.js fills this in and shows it when an agent's action needs a person.
+     hx-handrail:hidden keeps agents from seeing it or pressing its buttons. */ -}}
+<dialog id="confirm" hx-handrail:hidden aria-labelledby="confirm-h" aria-describedby="confirm-sentence">
+  <h2 id="confirm-h">An agent asks to do this</h2>
+  <p id="confirm-sentence"></p>
+  <dl id="confirm-facts"></dl>
+  <div id="confirm-sends">
+    <h3 id="confirm-sends-h">What will be sent</h3>
+    <table aria-labelledby="confirm-sends-h">
+      <thead><tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Set by the agent</th></tr></thead>
+      <tbody id="confirm-entries"></tbody>
+    </table>
+  </div>
+  <p class="actions">
+    <button type="button" id="confirm-no" autofocus>Decline</button>
+    <button type="button" id="confirm-yes">Approve</button>
+  </p>
+</dialog>
+</body>
+</html>
+{{end}}
+
+{{define "status"}}<hx-partial hx-target="#status">{{.}}</hx-partial>
+{{end}}
+
+{{define "detail"}}{{template "head" .}}
+<main>
+  <p><a href="/">All issues</a></p>
+  {{with .Issue}}<h1>{{ref .ID}} {{.Title}}</h1>
+  <p>{{if .Closed}}Closed{{else}}Open{{end}}. Labelled {{.Label}}. {{if .Assignee}}Assigned to {{.Assignee}}.{{else}}Nobody is assigned.{{end}}</p>
+  <p class="body">{{if .Body}}{{.Body}}{{else}}No description.{{end}}</p>{{end}}
+</main>
+{{template "foot" .}}{{end}}

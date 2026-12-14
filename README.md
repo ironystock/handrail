@@ -28,7 +28,7 @@ describes a released API.
 - [`research/notes/`](research/notes/README.md): the raw research notes behind those.
 - [`CLAUDE.md`](CLAUDE.md): standing instructions for coding agents working here.
 
-There is no LICENSE file yet. MIT has been chosen, and the file comes with the repo skeleton.
+handrail is MIT licensed: see [`LICENSE`](LICENSE).
 
 ## Starting work
 

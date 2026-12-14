@@ -1,0 +1,2 @@
+# The build and gofmt compare text, so keep LF everywhere, on Windows too.
+* text=auto eol=lf

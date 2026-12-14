@@ -1,0 +1,101 @@
+// 12-text: cleaning, cutting and comparing text, and the one function that reads text from the page.
+
+// Control characters other than whitespace, and the characters that change text direction (§5.3).
+const UNSAFE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;
+
+const LABEL_MAX = 120;
+const ROW_MAX = 80;
+const PROBLEM_MAX = 200;
+const MESSAGE_MAX = 500;
+
+function clean(text) {
+  return String(text ?? '').replace(UNSAFE, '').replace(/\s+/g, ' ').trim();
+}
+
+/** Cut at max characters, without splitting a surrogate pair. */
+function cut(text, max) {
+  if (text.length <= max) return text;
+  return [...text.slice(0, max * 2)].slice(0, max).join('').trimEnd();
+}
+
+/** Page text inside an error message: quoted, cut, and unable to close its own quote (§11.2). */
+function quote(text) {
+  return `"${cut(clean(text), LABEL_MAX).replace(/"/g, "'")}"`;
+}
+
+/** The normal form of §6.2. */
+function normalize(text) {
+  return String(text).normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Two texts match exactly (§6.2). */
+function sameText(a, b) {
+  if (a.trim() === b.trim()) return true;
+  const normal = normalize(a);
+  return normal !== '' && normal === normalize(b);
+}
+
+/** words is in text as a run of whole words, or they match exactly (§6.2). */
+function hasWords(text, words) {
+  const normal = normalize(words);
+  if (normal === '') return sameText(text, words);
+  return ` ${normalize(text)} `.includes(` ${normal} `);
+}
+
+// Elements whose content isn't text a person reads in place. Fields are here because their text is a value
+// or a list of options, which has its own member and its own secrecy rules.
+const NO_TEXT = 'input,textarea,select,datalist,script,style,template,noscript,iframe,object,canvas,audio,video';
+
+/**
+ * The text of root as a person would read it. Every label, row, section, problem and message comes from here, so
+ * that the exclusions hold everywhere: nothing from hidden or secret regions or aria-hidden elements (§5.3).
+ *
+ * Text that isn't rendered is left out too. A root that isn't rendered itself gives '' with `visible`, and
+ * otherwise its whole text, because aria-labelledby and <label> may point at something invisible.
+ * `skip(el)` leaves out more elements.
+ */
+function readText(root, { visible = false, skip = null } = {}) {
+  if (!root || isUnreadable(root)) return '';
+  const rendered = hasBox(root);
+  if (!rendered && visible) return '';
+  const out = [];
+  if (root.matches(NO_TEXT)) return '';
+  readInto(out, root, !rendered, skip, rendered ? getComputedStyle(root) : null);
+  return clean(out.join(''));
+}
+
+function readInto(out, el, everything, skip, style) {
+  const shows = everything || style.visibility === 'visible';
+  const closed = !everything && el.matches('details:not([open])');
+  const summary = closed ? el.querySelector(':scope > summary') : null;
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (shows && !closed) out.push(node.data);
+    } else if (node.nodeType === Node.ELEMENT_NODE && (!closed || node === summary)) {
+      readElement(out, node, everything, skip);
+    }
+  }
+}
+
+function readElement(out, el, everything, skip) {
+  if (el.matches(NO_TEXT) || el.matches(unreadableSelector()) || everSecret.has(el) || skip?.(el)) {
+    out.push(' ');
+    return;
+  }
+  const style = getComputedStyle(el);
+  if (!everything && (style.display === 'none' || style.contentVisibility === 'hidden')) return;
+  const shows = everything || style.visibility === 'visible';
+  const name = el.localName;
+  if (name === 'br') out.push(' ');
+  else if (name === 'img') out.push(' ', shows ? el.getAttribute('alt') ?? '' : '', ' ');
+  else if (name === 'svg') {
+    const title = el.getAttribute('aria-label') ?? el.querySelector(':scope > title')?.textContent;
+    out.push(' ', shows ? title ?? '' : '', ' ');
+  } else {
+    const inline = style.display === 'inline' || style.display === 'contents';
+    if (!inline) out.push(' ');
+    readInto(out, el, everything, skip, style);
+    if (!inline) out.push(' ');
+  }
+}

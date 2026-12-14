@@ -1,0 +1,88 @@
+// The example page's own script. The page works without handrail: only the last
+// statement uses it, and only if it is there.
+(() => {
+  'use strict';
+
+  // Dialogs. A button names the dialog it opens or closes.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-opens], [data-closes]');
+    if (!button) return;
+    if (button.dataset.opens) document.getElementById(button.dataset.opens).showModal();
+    else document.getElementById(button.dataset.closes).close();
+  });
+
+  // The server sends this event (HX-Trigger) once a new issue is saved.
+  document.addEventListener('issue-created', () => document.getElementById('new-issue').close());
+
+  const byId = (id) => document.getElementById(id);
+
+  // Everything below reaches the page as text, never as HTML. Values can come
+  // from an agent or from other users.
+  const element = (name, text) => {
+    const e = document.createElement(name);
+    e.textContent = text;
+    return e;
+  };
+
+  const describe = ({ kind, label, row, section }) =>
+    [`${kind} “${label ?? '(no label)'}”`, row && `in row “${row}”`, section && `in “${section}”`].filter(Boolean).join(' ');
+
+  const fill = (ask) => {
+    byId('confirm-sentence').textContent = ask.sentence;
+
+    const facts = [
+      ['Action', ask.do],
+      ['Control', describe(ask.control)],
+      ['Submitted with', ask.submitter && describe(ask.submitter)],
+      ['Request', ask.request && `${ask.request.method} ${ask.request.path}`],
+      ['Sent to another site', ask.request?.origin],
+      ['Asked by', ask.via === 'webmcp' ? 'an agent in the browser' : 'an agent in this page'],
+    ].filter(([, value]) => value);
+    byId('confirm-facts').replaceChildren(
+      ...facts.flatMap(([name, value]) => [element('dt', name), element('dd', value)]));
+
+    const entries = ask.entries ?? [];
+    byId('confirm-sends').hidden = entries.length === 0;
+    byId('confirm-entries').replaceChildren(...entries.map((entry) => {
+      const tr = document.createElement('tr');
+      const name = element('th', entry.label || entry.name);
+      name.scope = 'row';
+      tr.append(name, element('td', entry.value === '' ? '(empty)' : String(entry.value)), element('td', entry.setByAgent ? 'Yes' : 'No'));
+      if (entry.setByAgent) tr.className = 'by-agent';
+      return tr;
+    }));
+  };
+
+  // The confirm handler (spec §10.3). It answers true only for a click by a
+  // person on Approve. Escape, Decline and closing the dialog any other way all
+  // decline. Focus starts on Decline, so a stray Enter can't approve.
+  const showConfirm = (ask, { signal }) => new Promise((resolve) => {
+    const dialog = byId('confirm');
+    if (signal.aborted || dialog.open) {
+      resolve(false);
+      return;
+    }
+    const done = new AbortController();
+    const finish = (answer) => {
+      done.abort(); // removes every listener below
+      if (dialog.open) dialog.close();
+      resolve(answer);
+    };
+    const onTrustedClick = (id, answer) => byId(id).addEventListener('click', (event) => {
+      if (event.isTrusted) finish(answer);
+    }, { signal: done.signal });
+
+    fill(ask);
+    onTrustedClick('confirm-yes', true);
+    onTrustedClick('confirm-no', false);
+    // The browser sends close later, so it can arrive when the next question is
+    // already open. That one is not about this question.
+    dialog.addEventListener('close', () => {
+      if (!dialog.open) finish(false);
+    }, { signal: done.signal });
+    signal.addEventListener('abort', () => finish(false), { signal: done.signal });
+    dialog.showModal();
+  });
+
+  window.htmx?.handrail?.use({ confirm: showConfirm });
+})();
