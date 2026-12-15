@@ -12,7 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `client/hx-handrail.js`, an htmx 4 extension for Level 1 of `spec/spec.md`, with browser tests. `htmx.handrail` has
   `snapshot`, `query`, `act`, `call`, `tools` and `use`. It covers the marks `hx-handrail:confirm`, `hx-handrail:hidden`
   and `hx-handrail:secret`, waiting for htmx requests, holding a request while a person decides, an `allow` rule, the
-  `HX-Handrail` request header and the `htmx:handrail:*` events. Publishing to WebMCP and named tools aren't in it.
+  `HX-Handrail` request header and the `htmx:handrail:*` events. Named tools aren't in it.
+- `htmx.handrail.publish`, which registers the three page tools with WebMCP through `document.modelContext`
+  (`spec/spec.md` §13), all or none, with the hints of §13.3. It requires an `allow` rule; a call through WebMCP must
+  pass both that rule and the page's, and `'approve'` answers no confirm for it. Without `document.modelContext` it
+  resolves `{ supported: false }`. Tested against a stand-in, and in Edge 158 and Chromium 160 with a WebMCP flag,
+  which is not browser support. The `named` option is accepted and publishes nothing yet.
 - `spec/spec.md`, the specification, a working draft.
 - `hx`, a Go package for the server contract in `spec/spec.md` §15: `ClaimsAgent` reads `HX-Handrail`, `SetResult`
   writes `HX-Handrail-Result`, `RefuseAgent` and `Refuse` answer 403 without changing the page, and `AddVary` adds
