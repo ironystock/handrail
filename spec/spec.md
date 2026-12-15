@@ -7,8 +7,8 @@ it names a control, what each action does, how the extension waits for htmx, whe
 published to WebMCP, and what a server can do with a request an agent caused.
 
 **This is partly built, and nothing is released.** The [client](../client/README.md) has Level 1: it reads a page (§5 to
-§7) and acts on it, with approvals (§8 to §12). It also publishes the page tools to WebMCP (§13), merged to `main`, and
-named tools (§14) are being built on a branch. Its README lists
+§7) and acts on it, with approvals (§8 to §12). It also publishes the page tools to WebMCP (§13) and named tools (§14).
+Its README lists
 [where it differs](../client/README.md#departures-from-the-spec) from this document. The Go package
 [`hx`](../hx/hx.go) helps a server with §15.
 
