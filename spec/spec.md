@@ -1191,7 +1191,8 @@ It also leaves alone, on purpose:
 
 `allow` is the author's rule: a function that receives
 `{ do, control, submitter, value, request, entries, sentence, via, tool }` and `{ signal }`. It returns `true`,
-`false` or `'approve'`, or a promise of one. `sentence` is present when the action has a confirm (§10.3).
+`false` or `'approve'`, or a promise of one. `sentence` is present when the action has a confirm (§10.3). `tool` is
+for named tools and is defined with them (§14); calls through the page tools don't have it.
 
 - It is asked once for every step except `expect`, before any confirm and before dispatch. `request` and `entries` are
   present only when the step takes a direct action (§10.3).
