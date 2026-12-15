@@ -9,7 +9,7 @@ const causes = new WeakMap();
 const unprompted = new WeakSet();
 const UNPROMPTED = ['submit', 'input', 'formdata', 'beforeinput', 'search', 'copy', 'cut', 'paste', 'compositionstart',
   'compositionupdate', 'compositionend'];
-/** The checkbox, radio button or select that a person has just changed. Its `change` follows in the same task. */
+/** The field that a person has just changed, if its `change` follows in the same task: a choice, a file, a range, a date or a colour. */
 let changedByPerson = null;
 /** Every event that noteEvent has had. */
 const noted = new WeakSet();
@@ -45,10 +45,13 @@ function hear(name) {
   window.addEventListener(name, noteEvent, { capture: true, passive: !['click', 'submit'].includes(name) });
 }
 
+const CHANGED_AT_ONCE = ['checkbox', 'radio', 'select-one', 'select-multiple', 'file', 'range', 'date', 'time',
+  'datetime-local', 'month', 'week', 'color'];
+
 /** A person has put something into a field themselves. */
 function noteTyped({ target }) {
   forgetAgent(target);
-  if (!['checkbox', 'radio', 'select-one', 'select-multiple'].includes(target.type)) return;
+  if (!CHANGED_AT_ONCE.includes(target.type)) return;
   changedByPerson = target;
   setTimeout(() => { changedByPerson = null; });
 }
@@ -61,7 +64,8 @@ function hearTriggers(root) {
     for (const spec of el._htmx?.triggerSpecs ?? []) {
       const name = eventName(spec);
       triggerNames.add(name);
-      if (waitOf(spec) > 0 || isSender(el)) slowNames.add(name);
+      if (waitOf(spec) > 0) slowNames.add(name);
+      if (isSender(el)) sendNames.add(name);
       hear(name);
     }
   }
@@ -150,8 +154,9 @@ function openWindow() {
   return open.findLast(({ step }) => step.call.via === 'webmcp') ?? open.at(-1) ?? null;
 }
 
+/** hx-sse and hx-multipart both read such an answer for as long as the server keeps it open. */
 const isStream = ({ response }) =>
-  (response?.raw?.headers?.get('Content-Type') ?? '').toLowerCase().includes('text/event-stream');
+  /text\/event-stream|multipart\/(mixed|parallel)/.test((response?.raw?.headers?.get('Content-Type') ?? '').toLowerCase());
 
 /** The step that caused this request, as { step, followUp }, or null. Called while htmx configures it. */
 function causeOf({ sourceElement, sourceEvent, request, confirm }) {
@@ -182,6 +187,10 @@ function namesIn(header) {
 
 onStart(() => {
   for (const name of BASE_NAMES) hear(name);
+  // An extension that comes after this one, such as hx-ws, sets up its triggers after the hook below. The event comes last.
+  window.addEventListener(htmxEvent('htmx:after:process'), ({ target }) => {
+    if (target instanceof Element) hearTriggers(target);
+  }, true);
 });
 
 onHook('htmx_after_process', root => {

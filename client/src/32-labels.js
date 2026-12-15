@@ -1,11 +1,11 @@
 // 32-labels: what a control is called (§5.3). A subset of the accessible-name computation, not the whole of it.
 
 /**
- * An attribute that names el. Inside a secret region it counts as the region's text. An element that carries the
- * mark itself keeps its name, because the author wrote both on it.
+ * An attribute that names el. Inside a secret region, or a secret form's wherever it stands, it counts as the region's
+ * text. An element that carries the mark itself keeps its name, because the author wrote both on it.
  */
 function namingAttribute(el, name) {
-  return markedBy(domOf(el).parentElement, 'secret') ? '' : clean(domOf(el).getAttribute(name));
+  return markedBy(domOf(el).parentElement, 'secret') || isOwnedBy(el, 'secret') ? '' : clean(domOf(el).getAttribute(name));
 }
 
 function idList(el, attribute) {

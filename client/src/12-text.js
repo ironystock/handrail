@@ -112,7 +112,7 @@ function readInto(out, el, everything, skip, style) {
 }
 
 function readElement(out, el, everything, skip) {
-  if (domOf(el).matches(`${NO_TEXT},${unreadableSelector()}`) || everSecret.has(el) || skip?.(el)) {
+  if (domOf(el).matches(`${NO_TEXT},${unreadableSelector()}`) || everSecret.has(el) || isPrivateOwned(el) || skip?.(el)) {
     out.push(' ');
     return;
   }
@@ -123,8 +123,9 @@ function readElement(out, el, everything, skip) {
   if (name === 'br') out.push(' ');
   else if (name === 'img') out.push(' ', shows ? el.getAttribute('alt') ?? '' : '', ' ');
   else if (name === 'svg') {
-    const title = el.getAttribute('aria-label') ?? el.querySelector(':scope > title')?.textContent;
-    out.push(' ', shows ? title ?? '' : '', ' ');
+    const title = el.querySelector(':scope > title');
+    const text = el.getAttribute('aria-label') ?? (title && isUnreadable(title) ? '' : title?.textContent);
+    out.push(' ', shows ? text ?? '' : '', ' ');
   } else {
     const inline = style.display === 'inline' || style.display === 'contents';
     if (!inline) out.push(' ');

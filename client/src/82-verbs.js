@@ -25,14 +25,27 @@ function whyNoPress(control) {
   return isLink(acted.el) ? whyNoFollow(control, acted.el) : null;
 }
 
+/** A link or form, with this submit button, opens in another tab, window or frame. A formtarget="" means this one. */
+function opensElsewhere(el, submitter = null) {
+  const own = domOf(el).getAttribute('target') || document.querySelector('base[target]')?.getAttribute('target');
+  return ((submitter?.getAttribute('formtarget') ?? own) || '_self').toLowerCase() !== '_self';
+}
+
+const ELSEWHERE = 'opens in another tab or window';
+
 /** A new tab takes the agent out of this page, and so does anything that isn't a web address (§8.4). */
 function whyNoFollow(control, el) {
-  const target = el.getAttribute('target') || document.querySelector('base[target]')?.getAttribute('target') || '_self';
   const refuse = why => fail('needs-person', `${nameOf(control)} ${why}. Ask the person to use it.`);
-  if (target.toLowerCase() !== '_self') return refuse('opens in another tab or window');
+  if (opensElsewhere(el)) return refuse(ELSEWHERE);
   if (el.hasAttribute('download')) return refuse('downloads a file');
   if (!/^https?:$/.test(toUrl(el.getAttribute('href'))?.protocol ?? '')) return refuse('is not a web address');
   return null;
+}
+
+/** A form that the browser itself would submit is refused where a link to the same place would be (§8.4, §8.5). */
+function whyNoSubmit(step, { direct, native }) {
+  const isAway = direct && native !== null && submits(step) && opensElsewhere(stepForm(step), stepSubmitter(step));
+  return isAway ? fail('needs-person', `${nameOf(step.control)} ${ELSEWHERE}. Ask the person to use it.`) : null;
 }
 
 /** Do it. Gives an { error } or null. Sets step.unchanged when there was nothing to do. */

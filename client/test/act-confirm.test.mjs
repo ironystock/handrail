@@ -201,7 +201,7 @@ test('§10.3 … also when a script of the step clicks it, and a form\'s mark co
   assert.deepEqual(await asked(`<form ${PAY} hx-trigger="change">${section('<label>Name <input name="n" hx-post="/check" hx-swap="none"></label>')}</form>`, { do: 'set', label: 'Name', value: 'x' }, false),
     [['Sure?'], ['POST /pay n=x']], 'a set makes only the field\'s own request');
   assert.deepEqual(await asked(`${section(`<button id="b" type="button" ${PAY}>Go</button>`)}<p hx-post="/other" hx-swap="none" hx-trigger="click from:#b"></p>`, go, false),
-    [['Sure?', 'Sure?'], []], 'the mark covers the button, so also what another element makes of the press');
+    [['Sure?'], []], 'the mark covers the button, so also what another element makes of the press, and after a no nothing more is asked');
   let count = 0;
   assert.deepEqual(await asked(`<form ${PAY} hx-trigger="click, more from:body">${section('<button type="button">Go</button>')}</form>`, go, true,
     { routes: { '/pay': () => ({ headers: count++ ? {} : { 'HX-Trigger': 'more' } }) } }), [['Sure?'], ['POST /pay', 'POST /pay']], 'and neither is a request that follows');
@@ -227,9 +227,8 @@ test('§10.3 one approval covers one request: each of a step\'s requests is aske
   await answer(page, true);
   assert.equal((await question(page, 2)).request.path, '/b');
   await answer(page, false);
-  assert.equal((await question(page, 3)).request.path, '/c', 'a follow-up is asked about too');
-  await answer(page, false);
   const done = await result(page);
+  assert.equal(await page.evaluate(() => window.asked.length), 2, 'after a no, the follow-up isn\'t asked about');
   assert.equal(codeOf(done), 'declined/unknown', 'one of the two got through');
   assert.deepEqual(await settled(page), ['POST /a']);
 });

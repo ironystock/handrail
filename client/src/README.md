@@ -24,7 +24,7 @@ the page, and from 62 they act on it. WebMCP and named tools would go between 96
 | `60-tools.js` | `snapshot`, `query`, `use`, `TOOLS` | §4.5, §7 |
 | `62-queues.js` | which htmx queues are occupied, and `changed`, which wakes everything that waits | §9.2 |
 | `64-owners.js` | `foresee`: the likely owners of a step's requests, and its direct action | §9.2, §10.3 |
-| `65-waits.js` | events of a step that wait in an element's `delay` or `throttle` | §9.1 |
+| `65-waits.js` | events that wait in an element's `delay`, `throttle` or `js:` values, or for an hx-ws message | §9.1, §10.3 |
 | `66-causes.js` | `causeOf`: which step, if any, caused an event or request | §9.1 |
 | `67-moves.js` | the late events of the hash, scrolling, transitions and animations | §9.1 |
 | `68-changes.js` | the late `toggle` and `close` events of dialogs, details and popovers | §9.1 |

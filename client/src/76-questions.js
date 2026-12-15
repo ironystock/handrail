@@ -87,7 +87,7 @@ let turn = Promise.resolve();
 /**
  * Ask the person. Gives 'yes', 'no', 'slow', 'threw' or the reason that `stop` was aborted with. Only `true` is a yes.
  */
-async function askPerson({ rules }, subject, shown, stop) {
+async function askPerson({ rules }, subject, shown, stop, isMoot) {
   const close = openQuestion(shown);
   changed();
   const before = turn;
@@ -96,6 +96,7 @@ async function askPerson({ rules }, subject, shown, stop) {
   try {
     const waited = await answerOf(before, stop, null, Infinity);
     if (waited.ended) return waited.ended;
+    if (isMoot()) return 'no';
     const controller = new AbortController();
     let promise;
     try {
@@ -122,11 +123,18 @@ const refusals = {
   slow: ['needs-person', 'Nobody answered in time.']
 };
 
-/** Ask the person about a step or one of its requests. Gives null for a yes, else why not, as [code, text]. */
-async function whyNotApproved({ call, key, short }, subject, shown, stop) {
-  const said = await askPerson(call, { ...subject, control: short }, shown, stop);
+/**
+ * Ask the person about a step or one of its requests. Gives null for a yes, else why not, as [code, text]. Once they
+ * have said no to the step, its other questions, which wait their turn, are not asked (§10.3).
+ */
+async function whyNotApproved(step, subject, shown, stop) {
+  const { call, key, short } = step;
+  const said = await askPerson(call, { ...subject, control: short }, shown, stop, () => step.saidNo === true);
   if (said === 'yes') return null;
-  if (said === 'no') declined.add(key);
+  if (said === 'no') {
+    declined.add(key);
+    step.saidNo = true;
+  }
   return refusals[said] ?? [said, 'The request was cancelled.'];
 }
 
@@ -140,7 +148,8 @@ function stepKey(step) {
 }
 
 onStart(() => {
-  const forget = event => { if (event.isTrusted) declined.clear(); };
+  // A press or key in the client's own question answers it. It isn't the person going back to the page.
+  const forget = event => { if (event.isTrusted && ![...questions].some(({ shown }) => shown)) declined.clear(); };
   window.addEventListener('pointerdown', forget, true);
   window.addEventListener('keydown', forget, true);
 });

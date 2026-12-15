@@ -52,6 +52,11 @@ function countPrints(page) {
     const [{ el, els }] = controls;
     for (const entry of entriesByPrint.get(print) ?? []) {
       const at = elementOf(entry);
+      // A twin's ref can never move, and an element that has been collected can't come back.
+      if (!at && entry.twin && !entry.el.deref()) {
+        forget(entry);
+        continue;
+      }
       if (controls.length > 1 || (at && !els.includes(at))) entry.twin = true;
       if (!at && !entry.twin) entry.el = new WeakRef(el);
     }
@@ -94,13 +99,15 @@ function refFor(control) {
 function forgetEntries({ prints }) {
   const unmatched = [...entries.values()].filter(({ print }) => !prints.has(print)).map(entry => [entry, elementOf(entry)]);
   const old = [...unmatched.filter(([entry, el]) => el && entryOf.get(el) !== entry), ...unmatched.filter(([, el]) => !el)];
-  for (const [entry] of old.slice(0, entries.size - ENTRIES_MAX / 2)) {
-    entries.delete(entry.ref);
-    const same = entriesByPrint.get(entry.print);
-    same.delete(entry);
-    if (same.size === 0) entriesByPrint.delete(entry.print);
-  }
+  for (const [entry] of old.slice(0, entries.size - ENTRIES_MAX / 2)) forget(entry);
   forgetAt = Math.max(ENTRIES_MAX, entries.size + ENTRIES_MAX / 2);
+}
+
+function forget(entry) {
+  entries.delete(entry.ref);
+  const same = entriesByPrint.get(entry.print);
+  same.delete(entry);
+  if (same.size === 0) entriesByPrint.delete(entry.print);
 }
 
 /**

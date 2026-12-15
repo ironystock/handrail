@@ -39,21 +39,26 @@ const hasHiddenSubmitter = ({ el, page }) => {
   return button !== null && isHidden(button);
 };
 
-/** A secret toggle or radio group. Whatever tells its state tells the secret (§10.2). */
-const isSecretState = ({ kind, el, secret }) => secret && (kind === 'toggle' || (kind === 'choice' && isRadio(el)));
+/**
+ * A secret toggle, radio group or select. Whatever tells its state tells the secret, and a select's options are the
+ * secret's possible values (§10.2).
+ */
+const isSecretState = ({ kind, secret }) => secret && (kind === 'toggle' || kind === 'choice');
 
 /** An option under a secret mark, in a choice that may not be secret itself. */
 const isSecretOption = option => markedBy(option, 'secret') !== null;
+
+/** A select that isn't secret, whose chosen option is. */
+const hasSecretChoice = ({ kind, el }) => kind === 'choice' && !isRadio(el) && [...el.selectedOptions].some(isSecretOption);
 
 /** A field's value as it may be shown, or undefined when there is none to show. */
 function valueOf(control) {
   const { kind, secret } = control;
   if (!['text', 'file', 'toggle', 'choice'].includes(kind)) return undefined;
+  // "Not ticked" and "nothing chosen" are values too, so these never show as empty.
+  if (isSecretState(control) || hasSecretChoice(control)) return SECRET;
   const value = rawValue(control);
-  if (!secret && kind === 'choice' && !isRadio(control.el) && [...control.el.selectedOptions].some(isSecretOption)) return SECRET;
   if (!secret) return value;
-  // "Not ticked" is a value too, so a secret toggle or radio group never shows as empty.
-  if (isSecretState(control)) return SECRET;
   return value === undefined || value.length === 0 ? '' : SECRET;
 }
 

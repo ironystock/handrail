@@ -138,9 +138,11 @@ test('§10.3 a yes is for one native action, and for what it was about', async t
     ['another form as well', 'f.onsubmit = () => o.requestSubmit();', [], 'needs-person/unknown'],
     ['another address', 'f.onsubmit = () => { f.action = "/x"; };', [], 'changed/not-done'],
     ['other values', 'f.onsubmit = () => { f.elements.amount.value = "9999"; };', [], 'changed/not-done'],
-    ['its own submit() instead, as after a check of its own', 'f.onsubmit = e => { e.preventDefault(); f.submit(); };', ['POST /pay amount=5&u='], 'ok'],
-    ['the same, later', 'f.onsubmit = e => { e.preventDefault(); setTimeout(() => f.submit(), 50); };', ['POST /pay amount=5&u='], 'ok'],
-    ['the same twice', 'f.target = "fr"; f.onsubmit = () => { if (!window.n) { n = 1; setTimeout(() => f.requestSubmit(), 50); } };', ['POST /pay amount=5&u=&go=1'], 'ok'],
+    // form.submit() leaves out the button, which has a name here, so it isn't what was approved.
+    ['its own submit() instead, as after a check of its own', 'f.onsubmit = e => { e.preventDefault(); f.submit(); };', [], 'changed/not-done'],
+    ['the same, later', 'f.onsubmit = e => { e.preventDefault(); setTimeout(() => f.submit(), 50); };', [], 'ok'],
+    // A 204 keeps the page, so that it can try again. A form into a frame is refused before anyone is asked (§8.5).
+    ['the same twice', 'f.action = "/stay"; f.onsubmit = () => { if (!window.n) { n = 1; setTimeout(() => f.requestSubmit(), 50); } };', ['POST /stay amount=5&u=&go=1'], 'ok'],
     ['other values at the last moment', LATER, [], 'ok'],
     ['the same with GET', `f.method = "get"; ${LATER}`, [], 'ok']
   ];

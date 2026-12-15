@@ -29,7 +29,7 @@ function shapeProblem(input) {
   for (const [i, step] of steps.entries()) {
     const text = stepProblem(step);
     if (text) return { text: `Step ${i + 1}: ${text}`, step: i + 1 };
-    const values = step.do === 'set' ? [step.value].flat() : [];
+    const values = ['set', 'expect'].includes(step.do) && step.value !== undefined ? [step.value].flat() : [];
     const over = values.length > VALUES_MAX ? `${VALUES_MAX} entries` : values.some(one => one.length > VALUE_MAX) ? `${VALUE_MAX} characters` : null;
     if (over) return { code: 'invalid', text: `Step ${i + 1}: value has more than ${over}.`, step: i + 1 };
   }
@@ -69,7 +69,6 @@ function startCall(given, options, via) {
   const call = { via, rules: { ...settings }, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
-    call.settle = resolve;
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
     const input = copyOf(given);
     const problem = shapeProblem(input);
@@ -85,7 +84,13 @@ function startCall(given, options, via) {
     if (isAsking()) return refuse(busy());
     if (waitingCalls.length >= WAITING_MAX) return refuse(fail('busy', 'Too many calls are waiting. Wait for one to end, then try again.').error);
     call.steps = input.steps;
-    signal?.addEventListener('abort', () => abortCall(call), { once: true });
+    // Once the call has ended, the caller's signal keeps nothing of it. A signal can be given to many calls.
+    const stop = () => abortCall(call);
+    signal?.addEventListener('abort', stop, { once: true });
+    call.settle = result => {
+      signal?.removeEventListener('abort', stop);
+      resolve(result);
+    };
     waitingCalls.push(call);
     if (!runningCall) busySince = performance.now();
     runNext();
@@ -116,6 +121,9 @@ function startAfresh() {
   for (const call of [...waitingCalls]) abortCall(call);
   if (runningCall) stopCall(runningCall, { aborted: true });
   for (const link of inFlight) if (!link.sent) deny(link, 'aborted', 'The page was left and came back.');
+  // So are the page's own questions. One that is still open would otherwise keep every call busy for good.
+  pageQuestions.clear();
+  changed();
 }
 
 onStart(() => window.addEventListener('pageshow', event => { if (event.persisted) startAfresh(); }));
@@ -176,10 +184,10 @@ async function runSteps(call) {
 }
 
 function whyAborted(step) {
-  const wasSent = step.links.some(link => link.sent || link.ctx.response);
-  const text = wasSent ? 'The call was cancelled after a request was sent. Check the page before you repeat it.'
+  const isOut = wasSent(step); // a request, or a message over a WebSocket
+  const text = isOut ? 'The call was cancelled after something was sent. Check the page before you repeat it.'
     : 'The call was cancelled, and nothing was sent.';
-  return fail('aborted', text, { outcome: wasSent ? 'unknown' : 'not-done' }).error;
+  return fail('aborted', text, { outcome: isOut ? 'unknown' : 'not-done' }).error;
 }
 
 /** From here on the step's requests are late ones. One that isn't out yet only goes if the step succeeded. */

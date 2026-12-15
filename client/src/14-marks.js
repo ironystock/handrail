@@ -75,7 +75,19 @@ function unreadableSelector() {
   return `${spellings('hidden').selector},${spellings('secret').selector},${ARIA_HIDDEN}`;
 }
 
-/** el's text may not be read, because of itself or an ancestor. */
+/**
+ * el's form owner carries the mark, so el is the form's wherever it stands. Not for a label: its `form` is that of
+ * the field it names.
+ */
+function isOwnedBy(el, mark) {
+  const form = domOf(el).localName === 'label' ? null : formOf(el);
+  return form !== null && markedBy(form, mark) !== null;
+}
+
+/** What el says belongs to a hidden or secret form, though el stands outside it (§10.1, §10.2). */
+const isPrivateOwned = el => isOwnedBy(el, 'hidden') || isOwnedBy(el, 'secret');
+
+/** el's text may not be read, because of itself, an ancestor or its form owner. */
 function isUnreadable(el) {
-  return everSecret.has(el) || domOf(el).closest(unreadableSelector()) !== null;
+  return everSecret.has(el) || domOf(el).closest(unreadableSelector()) !== null || isPrivateOwned(el);
 }

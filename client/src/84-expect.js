@@ -15,7 +15,7 @@ function expectStep(step) {
   if (control.secret && (value !== undefined || !SECRET_STATES.includes(state))) {
     return fail('unsupported', `${nameOf(control)} is secret. Only these can be checked: ${SECRET_STATES.join(', ')}.`);
   }
-  if (isSecretState(control) && ['filled', 'empty'].includes(state)) {
+  if ((isSecretState(control) || hasSecretChoice(control)) && ['filled', 'empty'].includes(state)) {
     return fail('unsupported', `Whether ${nameOf(control)} is ${state} is secret.`);
   }
   const held = value === undefined ? true : holdsValue(control, value);
@@ -51,9 +51,12 @@ function holdsValue(control, value) {
   if (words.some(one => typeof one !== 'string')) return badValue(control, 'an option, as a string');
   const chosen = optionsOf(control).filter(option => isRadio(el) ? option.el.checked : option.el.selected);
   if (chosen.some(option => isSecretOption(option.el))) return false;
-  const fits = (option, one) => (option.label !== '' && sameText(option.label, one)) || sameText(option.value, one);
-  return chosen.length === words.length && words.every(one => chosen.some(option => fits(option, one)))
-    && chosen.every(option => words.some(one => fits(option, one)));
+  // Each text is put in its normal form once. A thousand values against a thousand options would freeze the page.
+  const forms = chosen.map(({ label, value: own }) => [label === '' ? null : textForm(label), textForm(own)]);
+  const wanted = words.map(textForm);
+  const fits = (i, one) => (forms[i][0] !== null && sameForm(forms[i][0], one)) || sameForm(forms[i][1], one);
+  return chosen.length === words.length && wanted.every(one => chosen.some((option, i) => fits(i, one)))
+    && chosen.every((option, i) => wanted.some(one => fits(i, one)));
 }
 
 function inState(control, state) {

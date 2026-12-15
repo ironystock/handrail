@@ -73,12 +73,25 @@ const result = await htmx.handrail.act({ steps: [
 - A smooth scroll hasn't begun when the client looks, so an unmarked request on `scroll` after one isn't linked.
 - A native form that is stopped as the browser leaves, because a `formdata` listener changed it, can be reported as
   `navigating`. The `late` event then says that it was stopped.
-- Submitting a form whose required field is a secret toggle still tells an agent whether that field is valid.
+- Submitting a form whose required field is a secret toggle or select still tells an agent whether that field is valid.
 - An unseen character in a value is removed from a question, so the person can't tell that it was there.
 - A page that navigates by setting `location` from a script isn't reported as `navigating`.
 - After an approval, a person's own request that was queued behind it still sends what it held before.
+- A request whose `js:` values or headers never arrive is waited for 5 seconds before the step goes on.
+- A person who opens a `<details>` or closes a `<dialog>` just after a step can be taken for the agent.
+- A WebSocket message can't be held, so what it contains isn't shown to the person or compared after a yes.
 - A `<form style="display: contents">` isn't listed, because it isn't rendered by the browser's own test. Its fields and
   buttons are, and naming its default button finds the form.
+- Under `hx-csp`, an element without its nonce loses its handrail marks along with its other `hx-` attributes. A native
+  form or control that is left then has no protection. Give every marked element a nonce.
+- `hx-preload="click"` fetches before any question, also before htmx's own `hx-confirm`. Don't put it on anything that
+  needs a confirm.
+- Shadow roots and iframes are outside. A page script that submits a form in one, after an agent's press, isn't asked about.
+- Headers aren't shown to the person, and neither they nor the swap target are compared after an approval. A method
+  override in a header is therefore invisible: say so in the mark's sentence.
+- A file that a `formdata` listener swaps for another of the same name, and a form sent into a frame, aren't compared
+  again after an approval.
+- A hidden input into which a script copies a secret is shown with its value.
 
 ## Departures from the spec
 
@@ -104,9 +117,11 @@ Acting:
 - **§9.6** Once a navigation starts, a new call isn't refused. The document may stay, as it does for a download.
 - **§10.1** The words of a mark in a hidden region are shown to the person. The agent gets the client's own sentence.
 - **§10.3** A yes for a native form also covers one `form.submit()` of it by the page, at once or later, in place of the
-  submit that was judged.
+  submit that was judged, but only when the submit button has no name. With a name, `form.submit()` leaves it out, so it
+  fails as `changed`.
 - **§10.3** A WebSocket message is asked about only when the control or what covers it has the mark. A sender elsewhere
-  with a mark of its own is stopped as `needs-person`.
+  with a mark of its own is stopped as `needs-person`, also when the step swapped it in, sent a second message from it,
+  or had ended before it sent.
 - **§10.3** A secret field that isn't sent still hides the values of its name.
 - **§10.3** For a native `set`, the client's own sentence includes the value.
 - **§10.3** Pressing a form's submit button and submitting the form count as the same step after a decline.

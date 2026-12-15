@@ -119,8 +119,13 @@ function requestOf(control) {
   return owner ? htmxRequest(owner) : null;
 }
 
-/** The control, what it activates or the owner of the request is under a secret mark. */
-const isPrivateUse = ({ el, acted }, owner = null) => [el, acted?.el, owner].some(one => markedBy(one, 'secret') !== null);
+/**
+ * The control, what it activates or the owner of the request is under a secret mark, or belongs to a secret form. For
+ * an agent, `isForAgent`, a hidden owner's request is private too. A person and the rule still see its path (§10.1).
+ */
+const isPrivateUse = ({ el, acted }, owner = null, isForAgent = false) => [el, acted?.el, owner]
+  .some(one => one instanceof Element && (markedBy(one, 'secret') !== null || isOwnedBy(one, 'secret')))
+  || (isForAgent && owner instanceof Element && isHidden(owner));
 
 /** §5.6: method and path, never the query string. Another origin comes before the path. */
 function requestText(control) {
@@ -129,6 +134,6 @@ function requestText(control) {
   const { origin, pathname } = request.url;
   const foreign = origin === location.origin ? '' : origin;
   // Under a secret mark the path can be the secret, as in /codes/ABC-123.
-  const path = isPrivateUse(control, request.owner) ? `${foreign && '/'}${SECRET}` : pathname;
+  const path = isPrivateUse(control, request.owner, true) ? `${foreign && '/'}${SECRET}` : pathname;
   return `${request.method} ${foreign}${path}`;
 }

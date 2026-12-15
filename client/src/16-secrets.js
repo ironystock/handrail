@@ -4,15 +4,20 @@ const SECRET = '[secret]';
 const FIELDS = 'input,select,textarea';
 const SECRET_TOKEN = /^(current-password|new-password|one-time-code|cc-.+)$/;
 
-/** Remembers fields, by form and name as well as by element, because a swap can replace the element. */
+/**
+ * Remembers fields, by form and name as well as by element, because a swap can replace the element. `theirs` holds
+ * fields that the name no longer counts for.
+ */
 function makeFieldSet() {
   const els = new WeakSet();
   const names = new Set();
+  const theirs = new WeakSet();
   return {
-    els, names,
-    has: el => els.has(el) || (names.size > 0 && names.has(fieldKey(el))),
+    els, names, theirs,
+    has: el => els.has(el) || (names.size > 0 && !theirs.has(el) && names.has(fieldKey(el))),
     add(el) {
       els.add(el);
+      theirs.delete(el);
       const key = fieldKey(el);
       if (key) names.add(key);
     }

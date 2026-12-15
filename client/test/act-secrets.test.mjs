@@ -96,10 +96,23 @@ test('§5.6, §10.2 a secret description never has invalid, and a secret option 
   assert.deepEqual(codes, ['expect-failed/not-done', 'invalid/not-done', 'invalid/not-done']);
 });
 
-test('§8.2 a secret select can still be set, and always sends', async t => {
-  const page = await open(t, '<select name="k" aria-label="Kind" hx-handrail:secret hx-post="/x"><option>a</option><option>b</option></select>');
-  for (const value of ['b', 'b']) assertOk(await act(page, { do: 'set', label: 'Kind', value }));
-  assert.deepEqual(await settled(page), ['POST /x k=b', 'POST /x k=b']);
+test('§8.2, §8.7, §10.2 a secret select is like a secret checkbox: nothing an agent does tells its options or its choice', async t => {
+  const SELECT = is => `<select name="k" aria-label="Kind" hx-handrail:secret required hx-post="/x"><option value="">-</option><option value="a" ${is}>A</option>
+    <option value="b" disabled>B</option><option value="d">D</option><option value="d">D2</option></select>`;
+  const seen = [];
+  for (const is of ['selected', '']) {
+    const page = await open(t, SELECT(is));
+    const steps = [...['a', 'b', 'd', 'nope', ['a']].map(value => ({ do: 'set', label: 'Kind', value })), ...['filled', 'empty'].map(state => ({ do: 'expect', label: 'Kind', state }))];
+    const done = [];
+    for (const step of steps) done.push(await act(page, step));
+    assert.deepEqual([done.map(codeOf), await settled(page)], [[...Array(5).fill('needs-person/not-done'), ...Array(2).fill('unsupported/not-done')], []]);
+    seen.push(JSON.stringify([(await snapshot(page)).controls, done]).replace(/h\d+-\w{4}/g, 'ref'));
+  }
+  assert.equal(seen[0], seen[1]);
+  // A select whose chosen option is secret can't be checked for filled or empty either.
+  const page = await open(t, '<select aria-label="Code"><option>none</option><option hx-handrail:secret value="" selected>ABC-123</option></select>');
+  assert.deepEqual([codeOf(await act(page, { do: 'expect', label: 'Code', state: 'empty' })), codeOf(await act(page, { do: 'set', label: 'Code', value: 'none' })),
+    codeOf(await act(page, { do: 'expect', label: 'Code', state: 'filled' }))], ['unsupported/not-done', 'ok', 'ok']);
 });
 
 test('§10.3 a reset forgets what an agent set before it, and nothing that it sets after', async t => {

@@ -69,8 +69,8 @@ function serverResult({ response }) {
 
 /** A request as a result lists it (§11.1). */
 function describeLink(link) {
-  const { ctx, approvedBy, followUp, isPrivate } = link;
-  const out = describeRequest(ctx.request.method, ctx.request.action, isPrivate);
+  const { ctx, approvedBy, followUp, isPrivate, owner } = link;
+  const out = describeRequest(ctx.request.method, ctx.request.action, isPrivate || (owner instanceof Element && isHidden(owner))); // a result is the agent's
   if (ctx.response) out.status = ctx.response.status;
   const result = serverResult(ctx);
   if (result) out.result = result;

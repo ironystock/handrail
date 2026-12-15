@@ -46,7 +46,7 @@ function planSet(control, value) {
   if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) {
     return fail('disabled', `${name} is read-only. Look for what makes it editable.`);
   }
-  // Setting one that is right already would look different from setting one that isn't.
+  // Setting one that is right already would look different from setting one that isn't, and a select would tell its options.
   if (isSecretState(control)) return fail('needs-person', `${name} is secret, so only a person can set it. Ask them.`);
   const state = stateOf(control);
   const found = kind === 'text' ? planText(control, value) : kind === 'toggle' ? planToggle(control, value)
@@ -87,12 +87,12 @@ const planToggle = (control, value) =>
   typeof value === 'boolean' ? { wanted: value } : badValue(control, 'true or false');
 
 function planChoice(control, value) {
-  const { el, secret } = control;
+  const { el } = control;
   const isMany = !isRadio(el) && el.multiple;
   if (typeof value !== 'string' && !(isMany && Array.isArray(value))) {
     return badValue(control, isMany ? 'a list of options' : 'one option, as a string');
   }
-  const options = optionsOf(control).filter(option => secret || !isSecretOption(option.el));
+  const options = optionsOf(control).filter(option => !isSecretOption(option.el)); // a secret choice never gets here
   const forms = options.map(({ label, value: own }) => [textForm(label), textForm(own)]);
   const chosen = [];
   for (const words of [value].flat().map(textForm)) {
@@ -100,8 +100,7 @@ function planChoice(control, value) {
     const found = byLabel.length ? byLabel : options.filter((option, i) => sameForm(forms[i][1], words));
     if (found.length !== 1) {
       const count = found.length ? `${found.length} options of` : 'No option of';
-      const listed = secret ? {} : describeOptions(control, null);
-      return fail('invalid', `${count} ${nameOf(control)} ${found.length ? 'match' : 'matches'} that value.`, listed);
+      return fail('invalid', `${count} ${nameOf(control)} ${found.length ? 'match' : 'matches'} that value.`, describeOptions(control, null));
     }
     if (found[0].disabled) return fail('disabled', `That option of ${nameOf(control)} is disabled.`);
     chosen.push(found[0].el);

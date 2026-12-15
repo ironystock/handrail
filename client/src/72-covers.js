@@ -17,14 +17,37 @@ function onlyOpens(control) {
   if (el.onclick || el.matches(`[download],[ping],${requestSelector()}`)) return false;
   // Following it would be a way round the button.
   if ([...el.querySelectorAll(candidateSelector())].some(kindOf)) return false;
+  // Headers count only where the link has them itself. Those from around it are mostly a token that every request sends.
+  if (writtenOn(el, 'hx-headers').some(({ at }) => at === el)) return false;
   const boosted = el._htmx?.boosted;
-  const inherited = name => api.attributeValue(el, name) ?? '';
-  if (boosted && (htmxRequest(el)?.method !== 'GET' || inherited('hx-vals') || inherited('hx-include')
-    || /\b(request|method|action|values)\b/.test(`${boosted} ${inherited('hx-config')}`))) return false;
+  const isOwn = name => writtenOn(el, name).some(({ at }) => at === el);
+  if (boosted && (htmxRequest(el)?.method !== 'GET' || api.attributeValue(el, 'hx-vals') || api.attributeValue(el, 'hx-include')
+    || changesRequest(boosted, isOwn('hx-boost')) || writtenOn(el, 'hx-config').some(({ value, at }) => changesRequest(value, at === el)))) return false;
   // What htmx does on the click, wherever it listens: requests, messages and hx-on code. Only one boost may be among it.
   const heard = hearersOf([['click', el]], page.far).flatMap(at =>
     (at._htmx.triggerSpecs ?? []).filter(spec => hears(spec, at, 'click', el)));
   return heard.length === 0 || (Boolean(boosted) && heard.length === 1 && requestSpecs(el).includes(heard[0]));
+}
+
+/** Every value of an htmx attribute that reaches el, with the element it is written on: [{ value, at }]. */
+function writtenOn(el, name) {
+  const found = [];
+  api.attributeValue(el, name, undefined, (value, at) => { found.push({ value, at }); });
+  return found;
+}
+
+/**
+ * A boost or hx-config value changes what the request is or sends, read as htmx reads it, so that an escaped key counts.
+ * One that doesn't parse counts too.
+ */
+function changesRequest(text, withHeaders) {
+  const changes = one => isObject(one) && (['method', 'action', 'values', 'body'].some(key => key in one)
+    || (withHeaders && 'headers' in one) || changes(one.request));
+  try {
+    return changes(api.HCON.parse(text));
+  } catch {
+    return true;
+  }
 }
 
 /** This request of a link's fetches the page it names, and sends nothing along. */
@@ -54,15 +77,25 @@ function sayingFor({ control, plan }, mark, asked, owner, plain) {
 }
 
 /** The confirm of a step's direct action, or null. An owner's js: code has the same one as a request of that owner would. */
-function directCover(step, { script }) {
+function directCover(step, seen) {
+  const { script } = seen;
   if (script) {
     const cover = predictedCover(step, script);
     return cover && { sentence: `${cover.sentence} ${RUNS_CODE}`, shown: `${cover.shown} ${RUNS_CODE}` };
   }
   const owner = step.control.request?.owner;
   const asked = owner && isLive(owner) ? api.attributeValue(owner, 'hx-confirm') : null;
-  const sends = onlyOpens(step.control) ? false : undefined; // then a form's mark doesn't count
-  return sayingFor(step, confirmMark(step.control, sends, step.plan?.target), asked, owner, step.plain);
+  return sayingFor(step, directMark(step, seen), asked, owner, step.plain);
+}
+
+/**
+ * The mark that a direct action is asked about with. A message counts as sending something where the mark that covers it
+ * covers the control as well, as for any request that the step makes. A form's mark doesn't count for a link that only opens.
+ */
+function directMark(step, { senders }) {
+  const { control, mark, plan, opens } = step;
+  if (mark && senders.some(el => markOf(el) === mark)) return mark;
+  return confirmMark(control, opens ? false : undefined, plan?.target);
 }
 
 const RUNS_CODE = 'This runs code on the page.';
@@ -70,7 +103,7 @@ const RUNS_CODE = 'This runs code on the page.';
 /** The confirm that a request of this likely owner will have, as the markup stands. */
 const predictedCover = (step, owner) => coverOf(step, {
   owner, submitter: stepSubmitter(step), asked: api.attributeValue(owner, 'hx-confirm'), primary: true,
-  opens: owner === step.control.el && onlyOpens(step.control)
+  opens: owner === step.control.el && step.opens
 });
 
 /**
@@ -80,6 +113,7 @@ const predictedCover = (step, owner) => coverOf(step, {
 function predict(step) {
   step.mark = confirmMark(step.control, true, step.plan?.target);
   step.plain = plainWords(step);
+  step.opens = onlyOpens(step.control); // read here, while the step still has the page
   const seen = foresee(step);
   const ask = seen.direct ? directCover(step, seen) : null;
   return { ...seen, ask, cover: ask ?? seen.owners.map(({ owner }) => predictedCover(step, owner)).find(Boolean) ?? null };

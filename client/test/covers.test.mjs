@@ -157,7 +157,7 @@ test('§10.3 and where the table doesn\'t reach: a mark that appears late, anoth
     ['a listener adds the mark', form('action="/x" method="post"', '<button id="go">Go</button>'), 'go.onclick = () => f.setAttribute("hx-handrail:confirm", "");', 'needs-person/not-done', []],
     ['a native submit by a button in a marked box', GO_TOO + form('action="/x" method="post"', other), submits, 'needs-person/not-done', []],
     ['an htmx submit by a button in a marked box', GO_TOO + form('hx-post="/x" hx-swap="none"', other), submits, 'declined/not-done', ['Box.']],
-    ['the control\'s own words come first', '<button id="go" hx-post="/y" hx-swap="none" hx-handrail:confirm="Own.">Go</button><p hx-post="/x" hx-swap="none" hx-trigger="click from:#go" hx-handrail:confirm="Other."></p>', '', 'declined/not-done', ['Own.', 'Own.']],
+    ['the control\'s own words come first', '<button id="go" hx-post="/y" hx-swap="none" hx-handrail:confirm="Own.">Go</button><p hx-post="/x" hx-swap="none" hx-trigger="click from:#go" hx-handrail:confirm="Other."></p>', '', 'declined/not-done', ['Own.']],
     ['the browser acts as well as htmx', form('action="/x" method="post" hx-post="/y" hx-swap="none" hx-trigger="submit passive" hx-confirm="Sure?"', '<button id="go">Go</button>'), '', 'declined/not-done', ['Sure?']]
   ];
   for (const [name, html, script, code, sentences] of cases) {
@@ -196,6 +196,9 @@ test('§10.3 a form\'s mark leaves alone a link in it that only opens a page or 
     ['boosted', boosted, ['GET /next?a=1']]
   ];
   for (const [name, inner, lines] of cases) assert.deepEqual(await refuseAll(t, inForm(inner)), [undefined, 'ok', [], lines], name);
+  // Headers from around it, such as a token, are what every request sends.
+  const token = `<div hx-headers:inherited='{"X-Token": "t"}'>${inForm(boosted)}</div>`;
+  assert.deepEqual(await refuseAll(t, token), [undefined, 'ok', [], ['GET /next?a=1']], 'a token from around the form');
   // A mark on the link, or on a container that isn't a form, counts as before.
   for (const link of ['<a href="/next" MARK>Go</a>', boosted.replace('<a', '<a MARK')]) {
     const [plain, marked] = ['', 'hx-handrail:confirm="Own."'].map(mark => link.replace('MARK', mark));
@@ -232,12 +235,20 @@ test('§10.3 … but covers one that acts as a button, sends something or can ru
     ['boosted, with POST', boosted('hx-method="post"')],
     ['boosted, with POST in its config', boosted('hx-config="method:POST"')],
     ['boosted, with values', boosted('hx-vals=\'{"pay": 1}\'')],
-    ['boosted, with the form\'s fields', boosted('hx-include="closest form"')]
+    ['boosted, with the form\'s fields', boosted('hx-include="closest form"')],
+    ['boosted, with headers of its own', boosted('hx-headers=\'{"X-Delete": "1"}\'')],
+    ['boosted, with headers of its own in another spelling', boosted('hx-headers:append=\'{"X-Delete": "1"}\'')],
+    ['boosted, with headers in its config', boosted('hx-config=\'{"headers": {"X-Delete": "1"}}\'')],
+    ['boosted, with an escaped key in its config', boosted('hx-config=\'{"\\u006dethod": "POST"}\'')],
+    ['boosted, with an escaped key in its boost', '<a href="/next" hx-boost=\'{"\\u0072equest": {"headers": {"X-Delete": "1"}}}\' hx-swap="none">Go</a>']
   ];
   for (const [name, inner, script, step, more] of cases) {
     const [described, code, asked, lines] = await refuseAll(t, inForm(inner, more), script, step);
     assert.deepEqual([described?.slice(0, 5), code, asked[0]?.slice(0, 5), lines], ['Form.', 'declined/not-done', 'Form.', []], name);
   }
+  // A config that can't be read counts as doing more. htmx then fails on it and sends nothing.
+  const unread = await open(t, inForm(boosted('hx-config=\'{"timeout": \'')), { allow: /JSON/ });
+  assert.equal((await snapshot(unread)).controls.find(one => one.label === 'Go').confirm, 'Form.', 'a config that can\'t be read');
   assert.deepEqual(await refuseAll(t, '<form action="/next" hx-boost="true" hx-handrail:confirm="Form."><button>Go</button></form>', '', PRESS),
     ['Form.', 'declined/not-done', ['Form.'], []], 'a boosted form');
 });

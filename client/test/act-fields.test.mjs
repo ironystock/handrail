@@ -121,7 +121,7 @@ test('§8.2, §10.2 a secret: always dispatched, never "unchanged", and its opti
   result = await act(page, { do: 'set', ref: await find('toggle'), value: true });
   assert.deepEqual([result.error.code, await seen(page)], ['needs-person', []]);
   result = await act(page, { do: 'set', ref: await find('choice'), value: 'bronze' });
-  assert.equal(result.error.code, 'invalid');
+  assert.equal(result.error.code, 'needs-person');
   assert.ok(!/gold|silver/.test(JSON.stringify(result)));
 });
 

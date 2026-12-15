@@ -16,6 +16,7 @@ onHook('htmx_before_request', (el, detail) => {
 function maySend(link, detail) {
   const { ctx, step } = link;
   if (link.denied) return false;
+  if (link.isDialog) return deny(link, 'refused', DIALOG); // nobody was asked about it
   // Another extension can hide a hook from this one, and then nobody was asked.
   if ((link.guarded || ctx.confirm) && !link.approved) return deny(link, 'refused', 'Nobody could be asked about it.');
   if (step.closed && !link.followUp) return deny(link, step.closed, 'The step had already ended.');
@@ -64,7 +65,9 @@ const pollsDuringHold = new WeakMap();
 
 function noteStalePoll(ctx) {
   if (ctx.sourceEvent?.type !== 'every') return;
-  const held = [...inFlight].filter(link => link.held && link.step.do === 'set' && link.owner === ctx.sourceElement);
+  // Also a poll by the owner's form, or by anything around it: it sends the field as well.
+  const sends = owner => owner === ctx.sourceElement || formOf(owner) === ctx.sourceElement || domOf(ctx.sourceElement).contains(owner);
+  const held = [...inFlight].filter(link => link.held && link.step.do === 'set' && sends(link.owner));
   if (held.length) pollsDuringHold.set(ctx, held);
 }
 

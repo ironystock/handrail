@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { control, controls, open, query, resolve, snapshot, swap } from './helpers.mjs';
+import { ready } from './acting.mjs';
 
 const VALUE = 'hunter2';
 
@@ -28,7 +29,7 @@ test('§10.2 what makes a field secret, and what it shows', async t => {
   const found = Object.fromEntries((await controls(page)).filter(c => c.kind !== 'form').map(c => [c.label, [c.value, c.secret]]));
   assert.deepEqual(found, { pw: ['[secret]', true], 'pw empty': ['', true],
     ...Object.fromEntries(tokens.map(token => [token, ['[secret]', true]])), mark: ['[secret]', true],
-    area: ['[secret]', true], box: ['[secret]', true], owned: ['[secret]', true], username: ['open', undefined] });
+    area: ['[secret]', true], box: ['[secret]', true], null: ['[secret]', true], username: ['open', undefined] });
   assert.ok(!(await everything(page, ['pw', 'mark', 'area'])).includes(VALUE));
 });
 
@@ -153,4 +154,18 @@ test('§10.2 a ref error doesn\'t give a secret away', async t => {
 test('§10.2 an agent may name a secret field, to set it', async t => {
   const page = await open(t, `<form id="login">${field('password')}</form>`, { exposed: true });
   assert.equal((await resolve(page, { do: 'set', label: 'pw' })).control.id, 'p');
+});
+
+test('§10.1, §10.2 what a form owner hides stays hidden outside the form, and so does a marked SVG title', async t => {
+  const page = await open(t, `<form id="hf" hx-handrail:hidden></form><form id="sf" hx-handrail:secret></form><form id="pf"></form>
+    <table><tr><td><button form="hf">${VALUE}</button></td><td><button>Act</button></td></tr></table><div role="status"><button form="hf">${VALUE}</button></div>
+    <input form="sf" aria-label="${VALUE}" placeholder="${VALUE}" value="x"><button form="sf" hx-post="/codes/${VALUE}" hx-vals='{"k": "${VALUE}"}'>${VALUE}</button>
+    <button><svg><title hx-handrail:secret>${VALUE}</title></svg></button><button><svg><title hx-handrail:hidden>${VALUE}</title></svg></button>
+    <button id="hc" form="hf" hx-post="/x" hx-confirm="${VALUE}">x</button><button form="pf">Plain</button><button><svg><title>Shown</title></svg></button>`,
+  { exposed: true, scripts: ready('document.addEventListener("htmx:confirm", e => e.preventDefault());') });
+  await page.click('#hc'); // a person's own question, which an agent is told about
+  const all = await everything(page, ['Act']);
+  assert.ok(!all.includes(VALUE), all.slice(Math.max(0, all.indexOf(VALUE) - 300), all.indexOf(VALUE) + 50));
+  assert.deepEqual((await controls(page)).filter(c => c.kind !== 'form').map(c => [c.label, c.request]), [['Act', undefined], [null, undefined],
+    [null, 'POST [secret]'], [null, undefined], [null, undefined], ['Plain', 'GET /page'], ['Shown', undefined]]);
 });

@@ -112,3 +112,54 @@ test('§10.3 a question opens no sooner than 500 ms after the last answer, so a 
   await page.click('#yes');
   assertOk(await result(page));
 });
+
+test('§10.3 a person\'s edit in one form leaves the mark on the same name in another', async t => {
+  const formA = value => `<form><label>Wire <input id="a" name="amount" value="${value}"></label><button hx-post="/wire" hx-include="closest form" hx-swap="none" hx-handrail:confirm="Wire?">Send</button></form>`;
+  const page = await openAsking(t, `<div id="slot">${formA(1)}</div><form><label>Note <input id="b" name="amount" value="5"></label></form>`, { routes: { '/a': formA(9999) } });
+  assertOk(await act(page, set('Wire', '9999')));
+  await swap(page, '/a', '#slot', 'innerHTML');
+  const shown = async n => {
+    await begin(page, press('Send'));
+    const { entries } = await question(page, n);
+    await answer(page, false);
+    await result(page);
+    return entries;
+  };
+  for (const [n, at, marked] of [[1, '#b', true], [2, '#a', false]]) {
+    await page.click(at);
+    await page.keyboard.type('0');
+    assert.deepEqual((await shown(n)).map(one => one.setByAgent), [marked || undefined], at);
+  }
+});
+
+const DIALOG = ready(`window.asked = [];
+  htmx.handrail.use({ confirm: given => new Promise(answer => {
+    asked.push(given);
+    no.onclick = e => { if (e.isTrusted) { dlg.close(); answer(false); } };
+    dlg.showModal();
+  }) });`);
+
+test('§10.3 a press or key in the client\'s own question doesn\'t count as touching the page, and a step that was declined asks nothing more', async t => {
+  const page = await open(t, `<button hx-post="/a" hx-swap="none" hx-handrail:confirm="A?">A</button><button hx-post="/b" hx-swap="none" hx-handrail:confirm="B?">B</button>
+    <button id="go" type="button">Go</button><p hx-post="/1" hx-trigger="click from:#go" hx-swap="none" hx-handrail:confirm="One?"></p><p hx-post="/2" hx-trigger="click from:#go" hx-swap="none" hx-handrail:confirm="Two?"></p>
+    <dialog id="dlg" hx-handrail:hidden><button id="no" type="button">No</button></dialog>`, { scripts: DIALOG });
+  const count = () => page.evaluate(() => asked.length);
+  // Runs a press, and says no to every question it asks.
+  const run = async label => {
+    let seen = await count();
+    await begin(page, press(label));
+    while (!(await page.evaluate(() => window.isDone))) {
+      await page.waitForFunction(n => window.isDone || asked.length > n, seen);
+      if (await count() > seen) {
+        seen += 1;
+        await page.keyboard.press('Shift'); // in the question, so it doesn't count
+        await page.click('#no');
+      }
+    }
+    return codeOf(await result(page));
+  };
+  assert.deepEqual([await run('A'), await run('B'), await run('A'), await run('Go')], Array(4).fill('declined/not-done'));
+  assert.deepEqual([await count(), await settled(page)], [3, []]);
+  await page.keyboard.press('Shift'); // the person's own touch, outside a question
+  assert.deepEqual([await run('A'), await count()], ['declined/not-done', 4]);
+});

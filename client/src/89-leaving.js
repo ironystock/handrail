@@ -71,14 +71,32 @@ onStart(() => {
 
 /** hx-ws is about to send. Nothing can hold a message, so one that the step wasn't judged for is stopped. */
 onHook('htmx_ws_before_message_outgoing', el => {
-  const cause = takeWaiting(el);
+  const cause = messageCause(el);
   if (!cause) return undefined;
   const { step, followUp } = cause;
-  if (!followUp && step.senders.delete(el)) return undefined;
-  if (step.call.rules.allow === null && !markOf(el)) return undefined;
+  if (!followUp && step.closed) {
+    stopped(cause, null, step.closed, 'The step had already ended.');
+    return false;
+  }
+  if ((!followUp && step.senders.delete(el)) || (step.call.rules.allow === null && !markOf(el))) {
+    if (!followUp) step.hasSent = true;
+    return undefined;
+  }
   stopped(cause, null, 'needs-person', 'It would have sent a message that nobody was asked about. Ask the person to do it.');
   return false;
 });
+
+/**
+ * The cause of a message, from the event it is for. Without one, such as for `load` in new content or a second message for
+ * one event, as for a request: the follow-up window, then rule 5 of §9.1 for a marked sender.
+ */
+function messageCause(el) {
+  const cause = takeMessage(el);
+  if (cause !== undefined) return cause;
+  const link = openWindow();
+  if (link) return { step: link.step, followUp: true };
+  return markOf(el) ? lateCause(null) : null;
+}
 
 /** Where a step's native link or form takes the document, as { url, from }, or null (§9.6). */
 function nativeAddress({ events }) {

@@ -39,7 +39,9 @@ function noteMoves(before, cause) {
     const kind = animation instanceof CSSTransition ? 'transition' : animation instanceof CSSAnimation ? 'animation' : null;
     if (!kind) continue;
     const { delay, activeDuration, duration } = animation.effect.getComputedTiming();
-    const ms = delay + (Number.isFinite(activeDuration) ? activeDuration : Number(duration)) + CHANGE_WAIT;
+    // A scroll-driven one has no duration in time, and a negative delay can put the end before now.
+    const lasts = delay + (Number.isFinite(activeDuration) ? activeDuration : Number(duration));
+    const ms = (Number.isFinite(lasts) && lasts > 0 ? lasts : 0) + CHANGE_WAIT;
     const names = kind === 'transition' ? ['run', 'start', 'end'] : ['start', 'iteration', 'end'];
     for (const name of names) expectEvent(el, kind + name, cause, name !== 'iteration' && triggerNames.has(kind + name), ms);
     expectEvent(el, `${kind}cancel`, cause, false, ms);

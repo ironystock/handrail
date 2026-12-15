@@ -6,7 +6,7 @@ function makeStep(call, spec, number) {
     toggling: [], coming: new Set(), change: null, plan: null, grant: null, approvedBy: null,
     closed: null, over: false, isDispatched: false, unchanged: false,
     // For 77-guard.js: what may still be clicked, left by or sent once, and what it had to stop.
-    clicks: new Set(), granted: null, senders: new Set(), isHolding: false, stopped: null, stoppedLater: null,
+    clicks: new Set(), granted: null, senders: new Set(), hasSent: false, isHolding: false, stopped: null, stoppedLater: null,
     clock: makeClock(configured('timeout')) };
 }
 
@@ -21,6 +21,8 @@ async function runStep(step) {
 
   // 4. The rule, for the step.
   const seen = predict(step);
+  const away = whyNoSubmit(step, seen);
+  if (away) return away.error;
   const { ask } = seen;
   const print = describeStep(step, seen);
   let answer = askRule(call, step.subject, call.stopper.signal);
@@ -60,6 +62,8 @@ async function runStep(step) {
     const gone = identify(step, { do: step.do, ref: step.ref }) ?? whyUnfit(step);
     if (gone) return gone.error;
     const now = predict(step);
+    const away = whyNoSubmit(step, now);
+    if (away) return away.error;
     if (!areFree(now.owners)) continue; // a listener of the event has just used it
     if (describeStep(step, now) !== print) {
       return stepError(step, 'changed', 'What it would do has changed since it was looked at.', { control: describe(step.control) });

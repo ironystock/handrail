@@ -5,9 +5,13 @@
 function prepare(link) {
   const { ctx, step, owner, followUp } = link;
   const { call } = step;
-  if (ctx.request.method === 'DIALOG') return true;
+  if (ctx.request.method === 'DIALOG') { // htmx sends nothing, unless a listener changes the method
+    link.isDialog = true;
+    return true;
+  }
   if (step.closed && !followUp) return deny(link, step.closed, 'The step had already ended.');
-  link.opens = !followUp && owner === step.control.el && onlyOpens(step.control) && isItsPage(owner, ctx.request);
+  // Once the step is over, its control is only what endStep() left of it, and a late boost is asked about as any other.
+  link.opens = !followUp && !step.over && owner === step.control.el && step.opens && isItsPage(owner, ctx.request);
   link.cover = coverOf(step, {
     owner, submitter: ctx.sourceEvent?.submitter, asked: ctx.confirm, primary: !followUp, opens: link.opens
   });
@@ -42,6 +46,8 @@ function allowScript(link) {
   if (answer !== true) return deny(link, 'refused', 'The page\'s rule doesn\'t permit it.');
   return true;
 }
+
+const DIALOG = 'It was not going to send anything, and a listener changed that.';
 
 /** What `allow` gets about a linked request (§10.4). */
 function subjectOf({ step, ctx, fields, written, cover, isPrivate }) {
@@ -78,6 +84,7 @@ onHook('htmx_confirm', (el, detail) => {
 async function decide(link) {
   const { ctx, step, stopper } = link;
   const { call } = step;
+  if (link.isDialog) return deny(link, 'refused', DIALOG);
   for (const signal of [ctx.request.signal, call.stopper.signal]) {
     if (signal?.aborted) return deny(link, 'aborted', 'The request was cancelled.');
     signal?.addEventListener('abort', () => stopper.abort('aborted'), { once: true });

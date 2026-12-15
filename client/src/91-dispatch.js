@@ -7,7 +7,7 @@ function dispatch(step, seen) {
   const { control, submitter, plan } = step;
   step.clicks = new Set([...control.els, control.acted?.el, submitter?.el, plan?.target, control.kind === 'details' && summaryOf(control.el)]);
   step.granted = grantFor(step, seen);
-  step.senders = new Set(seen.senders.filter(el => [null, confirmMark(control)].includes(markOf(el)))); // no other mark has a say
+  step.senders = new Set(seen.senders.filter(el => [null, directMark(step, seen)].includes(markOf(el)))); // no other mark has a say
   // A native action that nobody was asked about mustn't slip out while a request of the same step is held.
   step.isHolding = seen.cover !== null && seen.owners.some(({ owner }) => owner !== seen.script);
   hearTriggers(document.documentElement);
@@ -37,7 +37,7 @@ function conclude(step, ended) {
   const { links: made, seen } = step;
   if (step.stopped) {
     const { code, text } = step.stopped;
-    return stepError(step, code, text, { outcome: made.some(link => link.sent || link.ctx.response) ? 'unknown' : 'not-done' });
+    return stepError(step, code, text, { outcome: wasSent(step) ? 'unknown' : 'not-done' });
   }
   if (ended === 'stopped') return null; // runSteps says why
   const primary = made.filter(({ followUp }) => !followUp);
@@ -61,7 +61,7 @@ const wasInvalid = step => step.events.some(({ type }) => type === 'invalid')
 /** What isn't sent by now must not be sent later, or "not-done" would be untrue. What was sent isn't aborted (§9.5). */
 function timedOut(step, primary) {
   step.closed = 'timeout';
-  const outcome = outcomeSoFar(primary);
+  const outcome = outcomeSoFar(step, primary);
   const text = {
     'not-done': 'Nothing was sent in time, and nothing will be.',
     done: 'The server accepted it, but the page hasn\'t finished showing it. Don\'t repeat it.',
@@ -70,9 +70,12 @@ function timedOut(step, primary) {
   return stepError(step, 'timeout', text, { outcome });
 }
 
-function outcomeSoFar(primary) {
+/** Something of the step's has gone out: a request, or a message, which has no link. */
+const wasSent = step => step.hasSent || step.links.some(link => link.sent || link.ctx.response);
+
+function outcomeSoFar(step, primary) {
   const sent = primary.filter(link => link.sent || link.ctx.response);
-  if (sent.length === 0) return 'not-done';
+  if (sent.length === 0) return step.hasSent ? 'unknown' : 'not-done';
   return primary.every(({ ctx }) => ctx.response && ctx.response.status < 400) ? 'done' : 'unknown';
 }
 

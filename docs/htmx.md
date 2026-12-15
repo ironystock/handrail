@@ -53,7 +53,8 @@ everyone should be asked.
 - In a radio group, put a mark on each button that needs one, with words for that choice.
 - If a field's script submits the form, put the mark on that field and not on the form. With one on the form, the agent
   is stopped and the person isn't asked.
-- An agent can't set a checkbox or radio button that is under `hx-handrail:secret`. It has to ask the person.
+- An agent can't set a checkbox, radio button or select that is under `hx-handrail:secret`. It has to ask the person.
+- A mark on a form also covers elements outside it that name it with `form="…"`, and so do `hidden` and `secret`.
 - `hidden` isn't access control: the element is still in the page, so the server must check every request.
 - handrail doesn't read UI SDK's `data-agent-*` attributes.
 
@@ -126,6 +127,18 @@ A mark is not a wall around an action. These go ahead without a question of thei
 - a page script that makes a marked element send its request by a timer, more than a second after the step ended;
 - for an element without a mark or `hx-confirm`, a request that a script makes it send after an `await` or a timer. Your
   `allow` isn't asked about it either.
+
+Some htmx extensions and page structures get round the marks:
+
+- With `hx-csp`, give every marked element its nonce. Without one, `hx-csp` removes the marks with the other `hx-`
+  attributes, and a native form or control that is left has no protection.
+- Don't put `hx-preload="click"` on anything that needs a confirm. It fetches before any question, also before htmx's
+  own `hx-confirm`.
+- Forms and controls in a shadow root or an iframe are outside handrail. A script that submits one after an agent's press
+  isn't asked about.
+- Headers aren't shown to the person or compared after the approval. If a header such as `X-HTTP-Method-Override` changes
+  what a request does, say so in the mark's sentence.
+- A hidden input into which your script copies a secret is shown to the person with its value.
 
 Put the mark on the control that the agent uses, and check every request on the server. The full list is in the
 [spec, §10.3](../spec/spec.md#what-confirm-doesnt-cover).
