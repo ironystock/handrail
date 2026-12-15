@@ -9,7 +9,9 @@ import { open } from './helpers.mjs';
  * - wait: to have waitForToolsUntil, which flagged Edge 158 didn't
  * - hold: to keep every registration pending until standIn.release()
  * - absent: to have no document.modelContext; bare: to have one without registerTool
- * executeTool takes a name here, not a Tool, and turns a rejection into a bare OperationError, as the spec says.
+ * executeTool takes a name here, not a Tool, and turns a rejection into a bare OperationError, as the spec says. As in
+ * flagged Edge 158 and Chromium 160 on 2026-12-15, a signal aborted before the registration settles rejects it with an
+ * AbortError, and aborting unregisters at once, so the same name can be registered again in the same turn.
  */
 const standIn = setup => `(() => {
   const setup = ${JSON.stringify(setup)};
@@ -20,10 +22,10 @@ const standIn = setup => `(() => {
     async registerTool(tool, { signal } = {}) {
       log.registered += 1;
       if (setup.hold) await held;
+      if (signal?.aborted) throw new DOMException('signal is aborted without reason', 'AbortError');
       if (!/^[A-Za-z0-9_.-]{1,128}$/.test(tool.name)) throw new TypeError('Not a tool name.');
       if (tools.has(tool.name)) throw new DOMException('That name is taken.', 'InvalidStateError');
       JSON.stringify(tool.inputSchema);
-      if (signal?.aborted) return;
       tools.set(tool.name, tool);
       signal?.addEventListener('abort', () => { if (tools.get(tool.name) === tool) tools.delete(tool.name); }, { once: true });
     },

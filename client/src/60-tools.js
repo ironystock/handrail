@@ -108,4 +108,6 @@ function use(options) {
 }
 
 Object.assign(members, { spec: SPEC, version: VERSION, snapshot, query, use });
-Object.defineProperty(members, 'tools', { enumerable: true, get: () => structuredClone(TOOLS) });
+/** The page tools, and the named tools on the page now (§14). */
+const toolList = () => [...TOOLS, ...[...namedTools().values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))];
+Object.defineProperty(members, 'tools', { enumerable: true, get: () => structuredClone(toolList()) });

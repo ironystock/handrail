@@ -8,7 +8,7 @@ function whyUnfit(step) {
   if (verb === 'follow') return whyNoFollow(control, control.el);
   if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
-  step.plan = planSet(control, value);
+  step.plan = planSet(control, value, step.call.tool !== null);
   return step.plan.error ? step.plan : null;
 }
 

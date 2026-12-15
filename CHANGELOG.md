@@ -17,7 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (`spec/spec.md` §13), all or none, with the hints of §13.3. It requires an `allow` rule; a call through WebMCP must
   pass both that rule and the page's, and `'approve'` answers no confirm for it. Without `document.modelContext` it
   resolves `{ supported: false }`. Tested against a stand-in, and in Edge 158 and Chromium 160 with a WebMCP flag,
-  which is not browser support. The `named` option is accepted and publishes nothing yet.
+  which is not browser support.
+- Named tools (`spec/spec.md` §14): `hx-handrail:tool` and `hx-handrail:description` on a form or an htmx element give
+  a tool with its own input schema, worked out from the live page. `tools` and `call` include them, and `publish`
+  registers them, keeping them in step with the page after each htmx response. A call runs as an `act`, so every rule
+  applies, and `allow` is told the tool's name. On a branch, under review.
 - `spec/spec.md`, the specification, a working draft.
 - `hx`, a Go package for the server contract in `spec/spec.md` §15: `ClaimsAgent` reads `HX-Handrail`, `SetResult`
   writes `HX-Handrail-Result`, `RefuseAgent` and `Refuse` answer 403 without changing the page, and `AddVary` adds

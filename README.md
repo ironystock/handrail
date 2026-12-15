@@ -11,13 +11,13 @@ contract ([ADR 0001](docs/adr/0001-concept.md)). It is planned as a project on [
 
 ## Status
 
-**Being built (2026-12-13). Nothing is released, and there is nothing to install.**
+**Being built (2026-12-15). Nothing is released, and there is nothing to install.**
 
 - **Built, on `main`:** a client that lists and searches a page's controls and acts on them, waits for htmx, and asks
   a person to approve what the page marks. Go helpers for servers, and an example page.
-- **In progress, on a branch:** publishing the tools to a browser's agent through WebMCP. It has run only against a
-  stand-in and in browsers with a WebMCP flag switched on, which is not browser support.
-- **Not built:** named tools.
+- **Built, on `main`:** publishing the tools to a browser's agent through WebMCP. It has run only against a stand-in
+  and in browsers with a WebMCP flag switched on, which is not browser support.
+- **In progress, on a branch:** named tools, which give one action its own name and input schema.
 
 The spec is a working draft, and building and reviewing the code still corrects it. The client's browser tests have run in
 Microsoft Edge and in Playwright's Chromium only ([details](client/README.md#build-and-test)). The names `htmx.handrail`,

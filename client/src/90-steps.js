@@ -123,6 +123,7 @@ function describeStep(step, seen) {
   step.key = stepKey(step);
   step.form = noteForm(control, stepForm(step));
   const subject = { do: step.do, control: step.description, via: call.via };
+  if (call.tool !== null) subject.tool = call.tool; // a named tool's name, on every question about the step (§14)
   if (value !== undefined) subject.value = control.secret ? (value === '' ? '' : SECRET) : value;
   if (submitter) subject.submitter = describeShort(submitter);
   else if (control.acted && stepSubmitter(step)) subject.submitter = describeShort(control.acted);

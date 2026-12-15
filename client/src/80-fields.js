@@ -35,22 +35,26 @@ function stateOf({ el, kind }) {
 
 const sameState = (a, b) => Array.isArray(a) ? a.length === b.length && a.every((one, i) => one === b[i]) : a === b;
 
+/** A person couldn't change it (§8.2). */
+const isReadOnly = (el, kind) => (kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly');
+
 /**
  * Work out what `set` will do: { error }, or { target, wanted, state, unchanged }. Writes nothing. It refuses what a
- * person couldn't do, because a script isn't stopped by the browser (§8.2).
+ * person couldn't do, because a script isn't stopped by the browser (§8.2). `byValue` matches a choice by option values
+ * only, exactly, as a named tool must (§14.2). Only the client's own code sets it, never a step.
  */
-function planSet(control, value) {
+function planSet(control, value, byValue = false) {
   const { el, kind, secret } = control;
   const name = nameOf(control);
   if (kind === 'file') return fail('needs-person', `A person must choose the file for ${name}. Ask them.`);
-  if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) {
+  if (isReadOnly(el, kind)) {
     return fail('disabled', `${name} is read-only. Look for what makes it editable.`);
   }
   // Setting one that is right already would look different from setting one that isn't, and a select would tell its options.
   if (isSecretState(control)) return fail('needs-person', `${name} is secret, so only a person can set it. Ask them.`);
   const state = stateOf(control);
   const found = kind === 'text' ? planText(control, value) : kind === 'toggle' ? planToggle(control, value)
-    : planChoice(control, value);
+    : planChoice(control, value, byValue);
   if (found.error) return found;
   // For a secret, "unchanged" would confirm a guess.
   return { target: el, state, ...found, unchanged: !secret && sameState(state.read(), found.wanted) };
@@ -86,7 +90,7 @@ function outOfRange(el, value) {
 const planToggle = (control, value) =>
   typeof value === 'boolean' ? { wanted: value } : badValue(control, 'true or false');
 
-function planChoice(control, value) {
+function planChoice(control, value, byValue) {
   const { el } = control;
   const isMany = !isRadio(el) && el.multiple;
   if (typeof value !== 'string' && !(isMany && Array.isArray(value))) {
@@ -95,9 +99,11 @@ function planChoice(control, value) {
   const options = optionsOf(control).filter(option => !isSecretOption(option.el)); // a secret choice never gets here
   const forms = options.map(({ label, value: own }) => [textForm(label), textForm(own)]);
   const chosen = [];
-  for (const words of [value].flat().map(textForm)) {
-    const byLabel = options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
-    const found = byLabel.length ? byLabel : options.filter((option, i) => sameForm(forms[i][1], words));
+  for (const given of [value].flat()) {
+    const words = textForm(given);
+    const byLabel = byValue ? [] : options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
+    const found = byLabel.length ? byLabel
+      : options.filter((option, i) => byValue ? option.value === given : sameForm(forms[i][1], words));
     if (found.length !== 1) {
       const count = found.length ? `${found.length} options of` : 'No option of';
       return fail('invalid', `${count} ${nameOf(control)} ${found.length ? 'match' : 'matches'} that value.`, describeOptions(control, null));
