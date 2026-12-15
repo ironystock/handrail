@@ -1545,7 +1545,9 @@ function use(options) {
 }
 
 Object.assign(members, { spec: SPEC, version: VERSION, snapshot, query, use });
-Object.defineProperty(members, 'tools', { enumerable: true, get: () => structuredClone(TOOLS) });
+/** The page tools, and the named tools on the page now (§14). */
+const toolList = () => [...TOOLS, ...[...namedTools().values()].map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))];
+Object.defineProperty(members, 'tools', { enumerable: true, get: () => structuredClone(toolList()) });
 
 // 62-queues: which of htmx's request queues are occupied (§9.2), and what is waiting for the page to change.
 
@@ -3353,22 +3355,26 @@ function stateOf({ el, kind }) {
 
 const sameState = (a, b) => Array.isArray(a) ? a.length === b.length && a.every((one, i) => one === b[i]) : a === b;
 
+/** A person couldn't change it (§8.2). */
+const isReadOnly = (el, kind) => (kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly');
+
 /**
  * Work out what `set` will do: { error }, or { target, wanted, state, unchanged }. Writes nothing. It refuses what a
- * person couldn't do, because a script isn't stopped by the browser (§8.2).
+ * person couldn't do, because a script isn't stopped by the browser (§8.2). `byValue` matches a choice by option values
+ * only, exactly, as a named tool must (§14.2). Only the client's own code sets it, never a step.
  */
-function planSet(control, value) {
+function planSet(control, value, byValue = false) {
   const { el, kind, secret } = control;
   const name = nameOf(control);
   if (kind === 'file') return fail('needs-person', `A person must choose the file for ${name}. Ask them.`);
-  if ((kind === 'text' && el.readOnly) || isTrue(el, 'aria-readonly')) {
+  if (isReadOnly(el, kind)) {
     return fail('disabled', `${name} is read-only. Look for what makes it editable.`);
   }
   // Setting one that is right already would look different from setting one that isn't, and a select would tell its options.
   if (isSecretState(control)) return fail('needs-person', `${name} is secret, so only a person can set it. Ask them.`);
   const state = stateOf(control);
   const found = kind === 'text' ? planText(control, value) : kind === 'toggle' ? planToggle(control, value)
-    : planChoice(control, value);
+    : planChoice(control, value, byValue);
   if (found.error) return found;
   // For a secret, "unchanged" would confirm a guess.
   return { target: el, state, ...found, unchanged: !secret && sameState(state.read(), found.wanted) };
@@ -3404,7 +3410,7 @@ function outOfRange(el, value) {
 const planToggle = (control, value) =>
   typeof value === 'boolean' ? { wanted: value } : badValue(control, 'true or false');
 
-function planChoice(control, value) {
+function planChoice(control, value, byValue) {
   const { el } = control;
   const isMany = !isRadio(el) && el.multiple;
   if (typeof value !== 'string' && !(isMany && Array.isArray(value))) {
@@ -3413,9 +3419,11 @@ function planChoice(control, value) {
   const options = optionsOf(control).filter(option => !isSecretOption(option.el)); // a secret choice never gets here
   const forms = options.map(({ label, value: own }) => [textForm(label), textForm(own)]);
   const chosen = [];
-  for (const words of [value].flat().map(textForm)) {
-    const byLabel = options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
-    const found = byLabel.length ? byLabel : options.filter((option, i) => sameForm(forms[i][1], words));
+  for (const given of [value].flat()) {
+    const words = textForm(given);
+    const byLabel = byValue ? [] : options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
+    const found = byLabel.length ? byLabel
+      : options.filter((option, i) => byValue ? option.value === given : sameForm(forms[i][1], words));
     if (found.length !== 1) {
       const count = found.length ? `${found.length} options of` : 'No option of';
       return fail('invalid', `${count} ${nameOf(control)} ${found.length ? 'match' : 'matches'} that value.`, describeOptions(control, null));
@@ -3527,7 +3535,7 @@ function whyUnfit(step) {
   if (verb === 'follow') return whyNoFollow(control, control.el);
   if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
-  step.plan = planSet(control, value);
+  step.plan = planSet(control, value, step.call.tool !== null);
   return step.plan.error ? step.plan : null;
 }
 
@@ -4086,6 +4094,7 @@ function describeStep(step, seen) {
   step.key = stepKey(step);
   step.form = noteForm(control, stepForm(step));
   const subject = { do: step.do, control: step.description, via: call.via };
+  if (call.tool !== null) subject.tool = call.tool; // a named tool's name, on every question about the step (§14)
   if (value !== undefined) subject.value = control.secret ? (value === '' ? '' : SECRET) : value;
   if (submitter) subject.submitter = describeShort(submitter);
   else if (control.acted && stepSubmitter(step)) subject.submitter = describeShort(control.acted);
@@ -4358,6 +4367,154 @@ function announceLate(link) {
   announce(document, 'late', { request: describeLink(link), ok: code === null, code, via: link.step.call.via });
 }
 
+// 93-named: the definitions of named tools (§14.1-§14.3, §14.5), worked out from the live page whenever they are asked
+// for. Nothing here acts or registers; 95-invoke.js runs a tool and 98-renew.js publishes them.
+
+const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
+const ROW_PROPERTY = { type: 'string', description: 'The name of the table row or list item, or the whole text of one of its cells.' };
+
+const warnedEls = new WeakMap();
+const warnedTexts = new Set();
+
+/** Tell the author, once for each element and text, or each text when el is null. Gives null. */
+function warnOnce(el, text) {
+  const seen = el === null ? warnedTexts : warnedEls.get(el) ?? warnedEls.set(el, new Set()).get(el);
+  if (!seen.has(text)) {
+    seen.add(text);
+    console.warn(`handrail: ${text}`);
+  }
+  return null;
+}
+
+/**
+ * The named tools on the page now: name -> { name, title?, description, inputSchema, annotations, uses }. Each use is
+ * one element: { control, verb, fields }. Controls come from this look at the page, so never keep them across an await.
+ */
+function namedTools(page = readPage()) {
+  const byEl = new Map(page.all.flatMap(control => control.els.map(el => [el, control])));
+  const found = new Map();
+  for (const el of document.querySelectorAll(spellings('tool').selector)) {
+    const use = toolUse(el, page, byEl);
+    if (use) found.set(use.name, [...found.get(use.name) ?? [], use]);
+  }
+  const tools = new Map();
+  for (const [name, uses] of found) {
+    const tool = joinUses(name, uses);
+    if (tool) tools.set(name, tool);
+  }
+  return tools;
+}
+
+/** One element's tool, or null. A hidden or unseen one is as if it weren't there, so nothing is said about it. */
+function toolUse(el, page, byEl) {
+  if (isHidden(el) || !isShown(el)) return null;
+  const name = markValue(el, 'tool') ?? '';
+  // Only the name the author gave and a fixed reason, never page text (§10.1, §10.2).
+  const who = isUnreadable(el) ? 'a tool' : `the tool ${quote(name)}`;
+  const isForm = domOf(el).localName === 'form';
+  if (!isForm && !domOf(el).matches(requestSelector())) {
+    return warnOnce(el, `${who} is ignored: hx-handrail:tool goes on a form or an element with an htmx request attribute.`);
+  }
+  if (!TOOL_NAME.test(name) || name.startsWith('handrail_')) {
+    return warnOnce(el, `${who} isn't published: a name has 1 to 128 of A-Z a-z 0-9 _ - . and doesn't start with handrail_.`);
+  }
+  const description = clean(markValue(el, 'description')) || namingAttribute(el, 'aria-description');
+  if (!description) return warnOnce(el, `${who} isn't published: it has no hx-handrail:description or aria-description.`);
+  const control = byEl.get(el);
+  const verb = isForm ? 'submit' : control?.verbs.find(one => one === 'press' || one === 'follow');
+  if (!verb) return warnOnce(el, `${who} isn't published: an agent can't press it.`);
+  const button = isForm ? page.defaultButton(el) : null;
+  if (button && (isHidden(button) || !isShown(button))) return null;
+  const fields = isForm ? fieldsOf(control, byEl) : [];
+  if (!fields) return warnOnce(el, `${who} isn't published: it requires a field that an agent can't fill.`);
+  if (fields.some(field => !field.schema)) return warnOnce(el, `${who} isn't published: fields that share a name must all be checkboxes.`);
+  const { row } = control;
+  if (row && fields.some(field => field.name === 'row')) return warnOnce(el, `${who} isn't published: it is in a row and has a field named row.`);
+  const required = [...(row ? ['row'] : []), ...fields.filter(field => field.required).map(field => field.name)];
+  // Built from entries, never by assignment, because a field may be called __proto__.
+  const properties = Object.fromEntries([...(row ? [['row', ROW_PROPERTY]] : []), ...fields.map(field => [field.name, field.schema])]);
+  const inputSchema = { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
+  const method = control.request?.method;
+  const asks = confirmOf(control) !== null;
+  const annotations = { readOnlyHint: method === 'GET' && !asks, untrustedContentHint: true, consequentialHint: method === 'DELETE' || asks };
+  return { name, title: control.label, description, inputSchema, annotations, uses: [{ control, verb, fields }] };
+}
+
+/** Elements with one name are one tool only when each is in a row and they agree (§14.3). */
+function joinUses(name, uses) {
+  const [first] = uses;
+  const print = ({ description, inputSchema }) => JSON.stringify([description, inputSchema]);
+  if (uses.length > 1 && !uses.every(use => use.uses[0].control.row && print(use) === print(first))) {
+    return warnOnce(null, `the tool ${quote(name)} isn't published: elements that share a name must each be in a row, with the same description and fields.`);
+  }
+  const tool = { name, description: first.description, inputSchema: first.inputSchema, uses: uses.flatMap(use => use.uses) };
+  if (first.title !== null && uses.every(use => use.title === first.title)) tool.title = first.title;
+  tool.annotations = { readOnlyHint: uses.every(use => use.annotations.readOnlyHint), untrustedContentHint: true,
+    consequentialHint: uses.some(use => use.annotations.consequentialHint) };
+  return tool;
+}
+
+/**
+ * A form's fields that an agent may fill: [{ name, controls, schema, required }], or null when a required one can't be.
+ * Fields with a `form` attribute count wherever they stand. A disabled or read-only field is left out: it isn't sent, or
+ * can't be changed, and the browser doesn't validate it.
+ */
+function fieldsOf(form, byEl) {
+  const byName = new Map();
+  for (const el of domOf(form.el).elements) {
+    const name = domOf(el).getAttribute('name');
+    if (!name || !isField(el) || el.type === 'hidden') continue;
+    const control = byEl.get(el); // none when it is hidden or not rendered
+    const isFixed = isDisabled(el) || isReadOnly(el, kindOf(el));
+    if (!control || control.kind === 'file' || control.secret || isFixed) {
+      if (el.required && !isFixed) return null;
+      continue;
+    }
+    if (!byName.has(name)) byName.set(name, new Set());
+    byName.get(name).add(control);
+  }
+  return [...byName].map(([name, set]) => {
+    const controls = [...set];
+    return { name, controls, schema: propertyOf(controls), required: controls.some(({ els }) => els.some(el => el.required)) };
+  });
+}
+
+/** §14.2. null for fields that share a name and aren't all checkboxes. */
+function propertyOf(controls) {
+  const [{ el, kind, label }] = controls;
+  const isGroup = controls.length > 1;
+  if (isGroup && !controls.every(one => one.kind === 'toggle')) return null;
+  let schema;
+  if (isGroup) schema = { type: 'array', items: choiceSchema(controls.map(one => ({ value: one.el.value, label: one.label }))) };
+  else if (kind === 'toggle') schema = { type: 'boolean' };
+  else if (kind === 'choice') {
+    const one = choiceSchema(optionsOf(controls[0]).filter(option => !option.disabled && !isSecretOption(option.el)));
+    schema = !isRadio(el) && el.multiple ? { type: 'array', items: one } : one;
+  } else if (el.type === 'number' || el.type === 'range') schema = { type: 'number', ...limitsOf(el) };
+  else schema = { type: 'string', ...(el.maxLength >= 0 ? { maxLength: el.maxLength } : {}) };
+  const box = isGroup ? groupBox(controls.map(one => one.el)) : null;
+  const named = isGroup ? box : el;
+  const description = clean(`${isGroup ? box && regionLabel(box) : label ?? ''} ${named ? namingAttribute(named, 'aria-description') : ''}`);
+  return description ? { ...schema, description } : schema;
+}
+
+/** Option values, each once, and their labels as titles. A call is matched against the values (§14.2). */
+function choiceSchema(options) {
+  const titles = new Map();
+  for (const { value, label } of options) if (!titles.has(value)) titles.set(value, label ? cut(label, LABEL_MAX) : null);
+  const anyOf = [...titles].map(([value, title]) => title ? { const: value, title } : { const: value });
+  return { type: 'string', enum: [...titles.keys()], ...(anyOf.length ? { anyOf } : {}) };
+}
+
+function limitsOf(el) {
+  const limits = {};
+  for (const [name, key] of [['min', 'minimum'], ['max', 'maximum']]) {
+    const number = parseFloat(el.getAttribute(name) ?? (el.type === 'range' ? { min: '0', max: '100' }[name] : ''));
+    if (Number.isFinite(number)) limits[key] = number;
+  }
+  return limits;
+}
+
 // 94-calls: the queue of calls, and act and call (§4.5, §7.3, §9.5, §9.6, §10.5).
 
 const STEPS_MAX = 50;
@@ -4424,11 +4581,12 @@ function stepProblem(step) {
 /**
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1). A call from WebMCP brings the rule it
- * was published with, and both must permit (§10.4); neither may answer a confirm.
+ * was published with, and both must permit (§10.4); neither may answer a confirm. `tool` is the name of the named tool
+ * whose steps these are (95-invoke.js), which makes each `set` match options by value.
  */
-function startCall(given, options, via, published = null) {
+function startCall(given, options, via, published = null, tool = null) {
   const rules = via === 'webmcp' ? { ...settings, allow: bothRules(settings.allow, published), ruleApproval: false } : { ...settings };
-  const call = { via, rules, results: [], forms: [], setFields: makeFieldSet(),
+  const call = { via, tool, rules, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
@@ -4571,6 +4729,62 @@ function endStep(step, error) {
   announceStepEnd(step, error);
 }
 
+// 95-invoke: a call of a named tool (§14.2, §14.3). It becomes the steps of an act, through startCall, so it shares the
+// queue and every rule of §8 to §12. The tool is worked out again from the live page, and the input checked against that.
+
+/** What a value must be for its property, or null when it is. Nothing else checks it: the browser doesn't (§21.1). */
+function valueProblem(schema, value) {
+  if (schema.type === 'array') {
+    return Array.isArray(value) ? value.map(one => valueProblem(schema.items, one)).find(Boolean) ?? null : 'a list';
+  }
+  if (schema.type === 'number') return Number.isFinite(value) ? null : 'a number';
+  if (typeof value !== schema.type) return schema.type === 'boolean' ? 'true or false' : 'a string';
+  return schema.enum && !schema.enum.includes(value) ? 'one of the values its schema lists' : null;
+}
+
+/** The steps that run the tool, as { steps }, or an { error }. Every key is an own property: a field may be called __proto__. */
+function stepsOf(tool, input) {
+  if (!isObject(input)) return fail('bad-call', 'The input must be an object.');
+  const { properties, required = [] } = tool.inputSchema;
+  const has = key => Object.hasOwn(input, key) && input[key] !== undefined;
+  for (const key of Object.keys(input).filter(has)) {
+    if (!Object.hasOwn(properties, key)) return fail('bad-call', `${quote(key)} is not something ${tool.name} accepts.`);
+    const wrong = valueProblem(properties[key], input[key]);
+    if (wrong) return fail('bad-call', `${quote(key)} must be ${wrong}.`);
+  }
+  const missing = required.find(key => !has(key));
+  if (missing) return fail('bad-call', `${tool.name} needs ${quote(missing)}.`);
+  const inRows = tool.uses[0].control.row !== null; // then all are, and row is the row's name (§14.3)
+  const uses = inRows ? tool.uses.filter(({ control }) => rowMatches(control.row, input.row, sameText)) : tool.uses;
+  if (uses.length === 0) return fail('not-found', `No row of ${tool.name} matches ${quote(input.row)}.`, { near: [], closed: [] });
+  if (uses.length > 1) {
+    return fail('ambiguous', `${uses.length} rows of ${tool.name} match ${quote(input.row)}. Give the whole text of a cell that tells them apart.`,
+      { count: uses.length, candidates: uses.slice(0, CANDIDATES_MAX).map(({ control }) => describeShort(control)) });
+  }
+  const [{ control, verb, fields }] = uses;
+  const steps = [];
+  for (const { name, controls } of fields.filter(({ name }) => has(name))) {
+    const value = input[name];
+    // Several checkboxes: each is ticked when its value is listed. Numbers are written as text.
+    if (controls.length > 1) for (const box of controls) steps.push({ do: 'set', ref: refFor(box), value: value.includes(box.el.value) });
+    else steps.push({ do: 'set', ref: refFor(controls[0]), value: typeof value === 'number' ? String(value) : value });
+  }
+  steps.push({ do: verb, ref: refFor(control) });
+  return { steps };
+}
+
+/**
+ * Run the named tool `name`. Resolves with an act result, or with `missing` when there is no such tool on the page now:
+ * also when it has become hidden, so that it reads as one that never was (§10.1).
+ */
+function callTool(name, given, options, via, published, missing) {
+  const tool = namedTools().get(name);
+  if (!tool) return Promise.resolve(missing);
+  const found = stepsOf(tool, given === undefined ? {} : copyOf(given));
+  if (found.error) return Promise.resolve({ ok: false, ...found });
+  return startCall({ steps: found.steps }, options, via, published, name);
+}
+
 // 96-act: act and call, and the definition of handrail_act (§4.5, §7.3).
 
 TOOLS.push({
@@ -4612,14 +4826,15 @@ TOOLS.push({
 /** §7.3. Resolves with a result, also when a step fails. Code in the page is always "page", whatever it says. */
 const act = (input, options) => startCall(input, options, 'page');
 
-/** Run one of `tools` by name (§4.5). */
+/** Run one of `tools` by name (§4.5): a page tool, or a named tool on the page now (§14). */
 async function call(name, input, options) {
   switch (name) {
     case 'handrail_snapshot': return snapshot();
     case 'handrail_query': return query(input);
     case 'handrail_act': return act(input, options);
   }
-  return { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
+  const none = { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
+  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none) : none;
 }
 
 Object.assign(members, { act, call });

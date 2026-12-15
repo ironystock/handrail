@@ -64,11 +64,12 @@ function stepProblem(step) {
 /**
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1). A call from WebMCP brings the rule it
- * was published with, and both must permit (§10.4); neither may answer a confirm.
+ * was published with, and both must permit (§10.4); neither may answer a confirm. `tool` is the name of the named tool
+ * whose steps these are (95-invoke.js), which makes each `set` match options by value.
  */
-function startCall(given, options, via, published = null) {
+function startCall(given, options, via, published = null, tool = null) {
   const rules = via === 'webmcp' ? { ...settings, allow: bothRules(settings.allow, published), ruleApproval: false } : { ...settings };
-  const call = { via, rules, results: [], forms: [], setFields: makeFieldSet(),
+  const call = { via, tool, rules, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
