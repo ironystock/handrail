@@ -12,18 +12,18 @@ Don't `defer` either one. The script has no dependencies and runs under `script-
 
 ## What is built
 
-Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12). From Level 2, publishing the three page
-tools to WebMCP (§13).
+Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12). Level 2: publishing the three page tools
+to WebMCP (§13), and named tools (§14), which are on a branch, under review.
 
 | Member of `htmx.handrail` | What it does |
 |---|---|
 | `snapshot()` | lists the controls an agent may see, the open modal dialog and the live messages |
 | `query(input)` | searches the controls, 50 at a time |
 | `act({ steps }, { signal })` | runs up to 50 steps in order, waits for htmx after each, and stops at the first failure |
-| `tools` | the definitions of those three tools, to send to a model |
+| `tools` | the definitions of those three tools and of the named tools on the page now, to send to a model |
 | `call(name, input, { signal })` | runs one of `tools` by name |
 | `use({ allow, confirm, ruleApproval })` | sets the page's rule and its confirm handler |
-| `publish({ allow, page, named })` | registers the page tools with `document.modelContext`, where there is one |
+| `publish({ allow, page, named })` | registers the page tools and the named tools with `document.modelContext`, where there is one |
 | `spec`, `version` | the spec version and the release |
 
 `act` never throws. It resolves with what each step did, the requests it made, and an error with a `code` and an
@@ -62,9 +62,27 @@ Without `document.modelContext` it resolves `{ supported: false }` and changes n
 [RESEARCH.md §2.5](../RESEARCH.md); the tests here use a stand-in and builds with a WebMCP flag, which says nothing
 about support.
 
+### Named tools
+
+`hx-handrail:tool` on a form, or on an element that an htmx request attribute makes pressable, gives one action its own
+name and input schema. A description is required: `hx-handrail:description`, else `aria-description`.
+
+```html
+<form hx-post="/projects/example/invite" hx-handrail:tool="invite_member"
+      hx-handrail:description="Invite someone to this project by email.">
+  <label>Email <input type="email" name="email" required></label>
+  <button>Invite</button>
+</form>
+```
+
+`call('invite_member', { email: 'sam@example.com' })` sets the field and submits the form as an `act` would, with the same
+queue, marks, questions and result. `allow` gets `tool: 'invite_member'`. Choices are matched by option value. The
+definitions are worked out from the page each time they are asked for, and `publish` registers them again after an htmx
+response changes them. Problems, such as a missing description, are warned about once in the console.
+
 ## What isn't
 
-Named tools (§14), which `publish` would also register. The `named` option is accepted and publishes nothing.
+The conformance fixtures of spec §20, and any release.
 
 ## Limits to know
 
@@ -147,8 +165,9 @@ Acting:
 
 Publishing:
 
-- **§13.1** `named` is accepted and publishes nothing, because named tools aren't built. `page: false` therefore
-  registers no tool, yet still counts as published until `unpublish`.
+- **§13.1** `publish` resolves `tools` with the page tools only, because the named tools change over time. `tools` on
+  `htmx.handrail` lists those of the moment. With `page: false` and `named: false` nothing is registered, yet it still
+  counts as published until `unpublish`.
 - **§13.1** Like `use`, `publish` rejects with a `TypeError` for an option it doesn't know, `ruleApproval` included,
   and for a `page` or `named` that isn't `true` or `false`. These checks, like the one of `allow`, come before
   the test for `document.modelContext`.
@@ -156,7 +175,36 @@ Publishing:
   that names the tool and has the browser's error as `cause`.
 - **§13.2** A tool whose `execute` is somehow called after `unpublish` refuses, as `refused`.
 - **§13.3** When the client itself fails during a call, `execute` resolves with `refused`: `outcome` is `unknown` for
-  `handrail_act` and `not-done` for the two reads. `handrail_query` with no input is an empty query.
+  `handrail_act` and named tools, and `not-done` for the two reads. `handrail_query` with no input is an empty query.
+
+Named tools:
+
+- **§14.1** A tool on an htmx element that an agent can't press, such as one that requests only on `load` or `change`, isn't
+  published, with a warning. On a link, the tool follows it, so `follow`'s refusals apply. One behind a modal dialog is
+  still defined, and a call fails as `unreachable`.
+- **§14.1** `title` is left out when the label is empty, or when the elements of a tool in rows have different labels.
+- **§14.1** A warning names the tool and gives a fixed reason, nothing else; a tool in a secret region is called "a tool".
+  A hidden or unseen tool, or one with a hidden submitter, gets no warning. Each warning is given once per element or name.
+- **§14.2** Disabled and read-only fields are left out, and don't stop a tool when they are required, because the browser
+  doesn't validate them either. A required field that isn't rendered stops the tool, as a hidden one does.
+- **§14.2** Fields that share a name must all be checkboxes, or the tool isn't published, with a warning. A radio group
+  is one field. A range input without `min` or `max` has the browser's 0 and 100.
+- **§14.2** `enum` leaves out disabled options and options under a secret mark. A value that several options have is
+  listed once, and a call that gives it fails as `invalid`, as `set` does.
+- **§14.2** The input is checked for unknown keys, types, `enum` and `required`, as own properties, so a field may be called
+  `__proto__`. `maxLength`, `minimum` and `maximum` are left to `set`, which fails as `invalid` (§8.2). A failure is
+  `bad-call`, resolved as `{ ok: false, error }`.
+- **§14.2** The result is an `act` result. Its steps are a `set` for each field given (one for each checkbox of a group,
+  ticked when its value is listed), then the `submit` or `press`.
+- **§14.2** A tool is worked out again when it is called. Through `call`, a tool that is no longer on the page, or is now
+  hidden, gives the same `bad-call` as a name that never was. Through WebMCP, a registered tool whose element has left
+  gives `gone`.
+- **§14.3** A `row` that matches no element of the tool is `not-found`, and one that matches several is `ambiguous`.
+  The hints of a tool in rows are joined: `readOnlyHint` only if each element's is, `consequentialHint` if any is.
+- **§14.4** The tools are worked out again in a task after `htmx:after:process` or `htmx:finally:swap`, so the swaps of
+  one response usually give one look; a response with swap delays can give two, and the second registers nothing that
+  hasn't changed. A tool the browser refuses, such as one whose name another script has taken, is tried again at the
+  next look, and warned about once.
 
 ## Build and test
 

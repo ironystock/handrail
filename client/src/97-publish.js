@@ -27,23 +27,38 @@ function bothRules(pageRule, published) {
   };
 }
 
-/** An act may have sent something before it failed. A read hasn't. */
+/** An act, or a named tool, may have sent something before it failed. A read hasn't. */
 const brokenResult = name => ({ ok: false,
-  ...fail('refused', 'handrail failed. Tell the person.', name === 'handrail_act' ? { outcome: 'unknown' } : {}) });
+  ...fail('refused', 'handrail failed. Tell the person.', name.startsWith('handrail_') && name !== 'handrail_act' ? {} : { outcome: 'unknown' }) });
 
-/** The `execute` of one tool. It resolves, never rejects: a rejection reaches the agent without our message (§13.3). */
+/**
+ * The `execute` of one tool, a page tool or a named one (§14). It resolves, never rejects: a rejection reaches the agent
+ * without our message (§13.3). A named tool that has left the page since it was registered is `gone`.
+ */
 function executeFor(name, allow, withdrawn) {
   return async (input, options) => {
     try {
       if (withdrawn.aborted) return { ok: false, ...fail('refused', 'This tool has been withdrawn by the page.') };
       if (name === 'handrail_snapshot') return snapshot();
       if (name === 'handrail_query') return query(input);
-      return await startCall(input, { signal: options?.signal }, 'webmcp', allow);
+      if (name === 'handrail_act') return await startCall(input, { signal: options?.signal }, 'webmcp', allow);
+      const gone = { ok: false, ...fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`) };
+      return await callTool(name, input, { signal: options?.signal }, 'webmcp', allow, gone);
     } catch (error) {
       report(error);
       return brokenResult(name);
     }
   };
+}
+
+/** Tell the browser that tools are being registered, where it can be told, so an agent doesn't read half of them. */
+function waitUntil(context, promise) {
+  if (typeof context.waitForToolsUntil !== 'function') return;
+  try {
+    context.waitForToolsUntil(promise);
+  } catch (error) {
+    report(error);
+  }
 }
 
 /** A registration as a promise, also when registerTool throws or returns something else. */
@@ -66,17 +81,11 @@ async function publish(options) {
     controller.abort();
     if (publishing === controller) publishing = null;
   };
-  // Named tools (§14) aren't built, so `named` publishes nothing yet.
   const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
     inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
   const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
-  if (typeof context.waitForToolsUntil === 'function') {
-    try {
-      context.waitForToolsUntil(all); // all or none, so an agent doesn't read a half-registered page
-    } catch (error) {
-      report(error);
-    }
-  }
+  // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
+  waitUntil(context, Promise.all([all, named && publishNamed(context, controller.signal, allow)]).then(([settled]) => settled));
   const results = await all;
   const at = results.findIndex(({ status }) => status === 'rejected');
   if (at !== -1) {

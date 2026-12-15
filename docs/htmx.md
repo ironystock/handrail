@@ -1,13 +1,13 @@
 # Using handrail on an htmx page
 
-**Nothing here is released yet (2026-12-14).**
+**Nothing here is released yet (2026-12-15).**
 
 | Part | State |
 |---|---|
 | Go server helpers (`hx/`) and the example page (`examples/issues`) | built, on `main` |
 | The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on `main`. Its [README](../client/README.md) lists its limits and where it differs from the spec |
-| Publishing to WebMCP, `htmx.handrail.publish` | built, on a branch. Tested against a stand-in and in builds with a WebMCP flag only, which is not browser support |
-| Named tools (`hx-handrail:tool`) | not built |
+| Publishing to WebMCP, `htmx.handrail.publish` | built, on `main`. Tested against a stand-in and in builds with a WebMCP flag only, which is not browser support |
+| Named tools (`hx-handrail:tool`) | built, on a branch, under review. Same testing as publishing |
 | npm package, CDN file | not published |
 
 The names `htmx.handrail`, `use`, `ruleApproval` and `'approve'` are proposals and may change. The rules are in

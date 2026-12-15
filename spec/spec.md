@@ -7,9 +7,10 @@ it names a control, what each action does, how the extension waits for htmx, whe
 published to WebMCP, and what a server can do with a request an agent caused.
 
 **This is partly built, and nothing is released.** The [client](../client/README.md) has Level 1: it reads a page (§5 to
-§7) and acts on it, with approvals (§8 to §12). It is on a branch, under review, and its README lists
+§7) and acts on it, with approvals (§8 to §12). It also publishes the page tools to WebMCP (§13), merged to `main`, and
+named tools (§14) are being built on a branch. Its README lists
 [where it differs](../client/README.md#departures-from-the-spec) from this document. The Go package
-[`hx`](../hx/hx.go) helps a server with §15. Publishing to WebMCP (§13) and named tools (§14) aren't built.
+[`hx`](../hx/hx.go) helps a server with §15.
 
 The names the maintainer has decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also
 settled, on 2026-12-13, that an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are
@@ -1450,7 +1451,8 @@ in this spec relies on an agent honouring them.
 ## 14. Named tools (Level 2)
 
 A named tool gives one important action its own name and schema. It is optional, and it runs through `act`, so every
-rule in §8 to §12 applies to it.
+rule in §8 to §12 applies to it. In a call of a named tool, `allow` (§10.4) gets the tool's name as `tool`, both for each
+step and for each linked request.
 
 ```html
 <form hx-post="/projects/example/invite" hx-target="#members"
@@ -1833,7 +1835,9 @@ the cancelled poll in §8.2, the `pageshow` rule in §9.6, and stopping `form.su
 They passed in Edge and in Playwright's Chromium on 2026-12-14. Its tests of §13 use a stand-in `document.modelContext`,
 and one runs against Edge 158 and Playwright's Chromium headless shell 160 started with `--enable-blink-features=WebMCP`:
 both registered the three tools unchanged, ran `handrail_act` through `executeTool`, and removed the tools on
-`unpublish`. A stand-in or a flagged build is not browser support. Where the client still differs from this document, its
+`unpublish`. On 2026-12-15 both also accepted a tool registered again under its name in the same turn as its signal was
+aborted, which §14.4 relies on, and both rejected a registration with an `AbortError` when its signal was aborted before
+it settled. A stand-in or a flagged build is not browser support. Where the client still differs from this document, its
 README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
 
 Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with

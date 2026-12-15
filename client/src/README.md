@@ -2,7 +2,7 @@
 
 `build.mjs` joins these files in order into one function, `../hx-handrail.js`. They are fragments, not modules: they share
 one scope, and nothing may be imported or exported. Numbers have gaps. Up to 60 they read
-the page, and from 62 they act on it. WebMCP is in 97; named tools would go between 96 and 99.
+the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in 93, 95 and 98.
 
 | File | What it holds | Spec |
 |---|---|---|
@@ -45,9 +45,12 @@ the page, and from 62 they act on it. WebMCP is in 97; named tools would go betw
 | `90-steps.js` | `runStep`, the order of checks | §10.5 |
 | `91-dispatch.js` | the dispatch itself, and the verdict on the step | §9.3 to §9.6 |
 | `92-results.js` | results, errors with a control, and events | §4.6, §11 |
+| `93-named.js` | `namedTools`: the definitions of named tools, from the live page, and `warnOnce` | §14.1 to §14.3, §14.5 |
 | `94-calls.js` | the shape check, the queue of calls, cancelling, navigation | §7.3, §9.5, §9.6 |
+| `95-invoke.js` | `callTool`: a named tool's input checked, then run as the steps of an act | §14.2, §14.3 |
 | `96-act.js` | `act`, `call` and the definition of `handrail_act` | §4.5, §7.3 |
 | `97-publish.js` | `publish`, the one adapter for `document.modelContext`, and `bothRules`, the rule of a call from WebMCP | §10.4, §13 |
+| `98-renew.js` | publishing named tools, and registering only those that changed after each response | §14.4 |
 | `99-register.js` | registers with htmx, or does nothing at all | §4.2 |
 
 ## Rules
@@ -68,9 +71,10 @@ the page, and from 62 they act on it. WebMCP is in 97; named tools would go betw
 - **A step outlives itself by a second, and its links by as long as they run.** `endStep` drops the page it read. Code that
   runs after a step may use only `step.control.el`, `els` and `acted.el`, and `step.submitter.el`.
 - **Nothing may be awaited between the last check in `runStep` and the dispatch.**
-- **`via` comes from the client's own code.** `startCall(input, options, via, published)` is the only way in. `act` and
+- **`via` comes from the client's own code.** `startCall(input, options, via, published, tool)` is the only way in. `act` and
   `call` pass `'page'`. Only a published tool's `execute` passes `'webmcp'`, with the rule it was published with, which
   `startCall` joins to the page's as `call.rules.allow`. Every check that asks whether there is a rule therefore sees one.
+  So does `tool`: only `callTool` passes it, and it makes `set` match options by value and puts `tool` before `allow`.
 - **Whatever changes what something waits for calls `changed()`.** A missing call leaves a step waiting for its timeout.
 
 ## How a step goes
