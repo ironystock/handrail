@@ -10,8 +10,8 @@ members.internals = {
       : { control: plain(found.control) };
   },
   whyUnusable: step => whyUnusable(resolveStep(step).control),
-  /** act as it will be called for a browser's agent. Level 2 isn't built, so nothing else can do this. */
-  actAs: (via, input, options) => startCall(input, options?.signal, via),
+  /** act as a browser's agent calls it, but with only the page's rule: publish always adds one of its own. */
+  actAs: (via, input, options) => startCall(input, options, via),
   countRefs: () => entries.size,
   countSteps: () => recentSteps.size,
   settings

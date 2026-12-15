@@ -1819,7 +1819,8 @@ parts of the design:
 
 **Still untested:**
 
-- Chrome, the origin trial, `waitForToolsUntil` (absent in flagged Edge), and a real browser agent;
+- Chrome, the origin trial, what `waitForToolsUntil` does (absent in flagged Edge 158; the client calls it where it
+  exists), and a real browser agent;
 - any browser other than Edge and the Chromium build that Playwright installs;
 - view transitions, and holds longer than 65 seconds;
 - whether an extension that re-encodes bodies does so in `htmx:before:request`. The comparison in §10.3 would then fail
@@ -1828,7 +1829,10 @@ parts of the design:
 
 The client has its own browser tests. Besides its rules of §5 to §12, they cover `hx-disable` timing, multipart bodies,
 the cancelled poll in §8.2, the `pageshow` rule in §9.6, and stopping `form.submit()` in the `navigate` event (§10.3).
-They passed in Edge and in Playwright's Chromium on 2026-12-14. Where the client still differs from this document, its
+They passed in Edge and in Playwright's Chromium on 2026-12-14. Its tests of §13 use a stand-in `document.modelContext`,
+and one runs against Edge 158 and Playwright's Chromium headless shell 160 started with `--enable-blink-features=WebMCP`:
+both registered the three tools unchanged, ran `handrail_act` through `executeTool`, and removed the tools on
+`unpublish`. A stand-in or a flagged build is not browser support. Where the client still differs from this document, its
 README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
 
 Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with

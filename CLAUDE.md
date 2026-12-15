@@ -3,12 +3,13 @@
 handrail is an agent-first extension for htmx 4: the hypermedia take on Vercel's UI SDK, aware of WebMCP. It is
 meant to become project No. 002 on vibehyper.media, after hyperplot.
 
-**Status (2026-12-13): building.** The concept, main names, repo shape and licence are decided
+**Status (2026-12-14): building.** The concept, main names, repo shape and licence are decided
 ([`docs/adr/`](docs/adr/0001-concept.md)). The maintainer approved [`spec/spec.md`](spec/spec.md) as a **working
 draft** to build from, and the repo layout in [`HANDOFF.md` §5](HANDOFF.md#5-work-plan). Its riskiest assumptions were
 tested in a browser ([`htmx-live-tests.md`](research/notes/htmx-live-tests.md)). Work happens on a branch. The first
-milestone, a working bridge (snapshot, query, act, approvals) with the example server, is built on `build/bridge` and
-under review. WebMCP publishing, named tools and a release don't exist yet. The client's README lists
+milestone, a working bridge (snapshot, query, act, approvals) with the example server, is merged to `main` (PR #1).
+WebMCP publishing (spec §13) is in progress on `build/publish`, tested against a stand-in and flagged builds only.
+Named tools and a release don't exist yet. The client's README lists
 [where it differs from the spec](client/README.md#departures-from-the-spec).
 
 ## Start here

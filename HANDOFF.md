@@ -16,7 +16,8 @@ maintainer's request, with these docs as its first commit. Everything pushed to 
 **Status (2026-12-13): Phase 0 is done.** The maintainer chose a concept, the main names, repo shape and licence (§2,
 [`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is approved as a
 working draft to build from. The skeleton, the MIT [`LICENSE`](LICENSE) and the bridge (snapshot, query, act, approvals)
-are built on `build/bridge`, under review. WebMCP publishing, named tools and a release don't exist yet.
+are built and merged to `main` (PR #1, 2026-12-14). WebMCP publishing is in progress on `build/publish`. Named tools
+and a release don't exist yet.
 Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---

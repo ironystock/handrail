@@ -12,7 +12,8 @@ Don't `defer` either one. The script has no dependencies and runs under `script-
 
 ## What is built
 
-Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12).
+Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12). From Level 2, publishing the three page
+tools to WebMCP (§13).
 
 | Member of `htmx.handrail` | What it does |
 |---|---|
@@ -22,6 +23,7 @@ Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12
 | `tools` | the definitions of those three tools, to send to a model |
 | `call(name, input, { signal })` | runs one of `tools` by name |
 | `use({ allow, confirm, ruleApproval })` | sets the page's rule and its confirm handler |
+| `publish({ allow, page, named })` | registers the page tools with `document.modelContext`, where there is one |
 | `spec`, `version` | the spec version and the release |
 
 `act` never throws. It resolves with what each step did, the requests it made, and an error with a `code` and an
@@ -44,9 +46,25 @@ const result = await htmx.handrail.act({ steps: [
   header as proof, only as a claim (§12, §16).
 - `htmx:handrail:before:step`, `after:step`, `after:act` and `late` events tell the page what an agent does (§4.6).
 
+### Publishing to WebMCP
+
+Nothing is registered until the page calls `publish`, and its `allow` is required. A call from the browser's agent
+must pass both that rule and the page's own, and a confirm it reaches always needs a person.
+
+```js
+const published = await htmx.handrail.publish({ allow: ({ request }) => request?.method !== 'DELETE' });
+if (published.supported) {
+  // published.tools: ['handrail_snapshot', 'handrail_query', 'handrail_act']; published.unpublish() withdraws them
+}
+```
+
+Without `document.modelContext` it resolves `{ supported: false }` and changes nothing. Which browsers have it is in
+[RESEARCH.md §2.5](../RESEARCH.md); the tests here use a stand-in and builds with a WebMCP flag, which says nothing
+about support.
+
 ## What isn't
 
-`publish` (WebMCP, §13) and named tools (§14). They are absent, not stubs.
+Named tools (§14), which `publish` would also register. The `named` option is accepted and publishes nothing.
 
 ## Limits to know
 
@@ -127,6 +145,19 @@ Acting:
 - **§10.3** Pressing a form's submit button and submitting the form count as the same step after a decline.
 - **§4.6** `after:step` fires for every step, and its `control` is `null` when none was found.
 
+Publishing:
+
+- **§13.1** `named` is accepted and publishes nothing, because named tools aren't built. `page: false` therefore
+  registers no tool, yet still counts as published until `unpublish`.
+- **§13.1** Like `use`, `publish` rejects with a `TypeError` for an option it doesn't know, `ruleApproval` included,
+  and for a `page` or `named` that isn't `true` or `false`. These checks, like the one of `allow`, come before
+  the test for `document.modelContext`.
+- **§13.1** A second `publish` rejects with an `InvalidStateError`. A failed registration rejects with an `Error`
+  that names the tool and has the browser's error as `cause`.
+- **§13.2** A tool whose `execute` is somehow called after `unpublish` refuses, as `refused`.
+- **§13.3** When the client itself fails during a call, `execute` resolves with `refused`: `outcome` is `unknown` for
+  `handrail_act` and `not-done` for the two reads. `handrail_query` with no input is an empty query.
+
 ## Build and test
 
 Needs Node 22 or later.
@@ -151,3 +182,8 @@ Any other value is a Playwright channel, such as `chrome`. `example.test.mjs` al
 browser's own back/forward cache is skipped in the headless shell, which doesn't keep one. Every test page is served
 under `script-src 'self'`, and a test fails if the page breaks that policy, throws, or logs an error. On 2026-12-14 all
 tests passed in Edge 158.0.4370.61 and in Playwright's Chromium headless shell 160. No other browser has been tried.
+
+The tests of `publish` use a stand-in `document.modelContext` ([`test/webmcp.mjs`](test/webmcp.mjs)).
+`publish-flagged.test.mjs` also launches the browser with `--enable-blink-features=WebMCP`, and is skipped where that
+gives no `document.modelContext`. On 2026-12-14 both Edge 158 and the Chromium headless shell 160 had one with the flag;
+only the Chromium one had `waitForToolsUntil`. A stand-in or a flagged build is not browser support.

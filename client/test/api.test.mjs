@@ -94,7 +94,7 @@ test('§4.4 limit: snapshot lists that many and counts the rest; a bad value cou
 test('§4.5 only members that are built exist, and the API object is frozen', async t => {
   const page = await open(t, '');
   assert.deepEqual(await page.evaluate(() => Object.keys(htmx.handrail).sort()),
-    ['act', 'call', 'query', 'snapshot', 'spec', 'tools', 'use', 'version']);
+    ['act', 'call', 'publish', 'query', 'snapshot', 'spec', 'tools', 'use', 'version']);
   assert.equal(await page.evaluate(() => Object.isFrozen(htmx.handrail)), true);
 });
 
