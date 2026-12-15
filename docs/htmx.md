@@ -6,7 +6,7 @@
 |---|---|
 | Go server helpers (`hx/`) and the example page (`examples/issues`) | built, on `main` |
 | The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on `main`. Its [README](../client/README.md) lists its limits and where it differs from the spec |
-| Publishing to WebMCP, `htmx.handrail.publish` | built, on a branch, under review. Tested against a stand-in and in builds with a WebMCP flag only, which is not browser support |
+| Publishing to WebMCP, `htmx.handrail.publish` | built, on a branch. Tested against a stand-in and in builds with a WebMCP flag only, which is not browser support |
 | Named tools (`hx-handrail:tool`) | not built |
 | npm package, CDN file | not published |
 

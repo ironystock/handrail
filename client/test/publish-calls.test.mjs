@@ -30,11 +30,12 @@ test('§13.3 execute always resolves: bad input, no input, a rule that throws, a
 });
 
 test('§10.4 with no rule of the page\'s, the published one is asked about the step and every linked request', async t => {
-  const page = await openPublishing(t, `<button hx-delete="/d">Delete</button><button id="b">Plain</button><p hx-delete="/item" hx-trigger="click from:#b"></p>
+  const page = await openPublishing(t, `<form aria-label="F" method="post" action="/native"><button>Send</button></form><button hx-delete="/d">Delete</button><button id="b">Plain</button><p hx-delete="/item" hx-trigger="click from:#b"></p>
     <label>Plan <select id="s" name="p" hx-put="/plan"><option>free</option><option>paid</option></select></label>
     <button hx-post="/save">Save</button><p hx-delete="/after" hx-trigger="saved from:body"></p>`, {},
   { routes: { '/save': { headers: { 'HX-Trigger': 'saved' } } } });
-  await publish(page, 'return !about.request || about.request.method === "POST";');
+  await publish(page, 'return !about.request || (about.request.method === "POST" && about.request.path !== "/native");');
+  assert.equal(codeOf(await actHere(page, press('Send'))), 'refused/not-done', 'a native form: no linked request');
   assert.equal(codeOf(await actHere(page, press('Delete'))), 'refused/not-done');
   assert.equal(codeOf(await actHere(page, press('Plain'))), 'refused/not-done');
   assert.equal(codeOf(await actHere(page, { do: 'set', label: 'Plan', value: 'paid' })), 'refused/not-done');
@@ -43,7 +44,7 @@ test('§10.4 with no rule of the page\'s, the published one is asked about the s
   assertOk(saved, ['POST /save 200']);
   assert.deepEqual(warned(saved), ['follow-up-failed']);
   const asked = (await seen(page)).filter(({ request }) => request).map(({ request, via }) => `${via} ${request.method} ${request.path}`);
-  assert.deepEqual(asked, ['webmcp DELETE /d', 'webmcp DELETE /item', 'webmcp PUT /plan', 'webmcp POST /save', 'webmcp DELETE /after']);
+  assert.deepEqual(asked, ['webmcp POST /native', 'webmcp DELETE /d', 'webmcp DELETE /item', 'webmcp PUT /plan', 'webmcp POST /save', 'webmcp DELETE /after']);
   assert.deepEqual(await settled(page), ['POST /save']);
 });
 
@@ -109,11 +110,13 @@ test('§13.2 a call that is running when unpublish comes finishes under the rule
     window.pending = document.modelContext.executeTool('handrail_act', { steps: [{ do: 'press', label: 'Go' }] });
   });
   await page.waitForFunction(() => window.decide);
-  await page.evaluate(() => window.published.unpublish());
+  await page.evaluate(() => { window.stale = standIn.tools.get('handrail_act').execute; window.published.unpublish(); });
   assert.deepEqual(await listed(page), []);
   assert.equal((await publish(page, 'return false;')).supported, true);
   await page.evaluate(() => window.decide(true));
   assertOk(JSON.parse(await page.evaluate(() => window.pending)), ['POST /x 204']);
   assert.equal(codeOf(await actHere(page, press('Go'))), 'refused/not-done');
+  const stale = await page.evaluate(() => window.stale({ steps: [{ do: 'press', label: 'Go' }] }, {}));
+  assert.deepEqual([stale.error.code, /withdrawn/.test(stale.error.message)], ['refused', true], 'an execute called after unpublish');
   assert.deepEqual(await settled(page), ['POST /x']);
 });

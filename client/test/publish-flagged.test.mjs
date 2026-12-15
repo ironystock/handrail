@@ -16,6 +16,9 @@ test('§13.2, §13.3 a flagged build: the three tools are registered unchanged, 
   const browser = await chromium.launch({ ...(wanted === 'chromium' ? {} : { channel: wanted }), args: ['--enable-blink-features=WebMCP'] });
   t.after(() => browser.close());
   const tab = await browser.newPage();
+  const problems = []; // publish logs what waitForToolsUntil throws, so a logged error fails the test
+  tab.on('pageerror', error => problems.push(error.message));
+  tab.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
   // localhost is a secure context, which document.modelContext needs. Nothing leaves the browser.
   await tab.route('http://localhost/**', route => {
     const { pathname } = new URL(route.request().url());
@@ -42,4 +45,5 @@ test('§13.2, §13.3 a flagged build: the three tools are registered unchanged, 
   const tools = await tab.evaluate(() => htmx.handrail.tools);
   const byName = list => list.toSorted((x, y) => (x.name < y.name ? -1 : 1)); // listed in another order
   assert.deepEqual({ ...seen, mine: byName(seen.mine) }, { tools: tools.map(({ name }) => name), mine: byName(tools), codes: [true, 'bad-call'], left: 0, again: 3 });
+  assert.deepEqual(problems, []);
 });
