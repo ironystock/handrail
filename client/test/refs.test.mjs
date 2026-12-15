@@ -149,7 +149,7 @@ for (const [what, change] of Object.entries(CHANGES)) {
     await page.evaluate(`(${change})(document.querySelector('button'))`);
     const { error } = await resolve(page, { do: 'press', ref });
     assert.equal(error.code, what === 'kind' ? 'gone' : 'changed');
-    const text = JSON.stringify(error);
+    const text = JSON.stringify(error).replace(/h[0-9]+-[a-z0-9]{4}/g, '(ref)'); // a ref's random part can end in "h3"
     assert.ok(!/k=|\\"a\\"|hx-vals|h[23]"/.test(text), `leaks the fingerprint: ${text}`);
   });
 }
