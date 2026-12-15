@@ -1,0 +1,31 @@
+{{define "settings-form"}}<form id="settings" aria-label="Project settings" hx-post="/settings" hx-swap="outerHTML">
+      <p><label for="settings-name">Project name</label>
+        <input id="settings-name" name="name" value="{{.Name}}" required maxlength="60" autocomplete="off"
+               {{- if .Problem}} aria-invalid="true" aria-describedby="settings-name-problem" autofocus{{end}}></p>
+      {{if .Problem}}<p class="problem" id="settings-name-problem">{{.Problem}}</p>{{end}}
+      <p><label for="settings-label">Label for new issues</label>
+        <select id="settings-label" name="default_label">
+          {{- $label := .DefaultLabel}}{{range labels}}<option{{if eq . $label}} selected{{end}}>{{.}}</option>{{end -}}
+        </select></p>
+      <fieldset><legend>Visibility</legend>
+        <label><input type="radio" name="visibility" value="private"{{if eq .Visibility "private"}} checked{{end}}> Private</label>
+        <label><input type="radio" name="visibility" value="public"{{if eq .Visibility "public"}} checked{{end}}> Public</label>
+      </fieldset>
+      <p><label><input type="checkbox" name="weekly"{{if .Weekly}} checked{{end}}> Weekly summary</label></p>
+      <p><button id="settings-save">Save settings</button></p>
+    </form>{{end}}
+
+{{define "settings-saved"}}{{template "settings-form" .}}
+<hx-partial hx-target="#project-name">{{.Name}}</hx-partial>
+{{template "status" .Status}}{{end}}
+
+{{define "transfer-form"}}<form id="transfer" aria-label="Transfer ownership" hx-post="/transfer" hx-swap="outerHTML">
+      <p>Owner: <strong>{{.Owner}}</strong>. The server accepts a transfer only from a person.</p>
+      <p><label for="transfer-owner">New owner</label>
+        <select id="transfer-owner" name="owner"{{if .Problem}} aria-invalid="true" aria-describedby="transfer-problem"{{end}}>
+          {{- $owner := .Owner}}{{range people}}<option{{if eq . $owner}} selected{{end}}>{{.}}</option>{{end -}}
+        </select></p>
+      {{if .Problem}}<p class="problem" id="transfer-problem">{{.Problem}}</p>{{end}}
+      <p><button id="transfer-save">Transfer ownership</button></p>
+    </form>{{if .Status}}
+{{template "status" .Status}}{{end}}{{end}}

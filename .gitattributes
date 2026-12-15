@@ -1,0 +1,4 @@
+# The build and gofmt compare text, so keep LF everywhere, on Windows too.
+* text=auto eol=lf
+# GitHub collapses the built client in diffs and leaves it out of the language count.
+client/hx-handrail.js linguist-generated=true

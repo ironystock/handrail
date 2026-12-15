@@ -1,0 +1,69 @@
+{{/* "changed" skips keys that leave the text as it was, and "replace" drops an
+     answer that a newer search has overtaken. */}}
+{{define "search-box"}}<input type="search" id="search" name="q" value="{{.Query}}" aria-label="Search issues" placeholder="Search issues" autocomplete="off"
+        hx-get="/issues" hx-trigger="input changed delay:300ms" hx-sync="this:replace" hx-target="#issue-rows">{{end}}
+
+{{define "rows"}}
+{{range .Issues}}{{template "row" (rowOf .)}}{{else}}<tr id="no-issues"><td colspan="5">No issues match.</td></tr>
+{{end}}{{end}}
+
+{{define "results"}}{{template "rows" .}}{{template "status" .Status}}{{end}}
+
+{{/* A row keeps its id, and the controls that answer with a new row keep
+     theirs, so htmx can put the keyboard focus back. */}}
+{{define "row"}}<tr id="issue-{{.ID}}">
+  <td>{{ref .ID}}</td>
+  <th scope="row"><a href="/issues/{{.ID}}">{{.Title}}</a></th>
+  <td><select id="issue-{{.ID}}-label" name="label" aria-label="Label"
+              hx-post="/issues/{{.ID}}/label" hx-target="closest tr" hx-swap="outerHTML">
+    {{- $label := .Label}}{{range labels}}<option{{if eq . $label}} selected{{end}}>{{.}}</option>{{end -}}
+  </select></td>
+  <td>{{if .Closed}}Closed{{else}}Open{{end}}</td>
+  <td>{{if .Editing}}{{template "rename-form" .}}{{else}}{{template "row-actions" .}}{{end}}</td>
+</tr>
+{{if .Status}}{{template "status" .Status}}{{end}}{{end}}
+
+{{define "row-actions"}}
+    <button type="button" id="issue-{{.ID}}-rename"
+            hx-get="/issues/{{.ID}}/edit" hx-target="closest tr" hx-swap="outerHTML">Rename</button>
+    <button type="button" id="issue-{{.ID}}-state"
+            hx-post="/issues/{{.ID}}/{{if .Closed}}reopen{{else}}close{{end}}" hx-target="closest tr" hx-swap="outerHTML">
+      {{- if .Closed}}Reopen{{else}}Close{{end}}</button>
+    <button type="button" hx-delete="/issues/{{.ID}}" hx-target="closest tr" hx-swap="delete"
+            hx-handrail:confirm="Deletes {{ref .ID}}, “{{.Title}}”. This can't be undone.">Delete</button>
+  {{end}}
+
+{{/* The title field has the Rename button's id, so focus moves from one to the
+     other and back as they replace each other. */}}
+{{define "rename-form"}}
+    <form aria-label="Rename" hx-post="/issues/{{.ID}}/title" hx-target="closest tr" hx-swap="outerHTML">
+      <input id="issue-{{.ID}}-rename" name="title" aria-label="New title" value="{{.Draft}}" required maxlength="80"
+             {{- if .Problem}} aria-invalid="true" aria-describedby="issue-{{.ID}}-problem"{{end}}>
+      <button>Save title</button>
+      <button type="button" hx-get="/issues/{{.ID}}/row" hx-target="closest tr" hx-swap="outerHTML">Cancel</button>
+      {{if .Problem}}<p class="problem" id="issue-{{.ID}}-problem">{{.Problem}}</p>{{end}}
+    </form>
+  {{end}}
+
+{{define "new-form"}}<form id="new-form" aria-label="New issue" hx-post="/issues" hx-swap="outerHTML">
+    <p><label for="new-title">Title</label>
+      <input id="new-title" name="title" value="{{.Title}}" required maxlength="80" autocomplete="off"
+             {{- if .Problem}} aria-invalid="true" aria-describedby="new-title-problem" autofocus{{end}}></p>
+    {{if .Problem}}<p class="problem" id="new-title-problem">{{.Problem}}</p>{{end}}
+    <p><label for="new-body">Description</label>
+      <textarea id="new-body" name="body" rows="4" maxlength="2000"
+             {{- if .BodyProblem}} aria-invalid="true" aria-describedby="new-body-problem" autofocus{{end}}>{{"\n"}}{{.Body}}</textarea></p>
+    {{if .BodyProblem}}<p class="problem" id="new-body-problem">{{.BodyProblem}}</p>{{end}}
+    <p><label for="new-label">Label</label>
+      <select id="new-label" name="label">
+        {{- $label := .Label}}{{range labels}}<option{{if eq . $label}} selected{{end}}>{{.}}</option>{{end -}}
+      </select></p>
+    <p class="actions"><button>Create issue</button> <button type="button" data-closes="new-issue">Cancel</button></p>
+  </form>{{end}}
+
+{{/* The answer to a new issue: an empty form, the whole list and an empty
+     search box to match it. */}}
+{{define "created"}}{{template "new-form" .Form}}
+<hx-partial hx-target="#issue-rows">{{template "rows" .List}}</hx-partial>
+<hx-partial hx-target="#search" hx-swap="outerHTML">{{template "search-box" .List}}</hx-partial>
+{{template "status" .List.Status}}{{end}}

@@ -6,12 +6,16 @@ This document defines how agents drive an htmx 4 page through the `handrail` ext
 it names a control, what each action does, how the extension waits for htmx, when a person must approve, what is
 published to WebMCP, and what a server can do with a request an agent caused.
 
-**Nothing here is implemented.** There is no script, package or server to install. The names the maintainer has
-decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also settled, on 2026-12-13, that
-an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are held for approval (§10.3),
-that pressing needs an exact name (§6.2), and that version 1 doesn't put reads to `allow`, tell the server about
-approvals, read page text or load infinite scroll. Every other name, number and shape in this document is a proposal.
-The concept, and why it was chosen, is in [ADR 0001](../docs/adr/0001-concept.md).
+**This is partly built, and nothing is released.** The [client](../client/README.md) has Level 1: it reads a page (§5 to
+§7) and acts on it, with approvals (§8 to §12). It is on a branch, under review, and its README lists
+[where it differs](../client/README.md#departures-from-the-spec) from this document. The Go package
+[`hx`](../hx/hx.go) helps a server with §15. Publishing to WebMCP (§13) and named tools (§14) aren't built.
+
+The names the maintainer has decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also
+settled, on 2026-12-13, that an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are
+held for approval (§10.3), that pressing needs an exact name (§6.2), and that version 1 doesn't put reads to `allow`,
+tell the server about approvals, read page text or load infinite scroll. Every other name, number and shape in this
+document is a proposal. The concept, and why it was chosen, is in [ADR 0001](../docs/adr/0001-concept.md).
 
 It departs from UI SDK, or from the sketches in [HANDOFF.md](../HANDOFF.md), in these places, each explained where it
 occurs: an `allow` answers a confirm only where the page opts in, and never for a browser's agent (§10.4); the header
@@ -176,8 +180,10 @@ likely to be taken.
 | `confirmTimeout` | `300000` | milliseconds a person, or an `allow`, has to answer (§10.3) |
 | `limit` | `100` | the most controls a `snapshot` lists, and the most `values` an `act` returns |
 
-A value that is not a finite number greater than 0 counts as the default. These numbers, the 50 steps of one call (§7.3)
-and the 2048 bytes of a server's answer (§15.2) are provisional until there is code to measure.
+A value that is not a finite number greater than 0 counts as the default. These numbers are provisional until they have
+been measured. So are the 50 steps of one call, the lengths of its strings and the 1,000 values of a `set` (§7.3), the
+second in which a late request is still linked (§9.1), the 500 ms between questions (§10.3), the 20 waiting calls and the
+50 ms between pauses (§10.5), and the 2048 bytes of a server's answer (§15.2).
 
 ### 4.5 The JavaScript API
 
@@ -232,6 +238,8 @@ called, so there is nothing to keep in step with swaps.
 
 - `expect` (§8.7) applies to every kind.
 - An `<input type="hidden">` MUST NOT be listed or set. The author chose not to show it to anyone.
+- An SVG element isn't listed, even a link or one with an htmx request attribute. It has no `click()`, so no verb could
+  work on it (§8).
 - An element that requests only on `load`, `revealed`, `intersect` or `every` isn't listed, because a click does
   nothing to it. Infinite scroll is therefore out of an agent's reach in version 1 (§21.1).
 - An element that htmx hasn't initialized, such as one inside `[hx-ignore]` (htmx.js:240-243), makes no htmx request.
@@ -243,20 +251,31 @@ called, so there is nothing to keep in step with swaps.
   `aria-hidden="true"`.
 - A control that is inert is listed as `disabled`, and acting on it fails as `unreachable`.
 - While a modal dialog is open, `snapshot` and `query` list only the dialog and the controls inside it, and name it in
-  `modal` as `{ ref, label }`. If the dialog is hidden (§10.1), `modal` is `{ "hidden": true }` and nothing is listed.
-  Naming any other control fails as `unreachable` and says which dialog is in the way, unless it is hidden. The client
-  MUST detect this with `dialog:modal`, because `showModal()` blocks the rest of the page without setting an `inert`
-  attribute. `:modal` alone also matches a fullscreen element.
+  `modal` as `{ ref, label }`. Naming any other control fails as `unreachable` and says which dialog is in the way. The
+  client MUST detect this with `dialog:modal`, because `showModal()` blocks the rest of the page without setting an
+  `inert` attribute. `:modal` alone also matches a fullscreen element.
+- If several modal dialogs are open, the one on top counts. The client finds it with `document.elementFromPoint`, because
+  everything outside the top dialog is inert and can't be hit.
+- If any open modal dialog is hidden (§10.1) or not rendered, wherever it is among them, `modal` is only
+  `{ "hidden": true }`, nothing is listed, and `unreachable` doesn't say what is in the way. Such a dialog is usually the
+  one asking the person (§10.3).
+- A modal dialog inside a shadow root isn't seen (§2), so the controls behind it are still listed.
 - A control that matches `:disabled`, or whose `aria-disabled` is `"true"`, is listed as `disabled`.
 
 ### 5.3 Labels
 
 A control's `label` is the first non-empty result of: `aria-labelledby`; `aria-label`; its `<label>` elements; for a
-radio group or fieldset, the `<legend>`; `alt`; its own text; `title`; `placeholder`. A submit or reset button with
-no text uses the browser's default word.
+fieldset, the `<legend>`; `alt`; its own text; `title`; `placeholder`.
 
+- Own text never names a form or a dialog, because it would be everything inside. The own text of a `<details>` is its
+  `<summary>`.
+- A radio group has the label of the nearest `<fieldset>` or `[role="radiogroup"]` around all its buttons, and no label
+  without one. The buttons' own labels name its options.
+- The own text of a submit or reset `<input>` without a `value` is `Submit` or `Reset`, because a script can't read the
+  browser's own word.
 - This is a subset of the accessible-name computation, and the client MUST NOT describe it as the full one.
-- A control with no label is listed with `label: null`. It can be named only by `ref`.
+- A control with no label is listed with `label: null`. It can be named only by `ref`. A field like that also shows its
+  `name` (§5.6).
 - Text from hidden or secret regions (§10) and from `aria-hidden` elements MUST be left out of every label, row and
   section.
 - The client MUST collapse whitespace, remove control and bidirectional-formatting characters, and cut labels at 120
@@ -266,11 +285,14 @@ no text uses the browser's default word.
 
 - A control's **row** is its nearest ancestor `<tr>`, `<li>`, `<article>` or `[role="row"]`.
 - A row's **name**, reported as `row`, is the text of `th[scope="row"]` if there is one, else the first non-empty cell
-  that holds no control, else the row's text without its controls' text. It is cut at 80 characters.
+  that holds no control other than a link, else the row's text without its controls' text. A link is allowed, even when
+  it is all the cell holds, because it is often the name, as in a list of issues. The name is cut at 80 characters.
 - A row matches exactly by its name, or by the whole text of any one of its cells. `"Sam Example"` therefore finds a
   row whose first cell is an ID.
 - A control's **section** is the label of its nearest labelled `<section>`, `<fieldset>`, `<dialog>` or ARIA region,
-  else the text of the closest heading before it in the same container.
+  else the text of the closest heading before it in the same container, which means that the heading's parent also
+  contains the control. The heading of a neighbouring card therefore doesn't count. The client SHOULD search the
+  headings by position, such as with a binary search, not scan them all for each control.
 
 ### 5.5 Refs
 
@@ -278,24 +300,37 @@ A `ref` is `h`, a number, a hyphen and four characters the client picks at rando
 `h12-k3f9`.
 
 - A ref names a control **as it was described**. Its fingerprint is the element with its kind, label, row name, row
-  element `id`, form-control name, request method, full request URL, and `hx-vals` as written.
+  element `id`, form-control name, a button's `value`, `href`, request method, full request URL, and `hx-vals` as
+  written. Two submit buttons can differ only in the `value` they send, and two links within the page only in `href`.
+  For a control in a row, it also has the names and values of the hidden inputs that the control's own form would send,
+  except those in another row.
 - If any of those has changed since the ref was issued, using the ref MUST fail as `changed` and return the current
   description with its new ref.
 - The reason is htmx's morph. It matches an element without an `id` by tag name (htmx.js:2136-2137, 2154-2161), so
   after Sam's row is removed, the node that was Sam's Remove button can become Alex's.
+- Without row `id`s, a morph that removes a row therefore makes the refs of later rows fail as `changed`, because each
+  row's elements now show the next row. Only the last row's elements leave, so its refs can still move.
 - If the element has left the document, the ref MUST move to the one listed control that now has the same
-  fingerprint, provided no other control had it when the ref was issued. A server that re-renders a form whole then
-  doesn't invalidate the agent's plan, and a ref to one of two twins never moves to the other.
-- If the element has left and the ref can't move, using it MUST fail as `gone`.
+  fingerprint, provided no other control has been seen with it since the ref was issued, that moment included. Seen one
+  after the other counts as much as seen together. A server that re-renders a form whole then doesn't invalidate the
+  agent's plan, and a ref to one of two twins never moves to the other, even if the twin came later.
+- If the element has left and the ref can't move, using it MUST fail as `gone`. So MUST a ref to a control that is now
+  hidden (§10.1) or not rendered (§5.2), even if it has also changed, because `changed` would describe it.
 - A ref from another document MUST fail as `gone`. Without the random part, an old `h7` would name whatever is seventh
   on the next page.
 - A number is never reused within a document, and a string of this form MUST NOT be matched against labels.
-- The fingerprint is internal. An error MUST NOT return the parts that a description (§5.6) leaves out, such as
-  `hx-vals` or the query string.
+- The fingerprint is internal. A result or an error MUST NOT return the parts that a description (§5.6) leaves out, such
+  as `hx-vals`, hidden inputs or the query string.
+- The client MAY forget refs to save memory, and using a forgotten one fails as `gone`. It MUST NOT forget one whose
+  fingerprint matches a control on the page now, even when it is over its limit, unless the ref can't move (it has a
+  twin) and its element has been collected, so that it would fail as `gone` for good. Over the limit it forgets first those
+  of elements in the document that have since been given a newer ref, then those whose element has left and whose
+  fingerprint is nowhere on the page. It goes down to half the limit at once, so that it seldom has to look.
 
-The fingerprint leaves out hidden inputs, because a CSRF token changes on every render, and the row's other text,
-because a "last seen" time does. Two rows that differ only in those look the same to a ref, so authors SHOULD give
-rows an `id`.
+In a row, hidden inputs count because a hidden ID can be all that tells one row's button from another's. A token that
+changes on every render then costs the agent a fresh look, which is the safe way to fail. Outside a row they are left
+out, so a form with a new CSRF token is still the same form. The row's other text is always left out, because a "last
+seen" time changes. Two rows that differ only in that look the same to a ref, so authors SHOULD give rows an `id`.
 
 ### 5.6 Control descriptions
 
@@ -316,10 +351,11 @@ rows an `id`.
 |---|---|---|
 | `ref`, `kind`, `label`, `do` | always | `do` is empty when nothing can be done |
 | `row`, `section` | there is one | §5.4 |
+| `name` | a field has no label | its `name` attribute |
 | `type` | kind is `text` | the input's `type`, or `textarea` |
 | `value` | a field has a value | a string, or an array for a multiple select; `true` or `false` for a toggle |
-| `options` | kind is `choice` | up to 20 of `{ label, value, disabled? }` |
-| `optionCount` | there are more than 20 options | the total |
+| `options` | kind is `choice`, and it isn't secret (§10.2) | up to 20 of `{ label, value, disabled? }` |
+| `optionCount` | `options` is present and there are more than 20 | the total |
 | `open` | kind is `details` or `dialog` | boolean |
 | `disabled`, `required`, `readonly`, `invalid`, `busy`, `secret` | true | `true` |
 | `problem` | `invalid` is `true` | what is wrong, as the page or the browser words it |
@@ -327,11 +363,14 @@ rows an `id`.
 | `request` | using it makes a request | method and path, without the query string. Another origin comes before the path |
 
 - `request` omits the query string because query strings can carry tokens. It is present for a field or a `<select>`
-  that makes its own request, as well as for buttons, links and forms.
-- `invalid` is `true` when the field fails constraint validation or has `aria-invalid="true"`.
+  that makes its own request, as well as for buttons, links and forms. An element with `hx-ws:send` has none, because
+  its message isn't an HTTP request.
+- `invalid` is `true` when the field fails constraint validation or has `aria-invalid="true"`. A secret field
+  never has it, and so never has a `problem`, because either would say something about its value (§10.2).
+- In a choice that isn't secret, an option under a secret mark is listed without its label and value.
 - `problem` is the text that `aria-errormessage` points to, else `aria-describedby`, else the browser's
   `validationMessage`, cut at 200 characters. Inline messages in a 422 response often appear nowhere else an agent
-  can read. For a secret field it is always `"Not accepted."`, because a message can quote the value.
+  can read.
 - `busy` is `true` while the control's request queue is occupied (§9.2).
 
 ## 6. Addressing (Level 1)
@@ -364,10 +403,13 @@ another **by words** when its normalized form is in the other's as a run of whol
   press a lone "Delete all", and "Sam Example" must not pick a row whose text only mentions Sam.
 - The client MUST NOT choose between several matches, however likely one looks. Labels are page text, and other people
   may have written them.
-- An `ambiguous` error lists up to 20 candidates with their refs, and the count.
-- A `not-found` error lists up to 10 near matches with their refs, those that match by words first, and the labels
-  of closed `<details>` and unselected tabs that might hold the control. The client doesn't open them itself, which
-  UI SDK does.
+- An `ambiguous` error lists up to 20 matches with their refs in `candidates`, and gives the number of all of them in
+  `count`.
+- A `not-found` error lists up to 10 near matches with their refs in `near`, those that match by words first. In
+  `closed` it lists the closed `<details>` and unselected tabs that might hold the control. The client doesn't open them
+  itself, which UI SDK does.
+- When the label was right and only the row or the section was wrong, the `not-found` message says so. A match that is
+  hidden (§10.1) doesn't count, and the message MUST NOT hint at one.
 - A control that matches but doesn't support the verb gives `unsupported`, with the verbs it has. Setting a `file` input
   is the exception (§8.2).
 - Every step result says which control was acted on, so a wrong match is visible to the agent.
@@ -431,6 +473,13 @@ It returns:
 It returns `{ controls, total, next }`, where `next` is the `from` value for the next page, or `null`. A control that
 `text` matched through an option includes the matching options even when they are past the first 20.
 
+- `text` searches labels, row names and options, not every cell of a row. The cells hold the labels of the row's
+  controls, so one button's label would match them all. `row` does search the cells (§5.4). The options of a secret
+  control aren't searched, because a match would confirm a guess (§10.2).
+- Input that doesn't fit the schema, is too long or can't be read (§7.3) returns no controls and an `error` with the
+  code `bad-call` (§11.2), not an exception.
+- The client normalizes each searched text (§6.2) once for a search, not once for each control.
+
 `snapshot` and `query` MUST NOT change the page, so they don't join the queue in §10.5.
 
 ### 7.3 handrail_act
@@ -488,6 +537,12 @@ It returns `{ controls, total, next }`, where `next` is the `from` value for the
   2 half of a task. A bad shape fails as `bad-call`, and so does what the schema can't express: a `ref` together with
   another name (§6.1), or a `set` without a `value`. This is the only check there is: neither the WebMCP polyfill nor
   Edge's flagged implementation tested the input against the schema (§21.1).
+- The client MUST copy the input once, before anything else reads it. Input that can't be copied, such as an object with
+  a getter, a proxy or a `toString` that throws, gives `bad-call`. It MUST NOT make `snapshot`, `query`, `act` or `call`
+  throw.
+- A string of more than 1,000 characters fails as `bad-call`, before any step runs. The `value` of a `set` may have
+  10,000, and a longer one fails as `invalid`. So does a list of more than 1,000 values, in a `set` or an `expect`. Otherwise one call could freeze
+  the page.
 - Steps run in order, and the client MUST stop at the first failure.
 - The client MUST NOT try to undo earlier steps.
 
@@ -503,7 +558,11 @@ Checks here come before dispatch. A control that is `:disabled` or `aria-disable
 
 `press` calls the element's `click()`. A submit button's click submits its form, as it does for a person.
 
-- For a submit button, the checks in §10 cover the button and its form.
+- The client MUST work out what the click will activate before any check in §10: for a `<label>`, its control; for an
+  element inside a button or a link, that button or link; for a submit button, its form too. The checks, the question
+  and the `request` that `allow` gets then cover all of it, not only the element that was named.
+- `press` MUST NOT do what `follow` refuses. If the click would activate such a link (§8.4), the step fails as
+  `needs-person`.
 - A scripted click carries no user activation, so the browser may block a pop-up or a file picker that the page opens
   from it. The browser doesn't report that, and the client can't detect it.
 
@@ -529,12 +588,16 @@ then dispatches a bubbling `input` event and a bubbling `change` event. On a che
   now.
 - Setting a field to the value it already has dispatches nothing and succeeds with `"unchanged": true`. For a secret
   field the client MUST dispatch as usual and never report `unchanged`, because it would confirm a guess.
+- On a secret checkbox, radio button or `<select>`, `set` MUST fail as `needs-person`, the same for every value and
+  before anything is compared. Setting one that is already right looks different from setting one that isn't, and
+  that would reveal its state. A select would also tell which options it has, and which are disabled.
 - When a request that a `set` caused is held (§10.3), the client MUST put the old value back as soon as the `set`'s
   events have been dispatched, or at once if they already have, and the new one again on approval, both without
   events. Otherwise a poll or the person's own request would send the unapproved value. It does either only while the
-  field still holds what the client last put there, so it never overwrites the person's typing.
+  field still holds what the client last put there, so it never overwrites the person's typing. The old choice of a radio
+  group can be a button that isn't listed, such as a hidden one.
 - When such a request is approved, the client MUST cancel, in `htmx_before_request`, an `every` request of the same
-  owner that was configured during the hold and is still queued. It carries the old value and would undo the approved
+  owner, of its form or of an element around it, that was configured during the hold and is still queued. It carries the old value and would undo the approved
   one. The owner's next poll sends the current value.
 - A `file` input fails as `needs-person`.
 
@@ -561,8 +624,11 @@ then dispatches a bubbling `input` event and a bubbling `change` event. On a che
 - The client MUST find the form and its **submitter**, the default button, before any check in §10. Every check then
   covers both, whichever the step named.
 - With a submitter, the client clicks it, as pressing Enter would. Without one, it calls `requestSubmit()`.
-- If the submitter is disabled, the step fails as `disabled`, because a browser wouldn't submit either. If it is
-  `hidden`, the step fails as `not-found`.
+- If the submitter is disabled, the step fails as `disabled`, because a browser wouldn't submit either.
+- A form that the browser would submit itself, into a `target`, `formtarget` or `<base target>` other than `_self`,
+  fails as `needs-person`, as such a link does (§8.4).
+- If the submitter is hidden (§10.1), the form is listed with an empty `do`, and submitting it fails as `unsupported`,
+  as for any control without the verb. The error therefore doesn't hint at a hidden control.
 
 ### 8.6 Validation
 
@@ -580,7 +646,9 @@ person and an agent alike.
 - `present` and `absent` use exact names only. `absent` passes when nothing matches, and is the only case where
   `not-found` isn't a failure.
 - For a secret control only `filled`, `empty`, `present`, `absent`, `enabled` and `disabled` are allowed. A `value`
-  MUST fail as `unsupported`, because repeated guesses would reveal the secret.
+  MUST fail as `unsupported`, because repeated guesses would reveal the secret. On a secret checkbox, radio group or
+  select, and on a select whose chosen option is secret, `filled` and `empty` MUST fail as `unsupported` too,
+  because there they are the secret.
 - A failed check is `expect-failed`, with the control's current description.
 
 ## 9. Waiting for htmx (Level 1)
@@ -602,17 +670,27 @@ client MUST link a context to a step when any of these holds:
    (htmx.js:471-515), so this catches requests that page scripts start in response.
 3. It fires in the **follow-up window** of a linked request: from its response to its `htmx:finally:request`. These
    are follow-ups from `HX-Trigger` (htmx.js:628-629), `HX-Location` (htmx.js:663-674) and `load` triggers in new
-   content (htmx.js:852-853, 1506).
+   content (htmx.js:852-853, 1506). The window also ends when htmx fires `htmx:error` without a `ctx` on the request's
+   owner after the response (htmx.js:380-382). htmx has then failed on the `HX-Trigger` header, and
+   `htmx:finally:request` never comes (§9.4).
 4. `ctx.sourceEvent` is an event the client recorded in such a window, or the request starts while that event is being
    dispatched. This catches a follow-up whose trigger has a `delay`. A listener needs a name, so the client listens
    for the names in the response's `HX-Trigger` and in the trigger specs of the elements htmx has initialized.
+5. Its owner is covered by a confirm mark or has an `hx-confirm` (§10.3), and it starts between a step's dispatch and
+   1 second after that step ended. The client MUST link it as a follow-up unless it can show that the request is a
+   person's, a timer's or a history restore. This catches a page script that makes the owner act after its own `await`
+   or timer. The second is provisional. The client MUST let go of what it knows of the page as a step ends, and of the
+   step itself after that second, unless one of its requests still runs.
 
 Rules 3 and 4 leave out what a person or the page started:
 
-- a request whose source event is a trusted device event (pointer, mouse, click, key or touch), or that starts while
-  such an event is still being dispatched, such as a click that a page script relays. The client tells from the
-  recorded event's `eventPhase`, which is 0 once dispatch is over;
-- a request whose source event is a trusted `submit` or `input` that the browser dispatched with no script running;
+- a request whose source event is a trusted device event (pointer, mouse, click, wheel, drag and drop, key or touch), or
+  that starts while such an event is still being dispatched, such as a click or a drop that a page script relays. The
+  client tells from the recorded event's `eventPhase`, which is 0 once dispatch is over. What starts while a move or a
+  hover is being dispatched isn't left out, because the browser also sends those when the page changes under a pointer
+  at rest;
+- the same for a trusted `submit`, `input`, `beforeinput`, `search`, `copy`, `cut`, `paste` or composition event that the
+  browser dispatched with no script running, and for a `change` that is known to be a person's (see below);
 - `every` and `intersect`;
 - a history restore, which has the header `HX-History-Restore-Request` (htmx.js:1660).
 
@@ -622,9 +700,14 @@ fails the test. This keeps a person's Save or live search from being taken for t
 §21.1).
 
 Being trusted is not by itself proof of a person. A browser marks `submit`, `input`, `change`, `cancel`, `close` and
-`toggle` as trusted even when a script's `click()` caused them. The client MUST NOT apply the microtask test to
-`change`, `close` or `toggle`: the browser can fire those later, with no script running, because of something a script
-did. The window of an event stream closes when its headers arrive, because it could stay open for minutes.
+`toggle` as trusted even when a script's `click()` caused them, and `cut` and `copy` when its `execCommand()` did. The
+client MUST NOT apply the microtask test to `change`, `close` or `toggle`: the browser can fire those later, with no
+script running, because of something a script did. The window of an event stream closes when its headers arrive, because
+it could stay open for minutes.
+
+A `change` is known to be a person's in one case only: it is trusted, it is on a checkbox, radio button or `<select>`,
+and it comes right after an `input` on the same element that passed the microtask test. A text field sends its `change`
+later, when it loses focus, so nothing shows whose that is.
 
 **State changes.** Opening or closing a `<dialog>`, `<details>` or popover fires `toggle`, and closing a dialog fires
 `close` as well, in a later task. When one changes state during a step's dispatch or in a follow-up window, the client
@@ -638,27 +721,41 @@ MUST record those events as caused by the step or the linked request, even if th
 - It waits for these events only if a state changed or a `beforetoggle` wasn't cancelled. When the page cancelled the
   change, none comes.
 
+**Other late events.** A dispatch can also change the URL's fragment, start a scroll, or start a transition or an
+animation. The client MUST record the events that follow from that as caused by the step: `hashchange` and `popstate`,
+`scroll` and `scrollend`, and the `transition` and `animation` events.
+
 Requests linked by rule 1 or 2 are **primary**. The others are **follow-ups**. A follow-up of a follow-up is linked
 too.
 
 - Event identity is the right test, not `ctx.sourceElement`, because a `from:` trigger puts the listener on another
   element (htmx.js:753-756). Rule 1 also covers `delay` and `throttle`, which pass the same event object on later
   (htmx.js:779-801).
+- A newer event replaces the one that waits in an owner's `delay` or `throttle` (htmx.js:780-788, 813-819). While an
+  event of a step waits there, the client MUST link the owner's next request to that step, whoever's event htmx hands
+  over. Otherwise one key pressed by a person would send the agent's value unasked. An event that htmx turned away, by
+  a filter, `from:` or `target:`, or that never reached its listener, doesn't wait there.
+- An owner with `js:` in `hx-vals` or `hx-headers` configures its request only once htmx has run that code
+  (htmx.js:1880-1889). The client MUST wait for it as for a `delay`, and the next step MUST NOT run before its question.
+  If no request comes, the wait ends after 5 seconds, a provisional backstop, or at once if htmx reports an error.
+- A person's `change` on a file, range, date, time or colour input that follows their own `input` in the same task is
+  theirs, as on a checkbox, radio button or select.
 - The client MUST note the owner when the request is configured. After a swap that removes the owner, htmx points
   `ctx.sourceElement` at the target instead (htmx.js:1317-1319).
 - A link MUST last as long as the document, even when the step or the call has ended. A **late** request keeps the
   header, and the `via`, `allow`, confirm and `ruleApproval` settings of the call that caused it. Nobody waits for it,
   and its outcome goes to `htmx:handrail:late` (§4.6).
-- Rules 3 and 4 can still link a request that only happened to start at that moment. A person who changes a checkbox
-  or select during the window is one case, because `change` is no proof of a person; a script that relays a person's
-  click after a `fetch` is another. It then costs a longer wait, carries the header, and is subject to `allow` and
+- Rules 3 to 5 can still link a request that only happened to start at that moment. A person who leaves a text field
+  they edited is one case, because its `change` is no proof of a person; a script that relays a person's click after a
+  `fetch` is another. It then costs a longer wait, carries the header, and is subject to `allow` and
   confirm as an agent's request. The client errs that way because the opposite error lets an agent's follow-up through
   unasked. A person's change can then be refused, or dropped if no handler is set, so authors SHOULD keep responses
   and swap delays short. If more than one call could have caused a request, and any came through WebMCP, it takes that
   call's `via` and settings.
-- Not linked: a request a page script starts after its own `await` or timer; a `load delay:` trigger in new content,
-  because htmx calls its handler without dispatching an event (htmx.js:852-855), and an `HX-Location` request when the
-  body has `js:` values, because it is configured after the window.
+- Not linked, unless rule 5 applies: a request a page script starts after its own `await` or timer; a `load delay:`
+  trigger in new content, because htmx calls its handler without dispatching an event (htmx.js:852-855), and an
+  `HX-Location` request when the body has `js:` values, because it is configured after the window. An `allow` isn't
+  asked about these.
 - A request that isn't linked, such as a poll, MUST NOT delay or fail a step.
 
 ### 9.2 Before dispatch: likely owners and a free queue
@@ -673,7 +770,8 @@ trigger listens for an event the verb produces.
 - To test whether htmx has initialized an element, the client reads its `_htmx` property. `htmxProp()` would create
   it (htmx.js:353-357).
 - This is a prediction, because the page may have changed since htmx resolved `from:`, and a filter may reject the
-  event. The client MUST NOT use it to decide that no approval is needed; §10.3 does that on the real request.
+  event. It only makes the question better and earlier. The client MUST NOT use it to decide that no approval is needed;
+  §10.3 does that on the real event or request.
 
 htmx's default `hx-sync` strategy queues one request behind the current one and silently drops the rest
 (htmx.js:106-117, 690). No event reports the drop.
@@ -694,9 +792,9 @@ A step is done when every request linked to it has ended (§9.4), plus one micro
   event (htmx.js:631-635).
 - If a likely owner's trigger has `delay` or `throttle`, the client MUST wait at least that long for a request to
   appear.
-- If no request appears, the step succeeds with no requests. When there was a likely owner, the step also carries
-  the warning `no-request`, because a `changed` modifier, a filter, or a trigger that listens only for keys may have
-  ignored the events.
+- If no request appears, the step succeeds with no requests. When there was a likely owner, or the control's own
+  description shows a `request` that htmx would send, the step also carries the warning `no-request`, because a
+  `changed` modifier, a filter, or a trigger that listens only for keys may have ignored the events.
 - Content that arrives later over an `hx-sse:connect` stream or a WebSocket isn't waited for.
 
 ### 9.4 How each outcome shows
@@ -708,9 +806,9 @@ The client takes the first row that applies to a request.
 | the page's document is being replaced | §9.6 | success with `navigating` |
 | `open` or `close` had no effect | the element's open state after dispatch (§8.3) | `refused` |
 | the browser's validation stopped the submit | native `invalid` events until the wait ends, because a `delay` validates late; htmx fires nothing (htmx.js:491, 1809) | `invalid` |
-| `allow` or the person said no, or the request was altered after approval | §10.3, §10.4 | `refused`, `declined`, `needs-person` or `changed` |
+| `allow` or the person said no, the guard stopped a native action, or the request was altered after approval | §10.3, §10.4 | `refused`, `declined`, `needs-person` or `changed` |
 | the action is `js:` code, which htmx runs instead of sending (htmx.js:518-522) | the action, read before dispatch | success with no request |
-| the method is `dialog`, which htmx ignores (htmx.js:516) | the method | success with no request |
+| the method is `dialog`, which htmx ignores (htmx.js:516) | the method | success with no request; `refused` if a listener changes the method before it is sent, because nobody was asked |
 | an extension or listener cancelled `htmx:config:request` | `detail.cancelled` is true on the hook's own `detail` object (htmx.js:1533-1538), or the event's `defaultPrevented` is, and `ctx.status` is still `"created"`. Both need checking, because `preventDefault()` doesn't set the first | `refused` |
 | dropped or discarded by the queue | `ctx.status` is still `"created"` one microtask after the whole queue has emptied. Under `queue all`, requests that will still be sent read `"created"` until their turn | `dropped` |
 | htmx's own request timeout | the abort reason is `"timeout"` (htmx.js:622, 684), and `ctx.status` isn't `"swapped"` | `timeout` |
@@ -731,7 +829,8 @@ The client takes the first row that applies to a request.
   still happened. A follow-up that fails or isn't allowed gives the warning `follow-up-failed`, with its code.
 - An event stream ends the wait when its headers arrive, because a chat reply may stream for minutes. By default
   hx-sse holds `htmx:finally:request`, and the queue, until the stream ends (hx-sse.js:20, 381-398; htmx.js:626). The
-  next step on that element waits for its queue and may time out.
+  next step on that element waits for its queue and may time out. A `multipart/mixed` or `multipart/parallel` answer
+  counts as a stream too, because hx-multipart keeps it open the same way.
 - A malformed `HX-Trigger` value that starts with `{` throws inside htmx before `htmx:finally:request`
   (htmx.js:628-637, 874-876). The step ends as `timeout`, and that queue stays occupied until a `replace` request
   takes it, or any other if the stuck one used `abort` (htmx.js:100). The entry in `requests` still shows the status
@@ -744,22 +843,27 @@ The client takes the first row that applies to a request.
   succeed, and the error MUST say so.
 - If only follow-ups are left, the step succeeds with the warning `follow-up-pending`, and they become late requests.
   Failing it would invite the agent to pay twice because a list was slow to refresh.
+- When a step fails, times out or is cancelled, the client MUST cancel its primary requests that haven't been sent, such
+  as one that still waits in a `delay`. If they went out later, `not-done` would become untrue. Follow-ups aren't
+  cancelled, and nor is anything when the step succeeds.
 - The client MUST NOT abort a request that has been sent, on timeout or on cancellation. Aborting wouldn't undo what
   the server has done, and it would leave the page showing something untrue.
 - When the caller's `signal` aborts, a call still in the queue never runs, a running call dispatches nothing more,
   even if a question about it is then approved, and a held request (§10.3) is dropped. The call ends as `aborted`,
-  with the steps already done.
+  with the steps already done. Once a call has ended, the client keeps no listener on the caller's `signal`.
 
 ### 9.6 Navigation
 
 A step navigates when a native link or form takes its default action, or when a linked response has `HX-Redirect` or
 `HX-Refresh` (htmx.js:654-661).
 
-- The client MUST resolve the call at once with `navigating` set to the URL. Queued calls then fail as `aborted`, so
-  they can't replace the navigation with another.
+- The client MUST resolve the call at once with `navigating` set to the URL, without its query string and fragment. When
+  the control, the link, the form or the request's owner is under a secret mark, it is the origin alone (§10.2). Queued
+  calls then fail as `aborted`, so they can't replace the navigation with another.
 - The document may come back from the back/forward cache with its promises alive. On a `pageshow` whose `persisted` is
   true, the client MUST empty its queue, abort pending questions, drop held requests, and settle every call that
-  hadn't ended as `aborted`. Requests already sent stay linked, as late ones (§9.1).
+  hadn't ended as `aborted`. It also forgets the page's own questions (§10.5), which could otherwise keep every call
+  `busy` for good. Requests already sent stay linked, as late ones (§9.1).
 - Later steps are not run. If there were any, the call is `ok: false`, with `stopped` naming the first step that
   didn't run and no `error`, because nothing failed.
 - A link to a fragment in the same document is not navigation, and nor is a form with `method="dialog"`, which closes
@@ -778,23 +882,52 @@ form owner is marked, so a button elsewhere on the page with a `form` attribute 
 
 - Naming a hidden control MUST give the same answer as naming one that doesn't exist. Otherwise the error would
   confirm it is there.
-- The text of a hidden region MUST NOT appear in any result.
+- A form whose default button is hidden is still listed, with an empty `do`, and submitting it fails as `unsupported`
+  (§8.5). The empty `do` is the only trace. Naming the button itself fails as `not-found`.
+- The text of a hidden region MUST NOT appear in any result. Nor may the path of a request that a hidden element makes.
+  A person and `allow` still get the path, as they get the words of its mark.
 - `hidden` is not access control. The element is in the page, another control may trigger its request, and the server
   MUST still authorize it.
 
 ### 10.2 secret
 
-A control is secret when it or an ancestor has `hx-handrail:secret`, when it is `type="password"`, or when its
-`autocomplete` includes `current-password`, `new-password`, `one-time-code` or a token starting with `cc-`.
+A control is secret when it, its form owner or an ancestor of either has `hx-handrail:secret`, when it is
+`type="password"`, or when its `autocomplete` includes `current-password`, `new-password`, `one-time-code` or a token
+starting with `cc-`.
 
 - Once an element has been secret it stays secret while it is in the document. A "show password" button changes the
   type to `text`. The client MUST therefore note secret fields when it loads and after each `htmx:after:process`, not
-  only when a tool is called. If a swap replaces the element, a field with the same `name` in the same form (by `id`,
-  else by action URL) is secret too.
+  only when a tool is called. It MUST also watch for changes to `type` and `autocomplete`, because a script can add a
+  password field without htmx and change it before the next call. If a swap replaces the element, a field with the same
+  `name` in the same form (by `id`, else by action URL) is secret too.
 - A secret's value MUST NOT appear in a result, an error, an event, a message, or what `allow` and the confirm handler
   receive. Where a value would be, the client gives `"[secret]"`, or `""` when the field is empty.
-- Text inside a secret region is left out of labels, rows, sections and messages.
-- An agent MAY set a secret field. It already knows the value it sends.
+- A secret toggle or select always shows `"[secret]"`, because `""` would say that it isn't ticked or that nothing is
+  chosen. A secret choice lists no
+  options, in an error (§8.2) as in a description, because they can hold the value.
+- A secret checkbox, radio group or select can't be set by an agent (§8.2), can't be checked for `filled` or `empty` (§8.7), and
+  never shows `invalid` (§5.6). Any difference there would tell an agent how it is set.
+- When the control or the request's owner is under a secret mark, the request's path shows as `[secret]`, because the
+  path can be the secret, as in `/codes/ABC-123`. The method still shows, and so does the origin when it is another
+  site's, in a description and in a question alike. The query string never shows.
+- In such a request, an entry (§10.3) that comes from no field, such as one from `hx-vals`, keeps its name, and its value
+  is `[secret]`. `allow` and the confirm handler get it like that too, so a person approves it without seeing it. An
+  agent isn't given entries at all.
+- In any other request, an entry is withheld when it has the name of a secret field, or when it comes from no field and
+  its value is a secret field's, because a script can copy one. One that the page itself wrote, in the address or in
+  `hx-vals`, is shown even if its value equals a secret's. Otherwise an agent could hide a total from the person by typing
+  the same number into a secret field.
+- When the words of a confirm stand under a secret mark, an agent gets the client's own sentence instead, in `confirm`
+  (§5.6) and in `waitingFor` (§7.1), because the page's words can hold the secret. `allow` and the person get the page's.
+- Text inside a secret region is left out of labels, rows, sections and messages. So is the text, and a naming attribute
+  such as `aria-label`, of an element whose form owner is secret or hidden, wherever it stands. A marked SVG `<title>`
+  doesn't name its SVG.
+- A body that a page script made text is shown as entries too. A JSON object gives one entry for each top-level key,
+  judged like a field of that name, and a nested value shows as JSON text, or as `[secret]` if it holds a secret field's
+  value. Any other text is one entry, `(body)`, which is `[secret]` as a whole if it holds a secret field's value, as it
+  is or as JSON writes it. Where htmx has cut the text up as form data, the client puts it together again.
+- A chosen option shows `[secret]` when it is secret, also when its value is empty.
+- An agent MAY set any other secret field. It already knows the value it sends.
 
 ### 10.3 confirm
 
@@ -803,27 +936,70 @@ action isn't blocked. In UI SDK a truthy `allow` answers for the person. handrai
 in advance isn't the person seeing this action. A page can opt in to letting its rule answer for agents the author runs
 (§10.4). Below, "approval" means either answer, unless the text names the person.
 
+The client predicts what a step will do (§9.2), but the prediction only makes the question better and earlier. What keeps
+an action in is a guard that judges the real event or request. **Judged** means that `allow` has permitted it, if one is
+set, and that its confirm has been answered, if it has one. The client MUST stop anything it sees a step cause that
+wasn't judged. What it can't see is listed under "What confirm doesn't cover".
+
 #### What has a confirm
 
 A **mark** is `hx-handrail:confirm`, and where it stands decides what it covers:
 
-- on a control, that control, the action it takes, and every primary request of a step that names it;
-- on a form, submitting it, the requests the form owns, and the requests its buttons own, but not those its fields
-  own. Validating a field as it is filled in doesn't ask "Send payment?";
+- on a control, that control and the action it takes. A submit button's counts also when the step names its form;
+- on a form, submitting it, the requests the form owns, and what its buttons and links do, but not the requests its fields
+  own. Validating a field as it is filled in doesn't ask "Send payment?". Anything in the form that is pressed is
+  one of its buttons, such as an element with `role="button"` or an `<a>` without `href`. A `<details>` in it counts as
+  one for the requests that opening it makes. **It doesn't cover an ordinary link**, such as "Cancel" (below);
 - on any other container, every request owned by an element inside it, and every native action of one except
-  `set`, `open` and `close`.
+  `set`, `open` and `close`. A container around only a form's submit button covers submitting by that button.
+
+An **ordinary link** only opens a page or a fragment when it is followed: the browser does it, or `hx-boost` with a plain
+`GET` of the link's own address. A boosted form isn't one. The client MUST treat a link in a marked form as covered when it
+can see that the link does more, and describe it so:
+
+- the link has an htmx request attribute, such as `hx-get`, on whatever event, or its boost has another method, adds
+  values (`hx-vals`, `hx-include`) or headers, or may do any of these by `hx-config`. Headers count only on the link
+  itself, in any spelling of `hx-headers` or in its own `hx-config` or boost value, because inherited ones are usually a
+  token that every request sends. The client reads these values as htmx does; one it can't read counts;
+- it has a `role` other than `link`, or a button or another control stands in it. This holds for `follow` as well as for a
+  press of that button, or one would be a way round the other;
+- it has an `onclick`, a `ping` or a `download`, or its address isn't `http(s)`;
+- a click on it triggers an htmx request of any owner, an `hx-ws:send` or `hx-on` code, also one around the link or with
+  `from:`.
+
+Some things show only in the act. A request that following an ordinary link makes, other than its own boost, is covered by
+the form's mark, so it is held and asked about. So is its boost, if a listener has changed the method, address or values. The
+browser MUST NOT follow the link while such a request is held: the step fails as `needs-person`. The exception is for the
+link that the step names. One that a page script clicks or follows is covered.
+
+**A mark that covers the control of a step covers every primary request that the step makes**, whoever owns it, and also
+one that a page script makes with `htmx.ajax()`. For a `set` only a mark on the field itself reaches that far. Any other
+covers what is owned inside it.
 
 From those:
 
+- When a control's description carries a `confirm` (§5.6), the request that using it makes MUST be asked about, whoever
+  owns that request.
 - A **linked request** has a confirm when a mark covers it, its owner or its submitter, or when htmx would ask for it
   because `ctx.confirm` isn't empty (htmx.js:401, 567). An empty `hx-confirm=""` asks nothing, as in htmx.
-- A **direct action** is one htmx won't hold: a native link, form, button or field, or an owner's `js:` code. It has a
-  confirm when a mark covers it. For a native `set`, `open` or `close`, only a mark on the control itself counts.
+- A **direct action** is one htmx won't hold: a native link, form, button or field, an owner's `js:` code, or an
+  `hx-ws:send` message. It has a confirm when a mark covers it. For a native `set`, `open` or `close`, only a mark on
+  the control itself counts. For `js:` code, an `hx-confirm` counts as well, although htmx runs the code without asking
+  it (htmx.js:518-522). It also counts where the browser may act as well as htmx ("Both ways" below), but not on a link or
+  form that htmx hasn't wired up.
 - The sentence is the nearest covering mark's: the control's or submitter's, then the owner's or form's, then a
   container's. The `hx-confirm` text follows if there is one and it differs. Where the mark is empty, or
-  `hx-confirm` is `js:` code, the client writes the sentence, such as `Press "Remove" for Sam Example?`.
+  `hx-confirm` is `js:` code, the client writes the sentence, such as `Press "Remove" for "Sam Example"?`.
+- In a radio group the mark on the chosen button comes first. If only another button has one, the client still asks, but
+  in its own words, because the mark's are about the other choice.
 - One approval covers one direct action or one request, once. The client MUST NOT reuse it for another, even one with
   the same sentence.
+- The client MUST judge every `hx-ws:send` message that a step sets off as it goes out (`htmx_ws_before_message_outgoing`):
+  from a sender that the step swapped in, on `load` or on an `HX-Trigger` event; a second message from the same sender;
+  one that a `delay` or a slow listener holds up; and one after the step ended. Only the approved message, or one from
+  an unmarked sender where no `allow` is set, goes. A field that sends as it changes is described with its container's
+  confirm, and `set` asks before writing it. A person's own message goes, also just after a step. Each event a sender
+  hears gives at most one message, the oldest first, because a message doesn't say which event it is for.
 
 #### The handler
 
@@ -846,20 +1022,43 @@ returns a promise of `true` or `false`.
 ```
 
 - `entries` is everything about to be sent: the body and the URL's query parameters, with each field's label, or
-  `null` where it has none. `setByAgent` marks a field this call changed. `request.origin` is present when it isn't
-  the page's own. `submitter`, `request` and `entries` are absent when there is none.
+  `null` where it has none. `request.origin` is present when it isn't the page's own. `submitter`, `request` and
+  `entries` are absent when there is none.
+- `setByAgent` marks a field that an agent has set, in this call or an earlier one. It lasts as long as the document, or
+  until a person's own input in that field or a reset of its form. Another field with the same name and form key, such as
+  one of another form without an `id` or action, keeps it, because the client can't tell the two apart. A reset counts as it happens, so a field set after it
+  keeps the mark, and one that a listener cancels doesn't count.
+- `value` is present when the question is about a `set` that is a direct action. It is what the agent asked to write, or
+  `"[secret]"`. For a choice it is the option that was found, worded like an entry, because an agent's `+50 %` can match
+  `-50%` (§6.2). Nothing is being sent, so no entry shows it. A question about a held request has no `value`.
+- **An unticked checkbox sends nothing, so it isn't among the entries, even if the agent has just unticked it.** Where
+  that matters and the checkbox makes no request of its own, authors SHOULD mark the checkbox itself. Its own question
+  then has the `value` `false`.
+- For a `<select>` or a radio button, an entry shows the chosen option's label, and its value as well when the two
+  differ. An option marked hidden lends no label, so its value shows alone. Each value that a field sends is matched to
+  that field once, so the second value of a multiple select keeps its label. Where the client can't tell which of two
+  fields with one name sent a value, it marks it `setByAgent` if an agent set either. A multiple select that an agent has emptied
+  sends nothing, but the client MUST add an entry for it, with the value `""`.
+- An entry gets its label only from a field that is sent. A disabled field, or another one that isn't sent, MUST NOT lend
+  its label to it.
+- In a question the client MUST quote a row's name as it quotes a label, and MUST remove characters that are invisible
+  or change the direction of text from every entry, label and row. Otherwise one text could pass for another.
+- A question about `js:` code MUST say that page code will run, and MUST NOT describe it as a `GET`.
 - The client MUST fix the sentence, controls and labels when the request is configured, and all of this when it asks
   about a direct action. If it read the page later, a morph could put another row's sentence on this row's request.
-- The handler MUST show all of it: the sentence, the control and submitter, a foreign origin, and every entry by its
-  label or else its name, with those the agent set marked. It MUST show them as text, never as HTML. "Send payment?"
-  means little without the amount the agent typed.
+- The handler MUST show all of it: the sentence, the control and submitter, the `value`, a foreign origin, and every
+  entry by its label or else its name, with those the agent set marked. It MUST show them as text, never as HTML. "Send
+  payment?" means little without the amount the agent typed.
 - Authors MUST put the confirm UI in an `hx-handrail:hidden` region, SHOULD make it modal, and SHOULD act only on
   clicks whose `isTrusted` is true. A `submit` event won't do, because it is trusted even when a script clicked the
-  button.
+  button. They SHOULD ignore a click that approves in the first 500 ms that the UI is open, because it can be the end of a
+  double-click meant for something else.
 - Anything other than `true` fails as `declined`. No answer within `confirmTimeout` aborts the handler's `signal` and
   fails as `needs-person`. A later answer is ignored.
 - After a person declines, the client MUST fail any step with the same control (by fingerprint), verb and value as
-  `declined`, without asking, until a trusted `pointerdown` or `keydown` happens on the page. Otherwise an agent
+  `declined`, without asking, until a trusted `pointerdown` or `keydown` happens on the page. One in the client's own
+  question doesn't count: it is the answer. Once the person has said no, the step's other questions, which wait their
+  turn, aren't asked either: the step fails as `declined`. Otherwise an agent
   could ask until the person gives in.
 - If no handler is set, a confirm that the rule hasn't answered fails as `needs-person`, any held request is dropped,
   and the error tells the agent to ask the person to use the named control themselves. When the confirm can be
@@ -867,7 +1066,8 @@ returns a promise of `true` or `false`.
   dispatches anything.
 - The client MUST NOT let `window.confirm` run for a linked request. It blocks the page, and a browser agent may be
   able to answer it (inference; not tested).
-- The client asks one question at a time.
+- The client asks one question at a time, and MUST open the next one no sooner than 500 ms after the last one ended.
+  Otherwise a double-click on one could answer both.
 
 #### Asking about an htmx request: hold the real one
 
@@ -889,11 +1089,12 @@ approves. A swap can change where the answer lands.
    the code is `aborted`. A newer request with `hx-sync` `replace` aborts a held one (htmx.js:100-104).
 5. In `htmx_before_request` the client MUST cancel any linked request that needed steps 2 and 3 and didn't get them,
    because another extension can hide a hook from this one (§4.2). The code is `refused`.
-6. In an `htmx:before:request` listener on `window`, the client MUST compare the method, action and body with those
-   approved, and cancel the request as `changed` if they differ. Extensions and page listeners can rewrite them after
+6. In an `htmx:before:request` listener on `window`, the client MUST compare the method, the address as `fetch` will resolve it, and the body
+   with those approved, and cancel the request as `changed` if they differ. Extensions and page listeners can rewrite them after
    the approval (htmx.js:586-588). It compares with a string saved at the approval, not with the body object, because
-   an extension can edit that in place. Code that runs after this listener is outside the guarantee. So is a `js:`
-   action changed after the client's hook.
+   an extension can edit that in place. The client MUST compare again as htmx calls `ctx.fetch`, because a listener that
+   stops the event keeps it from `window`. Code that replaces `ctx.fetch` after the client's hook is outside the
+   guarantee. So is a `js:` action changed after that hook.
 
 What this costs, and authors need to know:
 
@@ -912,7 +1113,8 @@ What this costs, and authors need to know:
 A linked request whose action is `js:` code can't be held, because htmx runs it before its confirm
 (htmx.js:518-522). Unless it was approved as below, the client MUST cancel it in `htmx_config_request` when it has a
 confirm that `allow` doesn't answer at once with a valid `'approve'` (`needs-person`), or when `allow` doesn't permit it
-without returning a promise (`refused`).
+without returning a promise (`refused`). An `allow` that always returns a promise therefore keeps agents from any `js:`
+action without a confirm, even when it answered `true` for the step.
 
 #### Asking before dispatch
 
@@ -921,28 +1123,66 @@ marked and no likely owner is the control itself or its form. The approval cover
 request that follows from it is held and asked about on its own.
 
 - After the answer the client MUST check, with nothing able to run between the check and the dispatch, that the
-  control is connected or its ref moves (§5.5), that its fingerprint and sentence are the same, that the submitter's
-  fingerprint, value, `formaction` and `formmethod` are the same, and that the form's entries are the same. Any
-  difference voids the approval, and the step fails as `changed`.
+  control is connected or its ref moves (§5.5), and that everything the person was shown is the same: the sentence, the
+  control with its row and section, the submitter, the `value`, the request and every entry. So must be what they weren't
+  shown: the fingerprints, the full URL, the submitter's value, `formaction` and `formmethod`, and the entries as they will
+  be sent. Any difference voids the approval, and the step fails as `changed`.
 - **Both ways.** A link or a submitter can go to the server natively although htmx also takes the event. So the client
   asks before dispatch as well when the owner's trigger has `once` or `passive`, or when its listener isn't on the
   link, the submitter or its form. A spent `once` listener is gone (htmx.js:771-773), a passive one can't stop the
   browser, and htmx decides whether to stop it from the element that has the listener (htmx.js:712-731). The person
   may then be asked twice. The other modifiers are safe, because htmx cancels the native action before it looks at
   filters, `changed`, `delay` or `throttle` (htmx.js:804-821).
-- **Backstop.** When the client expects to hold a request and hasn't asked before dispatch, it adds a bubble listener
-  on `window` just before the dispatch. If the link's click or the form's `submit` reaches it with its default not
-  prevented, it prevents it, drops any request being held, and the step fails as `needs-person`. A link to a fragment
-  in the same document is exempt, because htmx lets those through on purpose (htmx.js:729-731). A page listener that
-  stops propagation hides the event from this listener, so it is a second line of defence, not a guarantee.
+- **Backstop.** The client MUST guard every dispatch. When the step causes a native submit or follows a link natively,
+  the client lets it through only in two cases. Either it is the one that was judged and passed: the same form, submitter
+  or link, with the same method and URL, where an ordinary link that the step names needs no judging by its form's mark. Or
+  no `allow` is set and no confirm mark covers that form, submitter or link.
+  What `allow` alone has permitted MUST NOT let through one that a mark covers.
+  Otherwise the client prevents it, drops any request being held, and the step fails as `needs-person`. The `outcome` is
+  `not-done` unless something else was sent.
+- The client MUST also prevent a click that the step causes on another control, if a confirm mark covers that control and
+  the click wasn't judged.
+- A page script's `form.submit()` fires no `submit` event, and a listener that calls `stopImmediatePropagation()` can
+  hide a `submit` or a click. Where the browser has the Navigation API's `sourceElement`, the client MUST judge these in
+  the `navigate` event, by the same rule. It sees none that go to another tab or frame. Without that API it can't stop
+  them, so the guard is a second line of defence, not a guarantee.
+- After a confirm was answered, the client MUST compare a native form's entries again when the form is submitted, and,
+  with that API, once more as the browser leaves. A difference fails as `changed`. A submitter's name and value are among the entries, so a `form.submit()` that
+  leaves them out is a difference. When `allow` alone permitted the form,
+  only the method and URL count.
+- A link to a fragment in the same document is exempt, because htmx lets those through on purpose (htmx.js:729-731).
 
 #### What confirm doesn't cover
 
-- A page script that sends its own request, or calls `form.submit()`, in response to a `set`. For example, a native
-  `<select onchange="this.form.submit()">` in a marked form submits without asking. Authors MUST put the mark on that
-  field itself.
-- A request that isn't linked: the exceptions in §9.1, and an event that an `HX-Trigger` fires when an event stream
-  ends.
+An approval covers what the client can see a step do. **All of this happens without a question of its own**, with or
+without a mark:
+
+- **A page script that sends its own request,** with `fetch()` or any other API, in response to a step. It isn't linked,
+  held, waited for or put to `allow`, and it has no header.
+- **A page script that calls `form.submit()`, where the client can't stop it:** into another tab or frame, or in a
+  browser without the Navigation API's `sourceElement`. Elsewhere it is stopped, not asked about. A native
+  `<select onchange="this.form.submit()">` in a marked form therefore fails as `needs-person`, or submits without asking.
+  For a person to be asked, authors MUST put the mark on that field, and not on the form.
+- **What a page script does by those means, or with `location`, when an ordinary link in a marked form is followed.** The
+  client can't see the listener, so it doesn't ask before the click. Authors MUST put the mark on such a link itself, or
+  give it `role="button"`.
+- **A page script that navigates by setting `location`.** The result doesn't report it as `navigating` either.
+- **A request that isn't linked:** the exceptions in §9.1, and an event that an `HX-Trigger` fires when an event stream
+  ends. So a page script's own timer that runs out more than a second after the step ended escapes a mark.
+- **A request that a script makes an unmarked element send** after its own `await` or timer, outside a follow-up window.
+  It escapes `allow`, because rule 5 of §9.1 is only for elements with a confirm mark or an `hx-confirm`.
+
+And where there is a question, the answer covers less than it may seem:
+
+- The person isn't shown an unticked checkbox, or the value of an entry that is withheld as secret (§10.2).
+- An `hx-ws:send` message is asked about before dispatch. It can't be held, so what is sent isn't shown or compared.
+- What a `formdata` listener changes in a native form only as the browser leaves goes unseen without the Navigation API's
+  `sourceElement`, and on a page that isn't UTF-8.
+- What the page's own listeners did before the question has been done. `declined` doesn't undo it.
+- An extension or script that works around the client's checks, as steps 5 and 6 say, can still change a request.
+
+It also leaves alone, on purpose:
+
 - A request from a person, or from the page itself. For a request that isn't linked, the client's hooks MUST leave the
   confirm alone, so people keep the page's own, including any `htmx:confirm` listener the author wrote. For a linked
   request those listeners don't run, because the hook returns `false`.
@@ -990,7 +1230,8 @@ htmx.handrail.use({
 - Every check on an approval still applies: before dispatch, and in the comparison before sending (§10.3).
 - It MUST NOT override a remembered `declined` (§10.3). The person's answer stands.
 - A linked `js:` action not approved before dispatch needs an `'approve'` that isn't a promise, because it can't be
-  held.
+  held. One without a confirm needs a `true` or `'approve'` that isn't a promise, for the same reason. A page that has
+  `js:` actions for agents SHOULD use a rule that answers at once.
 - A result records who approved, as `approvedBy` (§11.1).
 
 ### 10.5 The order, in one sequence
@@ -1008,7 +1249,7 @@ For each step:
 8. **`htmx:handrail:before:step`**, which a listener can cancel.
 9. **Check again**, with nothing in between: no question pending, connected, same fingerprint, still reachable and
    enabled, approval still valid.
-10. **Dispatch.**
+10. **Dispatch,** with the guard on native actions (§10.3).
 11. **For each linked request**: the header (§12), then `allow`, then its confirm unless the rule answered it, all
     while it is held.
 12. **Wait** until the step is done (§9.3).
@@ -1021,7 +1262,11 @@ Calls are serialized:
   request, or the page's own `htmx:confirm` for an unlinked request, from that event until the request's
   `htmx:before:request`, `htmx:finally:request` or abort. Otherwise an agent could press the button that answers it.
 - A call that arrives then MUST fail at once as `busy`, because waiting could last minutes, and a handler that awaited
-  `act` would wait for itself. A call that is already running or queued fails as `busy` at the next step it reaches.
+  `act` would wait for itself. A call that is already running or queued fails as `busy` at the next step it reaches, and
+  a step that waits for a queue (7) fails as `busy` as soon as a question opens.
+- At most 20 calls wait in the queue. Another one MUST fail at once as `busy`.
+- When the steps of a call have used about 50 ms since the client last gave way, it MUST let a real task run before the
+  next step. A microtask isn't enough. Otherwise 50 steps could freeze the page for the person.
 - A page whose own confirm UI never calls `issueRequest` or `dropRequest` keeps agents out, so authors MUST always
   call one.
 - A person can use the page throughout, except that a held request delays or drops later ones on its queue (§10.3).
@@ -1045,7 +1290,7 @@ Calls are serialized:
 | Member | Value |
 |---|---|
 | `ok` | `true` only if every step succeeded |
-| `steps` | one entry per step that ran: `{ step, do, control, requests, approvedBy?, unchanged?, warnings? }`. `step` counts from 1. `control` is short: `ref`, `kind`, `label`, `row` and `section` only, as in §10.3 |
+| `steps` | one entry per step that was dispatched, even if it then failed, and per `expect` that held: `{ step, do, control, requests, approvedBy?, unchanged?, warnings? }`. `step` counts from 1. `control` is short: `ref`, `kind`, `label`, `row` and `section` only, as in §10.3 |
 | `error` | on failure: `{ step, code, message, outcome, … }` (§11.2) |
 | `stopped` | `{ step, reason: "navigating" }` when navigation left steps unrun |
 | `navigating` | the URL, when the document is being replaced |
@@ -1054,8 +1299,11 @@ Calls are serialized:
 | `messages` | live-region text that is new or changed (§7.1) |
 | `url` | the page's URL now |
 
-- Each entry in `requests` is `{ method, path, origin?, status?, result?, approvedBy?, followUp? }`. `status` is absent
-  when there was no response, `result` is the server's own message (§15.2), and `followUp` is `true` for a follow-up.
+- A step that failed before its dispatch has no entry in `steps`, and is named only in `error`. An error about the whole
+  call has no `step`.
+- Each entry in `requests` is `{ method, path, origin?, status?, result?, approvedBy?, followUp? }`. Only requests that
+  were sent are listed. `status` is absent when there was no response, `result` is the server's own message (§15.2), and
+  `followUp` is `true` for a follow-up.
 - `approvedBy` is `"person"` or `"rule"`, whichever answered a confirm: on the request, or on the step for a direct
   action. It is absent when nothing was asked.
 - `gone` entries are short too, and have no `ref`, because there is nothing left to name.
@@ -1065,7 +1313,7 @@ Each entry in `warnings` is `{ code, message }`. A warning never stops the steps
 
 | Warning | Meaning |
 |---|---|
-| `no-request` | the control looks as if it makes a request, but none was seen |
+| `no-request` | the control looks as if it makes a request, or its description shows one, but none was seen |
 | `follow-up-failed` | a later request failed, was declined or was refused; `message` gives its code |
 | `follow-up-pending` | the step's own requests ended, but a later one hadn't when the time ran out |
 | `streaming` | the answer is still arriving |
@@ -1085,22 +1333,22 @@ If a step made several primary requests and any of them succeeded, a failure's `
 
 | Code | When | `outcome` | What the agent should do |
 |---|---|---|---|
-| `bad-call` | the call doesn't match the schema or the rules in §6.1 and §8 | not-done | fix the call |
-| `busy` | a person, or an `allow`, is deciding about something else | not-done | wait for the answer, then try again |
+| `bad-call` | the call doesn't match the schema or the rules in §6.1, §7.3 and §8, or can't be read | not-done | fix the call |
+| `busy` | a person, or an `allow`, is deciding about something else, or 20 calls are already waiting | not-done | wait for the answer, then try again |
 | `not-found` | no control matches | not-done | use a near match's ref, or `query` |
 | `ambiguous` | several match | not-done | add `row` or `section`, or use a candidate's ref |
-| `gone` | the ref's control left the page, or the ref is from another page | not-done | look again |
+| `gone` | the ref's control left the page or is no longer shown, or the ref is from another page | not-done | look again |
 | `changed` | the control or the request isn't what the ref or the approval described | not-done | read the new description, then decide again |
 | `unreachable` | it is inert or behind a modal dialog | not-done | deal with the named dialog first |
 | `disabled` | it is disabled or read-only | not-done | look for what enables it |
 | `unsupported` | the verb doesn't apply | not-done | use a verb in `do` |
-| `invalid` | the value or the form fails validation | not-done | correct the `fields` |
+| `invalid` | the value or the form fails validation, or the `value` of a `set` is too long (§7.3) | not-done | correct the `fields` |
 | `rejected` | the browser changed the value written | not-done | use the field's format |
 | `refused` | `allow`, the page or another extension said no | not-done | stop, and tell the person |
-| `needs-person` | a person must act or approve, and hasn't | not-done | ask the person; look for no other way |
+| `needs-person` | a person must act or approve, and hasn't | not-done, unless another request of the step was sent (§10.3) | ask the person; look for no other way |
 | `declined` | the person said no, now or to the same step just before | not-done | stop |
 | `dropped` | htmx's queue discarded the request | not-done | try once more |
-| `http` | the server answered 400 or above | not-done for 4xx, unknown for 5xx | read `result`, `fields` and `messages` |
+| `http` | the server answered 400 or above | not-done for 4xx, unknown for 5xx | read `result`, `fields` and `messages`, where there are any |
 | `not-shown` | the server accepted it, but htmx couldn't show the answer | done | don't repeat it; look at the page |
 | `network` | the request failed without a response | unknown | check the page before repeating |
 | `timeout` | the step didn't finish in time | unknown; not-done if nothing was sent; done if every primary request got a status below 400 | check the page before repeating |
@@ -1109,8 +1357,11 @@ If a step made several primary requests and any of them succeeded, a failure's `
 
 - `invalid` and `http` errors carry `fields`: up to 20 of `{ ref, label, problem }` for the invalid fields in the form
   the step used (§5.6).
+- `ambiguous` errors carry `candidates` and `count`, and `not-found` errors carry `near` and `closed` (§6.2). When a
+  modal dialog is in the way, `unreachable` errors carry it as `dialog`, unless a hidden one is open (§5.2). Each
+  control in these members is short, as in §11.1.
 - `message` is one or two plain sentences for a model. It names the control and, where there is one, the next thing to
-  do.
+  do. For `http` it mentions fields and messages only when there are any.
 - Page text inside `message` MUST be quoted and cut at 120 characters, so it reads as content.
 - `outcome` describes the failed step's requests only. Earlier steps took effect, and page listeners may have run.
 
@@ -1276,20 +1527,23 @@ has no such point.
 
 ### 15.1 Reading the header
 
-- A server reads `HX-Handrail` up to the first `;`, trims it, and compares it with `agent`. Anything after a `;` is
-  reserved, and a server MUST ignore it.
+- A server reads `HX-Handrail` up to the first `;`, trims only spaces and tabs, and compares it with `agent`. The
+  comparison is case-sensitive. Anything after a `;` is reserved, and a server MUST ignore it.
+- A server MUST read repeated header lines as one comma-separated value, as HTTP defines, so `page` and `agent` on two
+  lines don't match. The answer then doesn't depend on a proxy that merges them.
 - **The header is a claim by the client. A server MUST NOT use it to authenticate or to grant anything.** Anyone can
   send it.
 - A server MUST NOT treat its absence as proof that a person acted. §12 lists requests that can't carry it, and other
   agents don't send it.
 - A server MUST apply the same authorization to a request with the header as to one without it. It MAY then be
   stricter: record it, limit its rate, or refuse it.
-- A response that differs because of the header MUST have `Vary: HX-Handrail`, so a cache can't serve one to the
-  other.
+- When a response differs because of the header, every variant MUST have `Vary: HX-Handrail`, the person's included.
+  Without it on both, a cache could serve one to the other.
 
 ### 15.2 Answering an agent
 
-A server MAY add `HX-Handrail-Result` to any response: a JSON object of at most 2048 bytes.
+A server MAY add `HX-Handrail-Result` to any response: a JSON object of at most 2048 bytes. The limit applies to the
+value as sent, after escaping.
 
 ```
 HX-Handrail-Result: {"message":"Saved. The project is now Atlas demo.","code":"saved"}
@@ -1297,8 +1551,8 @@ HX-Handrail-Result: {"message":"Saved. The project is now Atlas demo.","code":"s
 
 - `message` is a required string. `code` is an optional short string for the author's own use. A client ignores other
   members.
-- The value MUST be ASCII, with other characters as JSON `\u` escapes, because header values aren't reliably anything
-  else. It MUST NOT contain a line break.
+- The value MUST be printable ASCII, 0x20 to 0x7E, with other characters as JSON escapes such as `\u00e9`, because header
+  values aren't reliably anything else. It therefore can't contain a line break.
 - The client puts the object in the step's `requests[].result`. A value that isn't valid is ignored.
 - The server SHOULD send it only to say what the HTML doesn't already say to a person. It isn't a second channel for
   telling agents something different.
@@ -1315,8 +1569,13 @@ HX-Handrail-Result: {"message":"Ownership can only be transferred by a person.",
 Vary: HX-Handrail
 ```
 
-`HX-Reswap: none` is needed because htmx swaps error responses into the target by default. The default `noSwap` list
-has only 204 and 304 (htmx.js:203).
+- `HX-Reswap: none` is needed because htmx swaps error responses into the target by default. The default `noSwap` list
+  has only 204 and 304 (htmx.js:203).
+- A refusal SHOULD have no body. `HX-Reswap: none` stops only the main swap, and htmx still swaps in out-of-band and
+  partial content (htmx.js:1275-1277).
+- Authors MUST NOT put an `hx-status` attribute that matches 403 (`403`, `40x` or `4xx`) on a control the server may
+  refuse, or where the control inherits it. htmx applies it after the header, so a `swap` in it overrides
+  `HX-Reswap: none` (htmx.js:611-616, 2272-2287). With `swap:innerHTML` and no body, the target is emptied.
 
 ### 15.4 Rendering marks
 
@@ -1343,16 +1602,24 @@ has only 204 and 304 (htmx.js:203).
 - **Misleading names.** Someone who can create a link titled "Save" can make "Save" ambiguous, or the only exact
   match. The verb narrows this, results name what was acted on, and a confirm shows the real request.
 - **Approvals.** For an htmx request, the person approves what htmx is holding, not a description of it. Single use,
-  the hidden confirm UI and `busy` keep an agent from approving its own step through handrail. §10.3 lists what
-  confirm doesn't cover. An agent that can click in the browser by other means can still press the button. So can a
-  page script.
+  the hidden confirm UI and `busy` keep an agent from approving its own step through handrail. An agent that can click in
+  the browser by other means can still press the button. So can a page script.
+- **What approvals miss.** A mark isn't a barrier around an action. A page script that answers a step with its own
+  `fetch()`, a longer timer, or a `form.submit()` that the client can't see acts without a question (§10.3). Authors MUST
+  NOT rely on a mark for an action that such a script takes, and the server MUST authorize every request whatever the
+  page asked (§15.1).
+- **What `allow` misses.** It judges steps, linked requests and native actions. It isn't asked about what page scripts
+  send themselves, nor about a request that a script makes an unmarked element send after its own `await` or timer
+  (§9.1).
 - **Rule approval.** A page that turns on `ruleApproval` has handed its marked actions to its own rule, and an
   injected agent in that page gets whatever the rule approves. Authors SHOULD approve named paths, not everything
   else. `via` says how a call arrived, not whose idea it was: a page script that passes a browser agent's wishes into
-  `act` is `"page"`, so an author who uses `ruleApproval` MUST NOT build such a relay. Values that an earlier WebMCP
-  call set stay in the form unmarked, so a rule SHOULD check the entries it approves.
+  `act` is `"page"`, so an author who uses `ruleApproval` MUST NOT build such a relay. Values that an earlier call set,
+  through WebMCP or not, stay in the form. `setByAgent` shows them, but not who set them, and not a value that a page
+  script copied to another field. A rule SHOULD therefore check the entries it approves.
 - **Secrets.** Redaction covers what handrail returns. It can't cover a server that repeats a secret elsewhere in the
-  page, or an agent that reads the page another way.
+  page, or an agent that reads the page another way. An entry that is withheld as secret is withheld from the person too
+  (§10.2).
 - **Guarding handrail itself.** Any script on the page can call `htmx.handrail`. It could already click the buttons,
   so this adds no power, but a page with untrusted scripts isn't made safer by handrail.
 - **CSP.** The client needs only `script-src 'self'`. It makes no requests of its own.
@@ -1380,7 +1647,7 @@ A page works without changes to the extent that it follows ordinary good practic
 
 ## 19. Worked example
 
-All names and addresses are examples, and the exchange was written by hand, not recorded. The client isn't built.
+All names and addresses are examples, and the exchange was written by hand, not recorded.
 
 ### 19.1 The page
 
@@ -1495,7 +1762,8 @@ Content-Length: 0
 }
 ```
 
-If the person had declined, `ok` would be `false`, `gone` would be empty, and `error` would be:
+If the person had declined, `ok` would be `false`, the `requests` of step 3 and `gone` would be empty, and `error` would
+be:
 
 ```json
 {
@@ -1508,12 +1776,23 @@ If the person had declined, `ok` would be `false`, `gone` would be empty, and `e
 
 ## 20. Conformance fixtures (planned)
 
-No fixtures exist yet. The plan is `spec/conformance/`, with cases in JSON: an HTML page, scripted server responses, a
-call, and the expected result and requests. They need a real browser, because the rules depend on event order,
-visibility and modality. They will cover labels, rows and exact names; refs across swaps; each verb and refusal; every
-row of §9.4; late requests; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with
-`'approve'` from each kind of caller; `busy`; publication against a stand-in `document.modelContext`; and the header
-on every method.
+No fixtures exist yet. The client has browser tests of its own in [`client/test/`](../client/test), which only it can
+run. The plan is `spec/conformance/`, with cases in JSON: an HTML page, scripted server responses, a call, and the
+expected result and requests. They need a real browser, because the rules depend on event order, visibility and
+modality. They will cover labels, rows and exact names; refs across swaps; each verb and refusal; every row of §9.4;
+late requests; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with `'approve'` from
+each kind of caller; `busy`; publication against a stand-in `document.modelContext`; and the header on every method.
+
+The review of the first client found rules without a test. Whatever tests this document MUST include them:
+
+- a return from the back/forward cache drops a held late request (§9.6);
+- validation that fails after a `delay` (§9.4), and an owner noted when the request is configured (§9.1);
+- `close` and `toggle` on an element that has been removed (§9.1);
+- the WebMCP call's settings win when several calls could be the cause (§9.1);
+- a server result that isn't ASCII is ignored (§15.2), and so is a configured number that isn't finite (§4.4);
+- pressing doesn't move focus (§17);
+- refs on a page of 2,000 rows with three controls each, and a label that changes 10,000 times (§5.5);
+- sections on a page of 1,000 cards (§5.4).
 
 ## 21. Open issues
 
@@ -1530,7 +1809,8 @@ parts of the design:
 - how dropped and cancelled requests look (§9.4), and the merged header (§12);
 - which events are trusted, `eventPhase`, and when state changes show (§9.1);
 - telling a person's event from a script's by whether a microtask runs between two `window` listeners (§9.1). It held
-  for `submit` and `input` in every case tried, so §9.1 uses it for those two. It failed for `change`: when a script
+  for `submit` and `input` in every case tried, so §9.1 uses it for those two, and since 2026-12-14 for the others that
+  it names. It failed for `change`: when a script
   hides or disables a field that a person had edited, the browser fires a late `change` that looks like the person's,
   even if it carries a value a script wrote;
 - that a page returns from the back/forward cache with promises alive (§9.6);
@@ -1540,30 +1820,43 @@ parts of the design:
 **Still untested:**
 
 - Chrome, the origin trial, `waitForToolsUntil` (absent in flagged Edge), and a real browser agent;
-- any browser other than Edge;
-- `hx-disable` timing, multipart bodies, view transitions, and holds longer than 65 seconds;
+- any browser other than Edge and the Chromium build that Playwright installs;
+- view transitions, and holds longer than 65 seconds;
 - whether an extension that re-encodes bodies does so in `htmx:before:request`. The comparison in §10.3 would then fail
   every approved request it touches as `changed`;
-- a `<details>` that opens and closes in one dispatch. It has no `beforetoggle`, so §9.1 may miss its `toggle`;
-- the rules written after these tests: the linking and state-change rules in §9.1 (the microtask test was tried alone,
-  and only in Edge), the cancelled poll in §8.2, the row check in §10.3 and the `pageshow` rule in §9.6.
+- a `<details>` that opens and closes in one dispatch. It has no `beforetoggle`, so §9.1 may miss its `toggle`.
 
-Known limits: with several modal dialogs open, the page can't ask the browser which is on top; an `hx-ws:send` element
-gives no linked request, so there is no wait and no header; a field that listens only for `keyup` ignores `set`; until
-a `set`'s request is held, which `delay`, `throttle` or `js:` values put off, a poll can send the new value; an error
-inside a view transition is swallowed by htmx, so the step looks swapped (htmx.js:2316-2318); and an agent that
-changes the value each time can repeat a declined question. After a held `set` is put back, a trigger with `changed`
-ignores a person who then picks the value it had been set to; and a person's own request that was queued during a hold
-still sends the old value after the approved one. If a held request's control and target have both gone, htmx fires
-its `HX-Trigger` events on `document`, so a `from:body` listener misses them. Version 1 also leaves out, by the
-maintainer's decision, reading page text beyond rows, field problems and messages (§2), and loading infinite scroll
-(§5.1). A `<template hx type="handrail">` for results is deferred, because a response that holds only that template
-empties the swap target (htmx.js:1281, 1329-1340).
+The client has its own browser tests. Besides its rules of §5 to §12, they cover `hx-disable` timing, multipart bodies,
+the cancelled poll in §8.2, the `pageshow` rule in §9.6, and stopping `form.submit()` in the `navigate` event (§10.3).
+They passed in Edge and in Playwright's Chromium on 2026-12-14. Where the client still differs from this document, its
+README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
+
+Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with
+several modal dialogs open, a top one that can't be hit, such as one with `pointer-events: none`, can be mistaken for
+another; an `hx-ws:send` element gives no linked request, so there is no wait and no header, and its message can't be held:
+what it contains isn't shown or compared (§10.3); a person's `change` on a text field can be taken for a follow-up, and a person's key can send a step's waiting
+event, so either can be asked about as an agent's (§9.1); a person who opens a `<details>` or closes a `<dialog>` just
+after a step can be taken for it too; a field that listens only for `keyup` ignores `set`; until a
+`set`'s request is held, which `delay`, `throttle` or `js:` values put off, a poll can send the new value; an error inside
+a view transition is swallowed by htmx, so the step looks swapped (htmx.js:2316-2318); and an agent that changes the value
+each time can repeat a declined question. What approvals don't cover is listed in §10.3. After a held `set`
+is put back, a trigger with `changed` ignores a person who then picks the value it had been set to; and a person's own
+request that was queued during a hold still sends the old value after the approved one. If a held request's control and
+target have both gone, htmx fires its `HX-Trigger` events on `document`, so a `from:body` listener misses them. Version
+1 also leaves out, by the maintainer's decision, reading page text beyond rows, field problems and messages (§2), and
+loading infinite scroll (§5.1). A `<template hx type="handrail">` for results is deferred, because a response that
+holds only that template empties the swap target (htmx.js:1281, 1329-1340).
 
 ### 21.2 Still open
 
 1. **Remaining names.** The file, the npm package and the JavaScript API (§4.1), and `ruleApproval` and `'approve'`
    (§10.4), are proposals.
 2. **Strict refs.** A ref fails when its control's label changes (§5.5), so "Save" becoming "Save (2)" costs an agent
-   another call.
-3. **The numbers** (§4.4), once there is code to measure.
+   another call. So does a token in a row's form that changes on every render.
+3. **The numbers** (§4.4). There is code to measure now, and nobody has measured it.
+4. **Not now.** These came up in the reviews of 2026-12-13 and were left out. Don't build them without a decision:
+   - returning the text of a 422 response that isn't tied to its field through ARIA (§5.6);
+   - what to do when an agent sets a field that the person is typing in. Today the agent's value replaces theirs;
+   - limiting how often an agent can repeat a question that nobody answers. Only a `declined` is remembered (§10.3);
+   - a native form that is swapped into a marked form;
+   - five simplifications that the reviews proposed and that would touch approvals.
