@@ -13,7 +13,7 @@ Don't `defer` either one. The script has no dependencies and runs under `script-
 ## What is built
 
 Level 1 of the spec: reading the page (§5 to §7) and acting on it (§8 to §12). Level 2: publishing the three page tools
-to WebMCP (§13), and named tools (§14), which are on a branch, under review.
+to WebMCP (§13), and named tools (§14).
 
 | Member of `htmx.handrail` | What it does |
 |---|---|

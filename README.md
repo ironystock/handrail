@@ -17,7 +17,7 @@ contract ([ADR 0001](docs/adr/0001-concept.md)). It is planned as a project on [
   a person to approve what the page marks. Go helpers for servers, and an example page.
 - **Built, on `main`:** publishing the tools to a browser's agent through WebMCP. It has run only against a stand-in
   and in browsers with a WebMCP flag switched on, which is not browser support.
-- **In progress, on a branch:** named tools, which give one action its own name and input schema.
+- **Built, on `main`:** named tools, which give one action its own name and input schema. Same testing as publishing.
 
 The spec is a working draft, and building and reviewing the code still corrects it. The client's browser tests have run in
 Microsoft Edge and in Playwright's Chromium only ([details](client/README.md#build-and-test)). The names `htmx.handrail`,
