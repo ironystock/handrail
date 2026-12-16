@@ -127,7 +127,9 @@ A mark is not a wall around an action. These go ahead without a question of thei
   `sourceElement`. Elsewhere handrail stops it if the form is marked or you have set `allow`;
 - a page script that makes a marked element send its request by a timer, more than a second after the step ended;
 - for an element without a mark or `hx-confirm`, a request that a script makes it send after an `await` or a timer. Your
-  `allow` isn't asked about it either.
+  `allow` isn't asked about it either;
+- a form that polls itself, such as an autosave on `every 1s`. It can send a value that an agent set before a delayed
+  question about that value opens.
 
 Some htmx extensions and page structures get round the marks:
 

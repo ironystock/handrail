@@ -80,6 +80,24 @@ function htmxRequest(owner, submitter) {
   return makeRequest(owner, true, method, action);
 }
 
+/**
+ * The method of owner's request as htmx makes it, after its boost and hx-config, or null for code, a value that doesn't
+ * parse, or an element with no request of its own, such as one with only hx-on (§14.5).
+ */
+function methodOf(owner, submitter) {
+  const { method, action } = api.determineMethodAndAction(owner, { submitter });
+  if (isScript(action) || (action == null && !owner._htmx?.boosted)) return null;
+  try {
+    const ctx = { request: { method } };
+    if (owner._htmx?.boosted) api.HCON.merge(owner._htmx.boosted, ctx);
+    const config = api.attributeValue(owner, 'hx-config');
+    if (config) api.HCON.merge(config, ctx.request);
+    return typeof ctx.request.method === 'string' ? ctx.request.method.toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Submitting form with this submitter, or with none. */
 function submitRequest(form, submitter) {
   if (listensFor(form, isSubmit)) return htmxRequest(form, submitter);
