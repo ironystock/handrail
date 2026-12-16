@@ -17,7 +17,7 @@ maintainer's request, with these docs as its first commit. Everything pushed to 
 [`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is approved as a
 working draft to build from. The skeleton, the MIT [`LICENSE`](LICENSE) and the bridge (snapshot, query, act, approvals)
 are built and merged to `main` (PR #1, 2026-12-14), and so are WebMCP publishing (PR #2) and named tools (PR #3,
-2026-12-15). Version 0.1.0, the first release, is prepared and not yet tagged; nothing is on npm.
+2026-12-15). Version 0.1.0, the first release, is tagged `v0.1.0` (2026-12-15); nothing is on npm.
 Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---
