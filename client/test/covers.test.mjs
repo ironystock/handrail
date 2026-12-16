@@ -240,7 +240,14 @@ test('§10.3 … but covers one that acts as a button, sends something or can ru
     ['boosted, with headers of its own in another spelling', boosted('hx-headers:append=\'{"X-Delete": "1"}\'')],
     ['boosted, with headers in its config', boosted('hx-config=\'{"headers": {"X-Delete": "1"}}\'')],
     ['boosted, with an escaped key in its config', boosted('hx-config=\'{"\\u006dethod": "POST"}\'')],
-    ['boosted, with an escaped key in its boost', '<a href="/next" hx-boost=\'{"\\u0072equest": {"headers": {"X-Delete": "1"}}}\' hx-swap="none">Go</a>']
+    ['boosted, with an escaped key in its boost', '<a href="/next" hx-boost=\'{"\\u0072equest": {"headers": {"X-Delete": "1"}}}\' hx-swap="none">Go</a>'],
+    // Where the answer goes, and how, is part of what it does: a delete swap removes what it targets.
+    ['boosted, with a delete swap and a target', '<a href="/next" hx-boost="true" hx-swap="delete" hx-target="#x">Go</a>'],
+    ['boosted, with a target', boosted('hx-target="#x"').replace(' hx-swap="none"', '')],
+    ['boosted, with a swap from around it', `<div hx-swap:inherited="delete">${boosted('').replace(' hx-swap="none"', '')}</div>`],
+    ['boosted, with a target in its swap', boosted('').replace('"none"', '"innerHTML target:#x"')],
+    ['boosted, with a target in its swap as JSON', boosted('').replace('hx-swap="none"', 'hx-swap=\'innerHTML {"target": "#x"}\'')],
+    ['boosted, with a swap in its boost', '<a href="/next" hx-boost="swap:delete target:#x">Go</a>']
   ];
   for (const [name, inner, script, step, more] of cases) {
     const [described, code, asked, lines] = await refuseAll(t, inForm(inner, more), script, step);
