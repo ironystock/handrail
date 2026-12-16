@@ -22,11 +22,30 @@ function onlyOpens(control) {
   const boosted = el._htmx?.boosted;
   const isOwn = name => writtenOn(el, name).some(({ at }) => at === el);
   if (boosted && (htmxRequest(el)?.method !== 'GET' || api.attributeValue(el, 'hx-vals') || api.attributeValue(el, 'hx-include')
-    || changesRequest(boosted, isOwn('hx-boost')) || writtenOn(el, 'hx-config').some(({ value, at }) => changesRequest(value, at === el)))) return false;
+    || changesRequest(boosted, isOwn('hx-boost')) || writtenOn(el, 'hx-config').some(({ value, at }) => changesRequest(value, at === el))
+    || !swapsAsAPage(el, boosted))) return false;
   // What htmx does on the click, wherever it listens: requests, messages and hx-on code. Only one boost may be among it.
   const heard = hearersOf([['click', el]], page.far).flatMap(at =>
     (at._htmx.triggerSpecs ?? []).filter(spec => hears(spec, at, 'click', el)));
   return heard.length === 0 || (Boolean(boosted) && heard.length === 1 && requestSpecs(el).includes(heard[0]));
+}
+
+/**
+ * A boosted link's answer goes where opening a page puts it, or nowhere: there is no hx-target, and the swap is htmx's
+ * default or none, by hx-swap and by the boost's own value. A delete swap, or another target, does more than open a page.
+ */
+function swapsAsAPage(el, boosted) {
+  const { defaultSwap } = window.htmx.config;
+  let style = defaultSwap;
+  let rest = (api.attributeValue(el, 'hx-swap') ?? '').trim();
+  if (rest && !/^\S*:/.test(rest)) [, style, rest] = rest.match(/^(\S+)\s*(.*)$/); // as htmx reads it (htmx.js:1142-1150)
+  try {
+    const [swap, config] = [rest, boosted].map(text => api.HCON.parse(text));
+    return [defaultSwap, 'none'].includes(style) && !api.attributeValue(el, 'hx-target')
+      && !(isObject(swap) && 'target' in swap) && !(isObject(config) && ('swap' in config || 'target' in config));
+  } catch {
+    return false; // one that can't be read counts
+  }
 }
 
 /** Every value of an htmx attribute that reaches el, with the element it is written on: [{ value, at }]. */

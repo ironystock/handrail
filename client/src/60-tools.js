@@ -48,6 +48,13 @@ function snapshot() {
   return out;
 }
 
+/** §7.1 as a tool, through WebMCP or call: its schema takes nothing, so other input is bad-call (§7.3). */
+function snapshotTool(given) {
+  const input = given === undefined ? {} : copyOf(given);
+  const isEmpty = isObject(input) && Object.values(input).every(value => value === undefined);
+  return isEmpty ? snapshot() : { controls: [], more: 0, ...fail('bad-call', 'handrail_snapshot takes no input.') };
+}
+
 /** What is wrong with a query's input, or null. Nothing else checks it against the schema (§7.3). */
 function queryProblem(input) {
   if (!isObject(input)) return 'The input must be an object.';

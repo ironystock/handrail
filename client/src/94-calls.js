@@ -64,17 +64,18 @@ function stepProblem(step) {
 /**
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1). A call from WebMCP brings the rule it
- * was published with, and both must permit (§10.4); neither may answer a confirm. `tool` is the name of the named tool
- * whose steps these are (95-invoke.js), which makes each `set` match options by value.
+ * was published with, and both must permit (§10.4); neither may answer a confirm. `named` is { name, missing } for a call
+ * of a named tool (95-invoke.js): `given` is then its input, and its steps are worked out when it begins. Its name makes
+ * each `set` match options by value.
  */
-function startCall(given, options, via, published = null, tool = null) {
+function startCall(given, options, via, published = null, named = null) {
   const rules = via === 'webmcp' ? { ...settings, allow: bothRules(settings.allow, published), ruleApproval: false } : { ...settings };
-  const call = { via, tool, rules, results: [], forms: [], setFields: makeFieldSet(),
+  const call = { via, tool: named?.name ?? null, rules, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
     const input = copyOf(given);
-    const problem = shapeProblem(input);
+    const problem = named ? inputProblem(input) : shapeProblem(input);
     if (problem) return refuse(fail(problem.code ?? 'bad-call', problem.text).error, problem.step);
     let signal = null;
     try {
@@ -86,7 +87,8 @@ function startCall(given, options, via, published = null, tool = null) {
     if (signal?.aborted) return refuse(abortedError());
     if (isAsking()) return refuse(busy());
     if (waitingCalls.length >= WAITING_MAX) return refuse(fail('busy', 'Too many calls are waiting. Wait for one to end, then try again.').error);
-    call.steps = input.steps;
+    if (named) call.named = { ...named, input };
+    else call.steps = input.steps;
     // Once the call has ended, the caller's signal keeps nothing of it. A signal can be given to many calls.
     const stop = () => abortCall(call);
     signal?.addEventListener('abort', stop, { once: true });
@@ -143,8 +145,11 @@ async function runNext() {
   runningCall = call;
   let result;
   try {
-    call.before = look();
-    result = resultOf(call, await runSteps(call));
+    result = call.named ? beginNamed(call) : null; // a named tool's steps, from the page as it is now
+    if (!result) {
+      call.before = look();
+      result = resultOf(call, await runSteps(call));
+    }
   } catch (error) {
     report(error);
     result = { ok: false, steps: call.results, error: fail('refused', 'handrail failed. Tell the person.', { outcome: 'unknown' }).error,
@@ -152,7 +157,7 @@ async function runNext() {
   }
   runningCall = null;
   call.before = null; // late requests still refer to the call
-  announceAct(call, result);
+  if (call.steps) announceAct(call, result); // not for a named call that never began
   call.settle(result);
   runNext();
 }

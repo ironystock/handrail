@@ -25,7 +25,7 @@ test('§13.3 execute always resolves: bad input, no input, a rule that throws, a
     Object.defineProperty(document, 'title', { get() { throw new Error('inside broke'); } });
     return [odd, broken, await execute('handrail_snapshot')({}, null)].map(({ ok, error }) => [ok, error.code, error.outcome]);
   });
-  assert.deepEqual(inside, [[false, 'bad-call', 'not-done'], [false, 'refused', 'unknown'], [false, 'refused', 'not-done']]);
+  assert.deepEqual(inside, [[false, 'bad-call', 'not-done'], [false, 'bad-call', 'not-done'], [false, 'refused', 'not-done']]);
   assert.deepEqual(await settled(page), []);
 });
 

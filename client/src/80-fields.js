@@ -102,8 +102,10 @@ function planChoice(control, value, byValue) {
   for (const given of [value].flat()) {
     const words = textForm(given);
     const byLabel = byValue ? [] : options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
-    const found = byLabel.length ? byLabel
-      : options.filter((option, i) => byValue ? option.value === given : sameForm(forms[i][1], words));
+    // A disabled option matches a value only when no enabled one does. Labels are judged as they were.
+    const byOwn = options.filter((option, i) => byValue ? option.value === given : sameForm(forms[i][1], words));
+    const enabled = byOwn.filter(option => !option.disabled);
+    const found = byLabel.length ? byLabel : enabled.length ? enabled : byOwn;
     if (found.length !== 1) {
       const count = found.length ? `${found.length} options of` : 'No option of';
       return fail('invalid', `${count} ${nameOf(control)} ${found.length ? 'match' : 'matches'} that value.`, describeOptions(control, null));

@@ -38,7 +38,9 @@ function namedTools(page = readPage()) {
 
 /** One element's tool, or null. A hidden or unseen one is as if it weren't there, so nothing is said about it. */
 function toolUse(el, page, byEl) {
-  if (isHidden(el) || !isShown(el)) return null;
+  if (!(el instanceof HTMLElement) || isHidden(el) || !isShown(el)) return null; // not a control, as in <math> (§5.1)
+  // A secret one could have its secret in its name or description (§10.2).
+  if (isSecret(el)) return warnOnce(el, 'a tool isn\'t published: it is secret.');
   const name = markValue(el, 'tool') ?? '';
   // Only the name the author gave and a fixed reason, never page text (§10.1, §10.2).
   const who = isUnreadable(el) ? 'a tool' : `the tool ${quote(name)}`;
@@ -51,24 +53,36 @@ function toolUse(el, page, byEl) {
   }
   const description = clean(markValue(el, 'description')) || namingAttribute(el, 'aria-description');
   if (!description) return warnOnce(el, `${who} isn't published: it has no hx-handrail:description or aria-description.`);
+  // Under [hx-ignore], htmx never sends it, and before htmx starts it isn't there yet. A form without one is the browser's.
+  if (domOf(el).matches(requestSelector()) && !isLive(el)) return null;
   const control = byEl.get(el);
   const verb = isForm ? 'submit' : control?.verbs.find(one => one === 'press' || one === 'follow');
   if (!verb) return warnOnce(el, `${who} isn't published: an agent can't press it.`);
   const button = isForm ? page.defaultButton(el) : null;
   if (button && (isHidden(button) || !isShown(button))) return null;
   const fields = isForm ? fieldsOf(control, byEl) : [];
-  if (!fields) return warnOnce(el, `${who} isn't published: it requires a field that an agent can't fill.`);
-  if (fields.some(field => !field.schema)) return warnOnce(el, `${who} isn't published: fields that share a name must all be checkboxes.`);
+  if (!Array.isArray(fields)) return fields ? warnOnce(el, `${who} isn't published: ${fields}`) : null;
   const { row } = control;
   if (row && fields.some(field => field.name === 'row')) return warnOnce(el, `${who} isn't published: it is in a row and has a field named row.`);
   const required = [...(row ? ['row'] : []), ...fields.filter(field => field.required).map(field => field.name)];
   // Built from entries, never by assignment, because a field may be called __proto__.
   const properties = Object.fromEntries([...(row ? [['row', ROW_PROPERTY]] : []), ...fields.map(field => [field.name, field.schema])]);
   const inputSchema = { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
-  const method = control.request?.method;
-  const asks = confirmOf(control) !== null;
-  const annotations = { readOnlyHint: method === 'GET' && !asks, untrustedContentHint: true, consequentialHint: method === 'DELETE' || asks };
+  const annotations = hintsOf({ do: verb, control, submitter: button && { el: button } });
   return { name, title: control.label, description, inputSchema, annotations, uses: [{ control, verb, fields }] };
+}
+
+/**
+ * §14.5, from every request that using the tool can make, as predict() sees them: its owners, ancestors and `from:`
+ * listeners included. Only requests that are all GET read; code, a message or a confirm don't.
+ */
+function hintsOf(step) {
+  const seen = predict(step);
+  const submitter = stepSubmitter(step);
+  const methods = [...seen.owners.map(({ owner }) => methodOf(owner, submitter)), ...(seen.native ? [seen.native.method] : [])];
+  const asks = seen.cover !== null;
+  const reads = methods.length > 0 && methods.every(method => method === 'GET') && seen.senders.length === 0;
+  return { readOnlyHint: reads && !asks, untrustedContentHint: true, consequentialHint: asks || methods.includes('DELETE') };
 }
 
 /** Elements with one name are one tool only when each is in a row and they agree (§14.3). */
@@ -85,36 +99,65 @@ function joinUses(name, uses) {
   return tool;
 }
 
+const CANT_FILL = 'it requires a field that an agent can\'t fill.';
+
+/** Nothing may be said about it, not even that it is there (§10.1, §10.2). */
+const isPrivateField = el => isUnreadable(el) || isSecret(el);
+
 /**
- * A form's fields that an agent may fill: [{ name, controls, schema, required }], or null when a required one can't be.
- * Fields with a `form` attribute count wherever they stand. A disabled or read-only field is left out: it isn't sent, or
- * can't be changed, and the browser doesn't validate it.
+ * A form's fields that an agent may fill: [{ name, controls, schema, required }]. Or, when a required one can't be, why
+ * not, which is '' when the reason may not be told. A field that the browser neither checks nor changes, being disabled or
+ * read-only, is left out, and so is one that `set` refuses (aria-disabled, aria-readonly). Fields with a `form` attribute
+ * count wherever they stand.
  */
 function fieldsOf(form, byEl) {
   const byName = new Map();
+  const blocking = [];
   for (const el of domOf(form.el).elements) {
+    if (!isField(el) || !el.willValidate) continue;
     const name = domOf(el).getAttribute('name');
-    if (!name || !isField(el) || el.type === 'hidden') continue;
     const control = byEl.get(el); // none when it is hidden or not rendered
-    const isFixed = isDisabled(el) || isReadOnly(el, kindOf(el));
-    if (!control || control.kind === 'file' || control.secret || isFixed) {
-      if (el.required && !isFixed) return null;
+    if (!control || control.kind === 'file' || control.secret || isInert(el)) {
+      if (el.required) blocking.push(el);
       continue;
     }
+    if (!name || isDisabled(el) || isReadOnly(el, control.kind)) continue;
     if (!byName.has(name)) byName.set(name, new Set());
     byName.get(name).add(control);
   }
-  return [...byName].map(([name, set]) => {
+  // A radio button that can't be chosen is no matter while another of its group can, though the group is still required.
+  const inGroup = el => isRadio(el) && byName.has(domOf(el).getAttribute('name'));
+  const blocked = blocking.filter(el => !inGroup(el));
+  if (blocked.length) return blocked.every(isPrivateField) ? '' : CANT_FILL;
+  const fields = [];
+  for (const [name, set] of byName) {
     const controls = [...set];
-    return { name, controls, schema: propertyOf(controls), required: controls.some(({ els }) => els.some(el => el.required)) };
-  });
+    const problem = groupProblem(controls);
+    if (problem) return problem;
+    const schema = propertyOf(controls);
+    const required = blocking.some(el => domOf(el).getAttribute('name') === name) || controls.some(({ els }) => els.some(el => el.required));
+    // Nothing to choose: its options are disabled, hidden or secret.
+    if ((schema.items ?? schema).enum?.length === 0) {
+      if (required) return '';
+      continue;
+    }
+    fields.push({ name, controls, schema, required });
+  }
+  return fields;
 }
 
-/** §14.2. null for fields that share a name and aren't all checkboxes. */
+/** Why fields that share a name can't be one property, or null. One value would tick every box that has it (§14.2). */
+function groupProblem(controls) {
+  if (controls.length < 2) return null;
+  if (!controls.every(one => one.kind === 'toggle')) return 'fields that share a name must all be checkboxes.';
+  const values = new Set(controls.map(one => one.el.value));
+  return values.size < controls.length ? 'checkboxes that share a name must each have a value of their own.' : null;
+}
+
+/** §14.2. A group's description is its fieldset's or radiogroup's, never one button's. */
 function propertyOf(controls) {
   const [{ el, kind, label }] = controls;
   const isGroup = controls.length > 1;
-  if (isGroup && !controls.every(one => one.kind === 'toggle')) return null;
   let schema;
   if (isGroup) schema = { type: 'array', items: choiceSchema(controls.map(one => ({ value: one.el.value, label: one.label }))) };
   else if (kind === 'toggle') schema = { type: 'boolean' };
@@ -123,9 +166,8 @@ function propertyOf(controls) {
     schema = !isRadio(el) && el.multiple ? { type: 'array', items: one } : one;
   } else if (el.type === 'number' || el.type === 'range') schema = { type: 'number', ...limitsOf(el) };
   else schema = { type: 'string', ...(el.maxLength >= 0 ? { maxLength: el.maxLength } : {}) };
-  const box = isGroup ? groupBox(controls.map(one => one.el)) : null;
-  const named = isGroup ? box : el;
-  const description = clean(`${isGroup ? box && regionLabel(box) : label ?? ''} ${named ? namingAttribute(named, 'aria-description') : ''}`);
+  const box = isGroup ? groupBox(controls.map(one => one.el)) : isRadio(el) ? groupBox(controls[0].els) : el;
+  const description = clean(`${isGroup ? (box && regionLabel(box)) || '' : label ?? ''} ${box ? namingAttribute(box, 'aria-description') : ''}`);
   return description ? { ...schema, description } : schema;
 }
 
@@ -137,11 +179,12 @@ function choiceSchema(options) {
   return { type: 'string', enum: [...titles.keys()], ...(anyOf.length ? { anyOf } : {}) };
 }
 
+/** minimum and maximum, from attributes that are numbers. */
 function limitsOf(el) {
   const limits = {};
   for (const [name, key] of [['min', 'minimum'], ['max', 'maximum']]) {
-    const number = parseFloat(el.getAttribute(name) ?? (el.type === 'range' ? { min: '0', max: '100' }[name] : ''));
-    if (Number.isFinite(number)) limits[key] = number;
+    const raw = el.getAttribute(name) ?? (el.type === 'range' ? { min: '0', max: '100' }[name] : '');
+    if (raw.trim() !== '' && Number.isFinite(Number(raw))) limits[key] = Number(raw);
   }
   return limits;
 }

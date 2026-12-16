@@ -52,6 +52,7 @@ test('§14.1 to §14.3 what isn\'t published, with one warning each that holds n
     <button hx-post="/b" hx-handrail:tool="nodesc">B</button><div hx-get="/l" hx-trigger="load" ${tool('loads')}></div>
     <form hx-post="/c" ${tool('needs_secret')}><label>SECRETWORD <input type="password" name="p" required></label><button>C</button></form>
     <form hx-post="/d" ${tool('needs_hidden')}><label hx-handrail:hidden>HIDDENWORD <input name="h" required></label><button>D</button></form>
+    <form hx-post="/d2" ${tool('needs_file')}><label>File <input type="file" name="f" required></label><button>D2</button></form>
     <div hx-handrail:hidden><button hx-post="/e" ${tool('in_hidden')}>E</button></div><button hx-post="/f" hidden ${tool('unseen')}>F</button>
     <form hx-post="/g" ${tool('hidden_submit')}><button hx-handrail:hidden>G</button></form>
     <button hx-post="/h1" ${tool('twice')}>H1</button><button hx-post="/h2" ${tool('twice')}>H2</button>
@@ -65,11 +66,10 @@ test('§14.1 to §14.3 what isn\'t published, with one warning each that holds n
     'isn\'t published: a name has 1 to 128 of A-Z a-z 0-9 _ - . and doesn\'t start with handrail_.',
     'isn\'t published: it has no hx-handrail:description or aria-description.',
     'isn\'t published: an agent can\'t press it.',
-    'isn\'t published: it requires a field that an agent can\'t fill.',
-    'isn\'t published: it requires a field that an agent can\'t fill.',
+    'isn\'t published: it requires a field that an agent can\'t fill.', // the file; a hidden or secret field goes unsaid
     'isn\'t published: it is in a row and has a field named row.',
     'isn\'t published: fields that share a name must all be checkboxes.',
-    'isn\'t published: it has no hx-handrail:description or aria-description.',
+    'isn\'t published: it is secret.',
     'isn\'t published: elements that share a name must each be in a row, with the same description and fields.'
   ]);
   assert.ok(!/SECRET|HIDDEN/.test(warned.join(' ')), warned.join('\n'));

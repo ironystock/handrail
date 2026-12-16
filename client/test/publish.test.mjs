@@ -77,3 +77,61 @@ test('§13.2 a taken name rejects, naming the tool, and leaves none of ours', as
   assert.deepEqual(await page.evaluate(async () => (await standIn.waited[0]).map(({ status }) => status)), ['fulfilled', 'rejected', 'fulfilled']);
   assertOk(await act(page, press('Go')));
 });
+
+const TOOL = '<button hx-post="/x" hx-handrail:tool="go" hx-handrail:description="Go.">Go</button>';
+
+test('§13.1, §13.2 publish resolves once the named tools are registered too, and a failed one registers none of them', async t => {
+  let page = await openPublishing(t, TOOL, { hold: true });
+  await page.evaluate(() => {
+    window.done = false;
+    window.first = htmx.handrail.publish({ allow: () => true, page: false }).then(given => { window.done = true; return given; });
+  });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(await page.evaluate(() => window.done), false, 'named: true and page: false still waits');
+  await page.evaluate(() => window.standIn.release());
+  assert.deepEqual([(await page.evaluate(() => window.first)).tools, (await listed(page)).map(({ name }) => name)], [[], ['go']]);
+  page = await openPublishing(t, TOOL, { taken: ['handrail_query'] });
+  assert.match(await publish(page), /^Error: .*handrail_query/);
+  assert.deepEqual([await registered(page), (await listed(page)).map(({ name }) => name)], [3, ['handrail_query']], 'go was never registered');
+});
+
+test('§13.1 whatever throws in publish withdraws all of it, so the next publish can begin', async t => {
+  const page = await openPublishing(t, TOOL, { wait: true });
+  await page.evaluate(() => {
+    const context = document.modelContext;
+    const wait = context.waitForToolsUntil;
+    let isBroken = true;
+    Object.defineProperty(context, 'waitForToolsUntil', { configurable: true, get() {
+      if (!isBroken) return wait;
+      isBroken = false;
+      throw new Error('broke once');
+    } });
+  });
+  assert.equal(await publish(page), 'Error: broke once');
+  assert.deepEqual(await listed(page), []);
+  assert.deepEqual((await publish(page)).tools, NAMES);
+  await page.waitForFunction(() => window.standIn.tools.has('go'));
+});
+
+test('§10.4 each rule of a call through WebMCP gets options of its own: the page\'s can\'t hand the other a signal', async t => {
+  const page = await openPublishing(t, TOOL);
+  await page.evaluate(() => {
+    window.told = [];
+    htmx.handrail.use({ allow: (about, options) => new Promise(resolve => {
+      options.signal = { aborted: false };
+      window.permit = () => resolve(true);
+    }) });
+  });
+  await publish(page, 'told.push(signal instanceof AbortSignal); return true;');
+  await page.waitForFunction(() => window.standIn.tools.has('go'));
+  const code = await page.evaluate(async () => {
+    const stopper = new AbortController();
+    const pending = document.modelContext.executeTool('go', {}, { signal: stopper.signal }).then(JSON.parse);
+    await new Promise(resolve => { const wait = () => (window.permit ? resolve() : setTimeout(wait, 5)); wait(); });
+    stopper.abort();
+    window.permit();
+    const { ok, error } = await pending;
+    return ok ? 'ok' : `${error.code}/${error.outcome}`;
+  });
+  assert.deepEqual([code, await page.evaluate(() => window.told)], ['aborted/not-done', []]);
+});

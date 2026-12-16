@@ -108,7 +108,9 @@ function copyOf(input) {
 const isLong = text => typeof text === 'string' && text.length > INPUT_MAX;
 /** A name or searched text that the client accepts. */
 const isName = text => typeof text === 'string' && !isLong(text);
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** A plain object, as JSON gives. A Date, Map or RegExp has no own keys, so it would pass for {} (§7.3). */
+const isObject = value => value !== null && typeof value === 'object'
+  && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 /** Two texts match exactly (§6.2). */
 const sameText = (a, b) => a.trim() === b.trim() || sameForm(textForm(a), textForm(b));
@@ -355,8 +357,9 @@ function noteSecrets(root) {
   if (within.matches?.(FIELDS)) isSecret(root);
   for (const el of within.querySelectorAll(FIELDS)) isSecret(el);
   for (const region of within.querySelectorAll(spellings('secret').selector)) {
-    if (domOf(region).matches(candidateSelector())) isSecret(region);
-    for (const el of domOf(region).querySelectorAll(candidateSelector())) isSecret(el);
+    const selector = `${candidateSelector()},option`;
+    if (domOf(region).matches(selector)) isSecret(region);
+    for (const el of domOf(region).querySelectorAll(selector)) isSecret(el);
   }
 }
 
@@ -472,6 +475,24 @@ function makeRequest(owner, live, method, address) {
 function htmxRequest(owner, submitter) {
   const { method, action } = api.determineMethodAndAction(owner, { submitter });
   return makeRequest(owner, true, method, action);
+}
+
+/**
+ * The method of owner's request as htmx makes it, after its boost and hx-config, or null for code, a value that doesn't
+ * parse, or an element with no request of its own, such as one with only hx-on (§14.5).
+ */
+function methodOf(owner, submitter) {
+  const { method, action } = api.determineMethodAndAction(owner, { submitter });
+  if (isScript(action) || (action == null && !owner._htmx?.boosted)) return null;
+  try {
+    const ctx = { request: { method } };
+    if (owner._htmx?.boosted) api.HCON.merge(owner._htmx.boosted, ctx);
+    const config = api.attributeValue(owner, 'hx-config');
+    if (config) api.HCON.merge(config, ctx.request);
+    return typeof ctx.request.method === 'string' ? ctx.request.method.toUpperCase() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Submitting form with this submitter, or with none. */
@@ -1168,8 +1189,8 @@ const hasHiddenSubmitter = ({ el, page }) => {
  */
 const isSecretState = ({ kind, secret }) => secret && (kind === 'toggle' || kind === 'choice');
 
-/** An option under a secret mark, in a choice that may not be secret itself. */
-const isSecretOption = option => markedBy(option, 'secret') !== null;
+/** An option under a secret mark, in a choice that may not be secret itself. It stays secret, as a field does. */
+const isSecretOption = option => isSecret(option);
 
 /** A select that isn't secret, whose chosen option is. */
 const hasSecretChoice = ({ kind, el }) => kind === 'choice' && !isRadio(el) && [...el.selectedOptions].some(isSecretOption);
@@ -1199,13 +1220,13 @@ function rawValue({ kind, el, els }) {
 
 /**
  * What can be chosen: { el, label, value, disabled }. Options that are marked hidden, or have the `hidden`
- * attribute, are left out. The act side must not offer these for a secret control.
+ * attribute or an ancestor with it, such as an optgroup, are left out. The act side must not offer these for a secret control.
  */
 function optionsOf({ el, els }) {
   if (isRadio(el)) {
     return els.map(one => ({ el: one, label: elementLabel(one), value: one.value, disabled: isDisabled(one) }));
   }
-  return [...el.options].filter(option => !option.hidden && !markedBy(option, 'hidden')).map(option => ({
+  return [...el.options].filter(option => !option.closest('[hidden]') && !markedBy(option, 'hidden')).map(option => ({
     el: option, label: isUnreadable(option) ? '' : clean(option.label), value: option.value,
     disabled: option.matches(':disabled')
   }));
@@ -1483,6 +1504,13 @@ function snapshot() {
   }
   if (later.waitingFor) out.waitingFor = later.waitingFor();
   return out;
+}
+
+/** §7.1 as a tool, through WebMCP or call: its schema takes nothing, so other input is bad-call (§7.3). */
+function snapshotTool(given) {
+  const input = given === undefined ? {} : copyOf(given);
+  const isEmpty = isObject(input) && Object.values(input).every(value => value === undefined);
+  return isEmpty ? snapshot() : { controls: [], more: 0, ...fail('bad-call', 'handrail_snapshot takes no input.') };
 }
 
 /** What is wrong with a query's input, or null. Nothing else checks it against the schema (§7.3). */
@@ -2406,11 +2434,30 @@ function onlyOpens(control) {
   const boosted = el._htmx?.boosted;
   const isOwn = name => writtenOn(el, name).some(({ at }) => at === el);
   if (boosted && (htmxRequest(el)?.method !== 'GET' || api.attributeValue(el, 'hx-vals') || api.attributeValue(el, 'hx-include')
-    || changesRequest(boosted, isOwn('hx-boost')) || writtenOn(el, 'hx-config').some(({ value, at }) => changesRequest(value, at === el)))) return false;
+    || changesRequest(boosted, isOwn('hx-boost')) || writtenOn(el, 'hx-config').some(({ value, at }) => changesRequest(value, at === el))
+    || !swapsAsAPage(el, boosted))) return false;
   // What htmx does on the click, wherever it listens: requests, messages and hx-on code. Only one boost may be among it.
   const heard = hearersOf([['click', el]], page.far).flatMap(at =>
     (at._htmx.triggerSpecs ?? []).filter(spec => hears(spec, at, 'click', el)));
   return heard.length === 0 || (Boolean(boosted) && heard.length === 1 && requestSpecs(el).includes(heard[0]));
+}
+
+/**
+ * A boosted link's answer goes where opening a page puts it, or nowhere: there is no hx-target, and the swap is htmx's
+ * default or none, by hx-swap and by the boost's own value. A delete swap, or another target, does more than open a page.
+ */
+function swapsAsAPage(el, boosted) {
+  const { defaultSwap } = window.htmx.config;
+  let style = defaultSwap;
+  let rest = (api.attributeValue(el, 'hx-swap') ?? '').trim();
+  if (rest && !/^\S*:/.test(rest)) [, style, rest] = rest.match(/^(\S+)\s*(.*)$/); // as htmx reads it (htmx.js:1142-1150)
+  try {
+    const [swap, config] = [rest, boosted].map(text => api.HCON.parse(text));
+    return [defaultSwap, 'none'].includes(style) && !api.attributeValue(el, 'hx-target')
+      && !(isObject(swap) && 'target' in swap) && !(isObject(config) && ('swap' in config || 'target' in config));
+  } catch {
+    return false; // one that can't be read counts
+  }
 }
 
 /** Every value of an htmx attribute that reaches el, with the element it is written on: [{ value, at }]. */
@@ -2551,17 +2598,21 @@ function placeOf(el) {
  */
 function fieldsFor({ sourceElement, sourceEvent, request }) {
   const found = new Set(domOf(request.form)?.elements ?? []);
-  const add = el => {
-    if (el instanceof Element) for (const one of [el, ...domOf(el).querySelectorAll('[name]')]) found.add(one);
-  };
-  if (sourceElement !== document.body) add(sourceElement);
-  const include = api.attributeValue(sourceElement, 'hx-include');
-  if (include) {
-    try {
-      for (const el of window.htmx.findAll(sourceElement, include)) add(el);
-    } catch { /* htmx has already failed on it */ }
-  }
-  return readFields(found, sourceEvent?.submitter ?? sourceElement);
+  if (sourceElement !== document.body) addWithin(found, sourceElement);
+  return readFields(includedBy(sourceElement, found), sourceEvent?.submitter ?? sourceElement);
+}
+
+const addWithin = (found, el) => {
+  if (el instanceof Element) for (const one of [el, ...domOf(el).querySelectorAll('[name]')]) found.add(one);
+};
+
+/** `found`, with the fields that el's hx-include adds, as htmx finds them. */
+function includedBy(el, found = new Set()) {
+  const include = api.attributeValue(el, 'hx-include');
+  try {
+    if (include) for (const one of window.htmx.findAll(el, include)) addWithin(found, one);
+  } catch { /* htmx has already failed on it */ }
+  return found;
 }
 
 const readFields = (elements, submitter) => [...elements].filter(el => domOf(el).getAttribute('name')).map(el => ({
@@ -2694,15 +2745,54 @@ function holdsSecret(text, fields, how) {
 }
 
 /** What a direct action sends, or gives to the page's code or a message, as pairs. null when it sends nothing. */
-function directPairs(step, { native, script, senders }) {
+function directPairs(step, seen) {
+  const { native, script, senders } = seen;
   const query = [...native?.url.searchParams ?? []].map(([name, value]) => [name, value, false]);
-  if (!submits(step)) return native && query;
+  const form = submits(step) ? stepForm(step) : null;
+  const { els, vals } = addedFor(step, seen);
+  // hx-vals replaces what has its name, in what the code or the message gets. A native request sends the form as it is.
+  const isKept = ([name]) => native || !vals.some(pair => pair[0] === name);
+  const added = [...readFields(els, stepSubmitter(step)).filter(({ isSent }) => isSent)
+    .flatMap(({ name, values }) => values.map(value => [name, value, true])).filter(isKept), ...vals];
+  if (!form) return native ? [...query, ...added] : added.length ? added : null;
   if (!native && !script && senders.length === 0) return null;
-  const sent = readForm(stepForm(step), stepSubmitter(step)).map(pair => [...pair, true]);
-  return native?.method === 'GET' ? sent : [...query, ...sent]; // a GET form replaces the query string
+  const sent = readForm(form, stepSubmitter(step)).map(pair => [...pair, true]).filter(isKept);
+  return native?.method === 'GET' ? [...sent, ...added] : [...query, ...sent, ...added]; // a GET form replaces the query string
 }
 
-const directFields = step => submits(step) ? readFields(new Set(domOf(stepForm(step)).elements), stepSubmitter(step)) : [];
+function directFields(step, seen) {
+  const form = submits(step) ? stepForm(step) : null;
+  return readFields(new Set([...form ? domOf(form).elements : [], ...addedFor(step, seen).els]), stepSubmitter(step));
+}
+
+/**
+ * What htmx adds to a js: action's or a WebSocket message's entries, from the elements whose code or message it is, as
+ * for a request (§10.3): `els`, the fields of hx-include, and of the element's own form unless a `set` is about to change
+ * one, that the step's form doesn't have; and `vals`, the pairs of hx-vals. A js: hx-vals is worked out by code as it
+ * goes, so it is one entry that can't be shown.
+ */
+function addedFor(step, { script, senders }) {
+  const form = submits(step) ? stepForm(step) : null;
+  const submitter = stepSubmitter(step);
+  const inForm = new Set(form ? domOf(form).elements : []);
+  const els = new Set();
+  const vals = [];
+  for (const el of new Set([script, ...senders].filter(Boolean))) {
+    // htmx gives code the fields of the form around it, but for GET and DELETE only a form's own (htmx.js:484-490).
+    const isQuery = el === script && /GET|DELETE/.test(api.determineMethodAndAction(el, { submitter }).method);
+    const around = isQuery ? (domOf(el).matches('form') ? el : null) : formOf(el) ?? domOf(el).closest('form');
+    const own = step.do === 'set' ? null : around;
+    for (const one of [...own ? domOf(own).elements : [], ...includedBy(el)]) if (!inForm.has(one)) els.add(one);
+    const text = api.attributeValue(el, 'hx-vals');
+    let parsed = null;
+    try {
+      if (text && !/^(js|javascript):/.test(text)) parsed = api.HCON.parse(text);
+    } catch { /* htmx fails on it too */ }
+    if (isObject(parsed)) vals.push(...Object.entries(parsed).map(([name, value]) => [name, typeof value === 'string' ? value : JSON.stringify(value), false]));
+    else if (text) vals.push(['(hx-vals)', 'data that can\'t be shown', false]);
+  }
+  return { els, vals };
+}
 
 /** Method, path and any foreign origin. Never the query string, and not a path that may be the secret (§10.2). */
 function describeRequest(method, address, isPrivate) {
@@ -3422,8 +3512,10 @@ function planChoice(control, value, byValue) {
   for (const given of [value].flat()) {
     const words = textForm(given);
     const byLabel = byValue ? [] : options.filter(({ label }, i) => label !== '' && sameForm(forms[i][0], words));
-    const found = byLabel.length ? byLabel
-      : options.filter((option, i) => byValue ? option.value === given : sameForm(forms[i][1], words));
+    // A disabled option matches a value only when no enabled one does. Labels are judged as they were.
+    const byOwn = options.filter((option, i) => byValue ? option.value === given : sameForm(forms[i][1], words));
+    const enabled = byOwn.filter(option => !option.disabled);
+    const found = byLabel.length ? byLabel : enabled.length ? enabled : byOwn;
     if (found.length !== 1) {
       const count = found.length ? `${found.length} options of` : 'No option of';
       return fail('invalid', `${count} ${nameOf(control)} ${found.length ? 'match' : 'matches'} that value.`, describeOptions(control, null));
@@ -3535,6 +3627,8 @@ function whyUnfit(step) {
   if (verb === 'follow') return whyNoFollow(control, control.el);
   if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
+  const moved = whyNotInTool(step); // a named call's field must still be in its tool's form
+  if (moved) return moved;
   step.plan = planSet(control, value, step.call.tool !== null);
   return step.plan.error ? step.plan : null;
 }
@@ -4106,7 +4200,7 @@ function describeStep(step, seen) {
   const isPrivate = isPrivateUse(control, stepForm(step));
   if (native) step.subject.request = describeRequest(native.method, native.url, isPrivate);
   const pairs = directPairs(step, seen);
-  if (pairs) step.subject.entries = describeEntries(pairs, directFields(step), isPrivate);
+  if (pairs) step.subject.entries = describeEntries(pairs, directFields(step, seen), isPrivate);
   // What the person is shown, and what is behind it that they aren't.
   const button = stepSubmitter(step);
   return JSON.stringify([{ ...step.subject, control: step.short }, native?.url.href, button
@@ -4407,7 +4501,9 @@ function namedTools(page = readPage()) {
 
 /** One element's tool, or null. A hidden or unseen one is as if it weren't there, so nothing is said about it. */
 function toolUse(el, page, byEl) {
-  if (isHidden(el) || !isShown(el)) return null;
+  if (!(el instanceof HTMLElement) || isHidden(el) || !isShown(el)) return null; // not a control, as in <math> (§5.1)
+  // A secret one could have its secret in its name or description (§10.2).
+  if (isSecret(el)) return warnOnce(el, 'a tool isn\'t published: it is secret.');
   const name = markValue(el, 'tool') ?? '';
   // Only the name the author gave and a fixed reason, never page text (§10.1, §10.2).
   const who = isUnreadable(el) ? 'a tool' : `the tool ${quote(name)}`;
@@ -4420,24 +4516,36 @@ function toolUse(el, page, byEl) {
   }
   const description = clean(markValue(el, 'description')) || namingAttribute(el, 'aria-description');
   if (!description) return warnOnce(el, `${who} isn't published: it has no hx-handrail:description or aria-description.`);
+  // Under [hx-ignore], htmx never sends it, and before htmx starts it isn't there yet. A form without one is the browser's.
+  if (domOf(el).matches(requestSelector()) && !isLive(el)) return null;
   const control = byEl.get(el);
   const verb = isForm ? 'submit' : control?.verbs.find(one => one === 'press' || one === 'follow');
   if (!verb) return warnOnce(el, `${who} isn't published: an agent can't press it.`);
   const button = isForm ? page.defaultButton(el) : null;
   if (button && (isHidden(button) || !isShown(button))) return null;
   const fields = isForm ? fieldsOf(control, byEl) : [];
-  if (!fields) return warnOnce(el, `${who} isn't published: it requires a field that an agent can't fill.`);
-  if (fields.some(field => !field.schema)) return warnOnce(el, `${who} isn't published: fields that share a name must all be checkboxes.`);
+  if (!Array.isArray(fields)) return fields ? warnOnce(el, `${who} isn't published: ${fields}`) : null;
   const { row } = control;
   if (row && fields.some(field => field.name === 'row')) return warnOnce(el, `${who} isn't published: it is in a row and has a field named row.`);
   const required = [...(row ? ['row'] : []), ...fields.filter(field => field.required).map(field => field.name)];
   // Built from entries, never by assignment, because a field may be called __proto__.
   const properties = Object.fromEntries([...(row ? [['row', ROW_PROPERTY]] : []), ...fields.map(field => [field.name, field.schema])]);
   const inputSchema = { type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false };
-  const method = control.request?.method;
-  const asks = confirmOf(control) !== null;
-  const annotations = { readOnlyHint: method === 'GET' && !asks, untrustedContentHint: true, consequentialHint: method === 'DELETE' || asks };
+  const annotations = hintsOf({ do: verb, control, submitter: button && { el: button } });
   return { name, title: control.label, description, inputSchema, annotations, uses: [{ control, verb, fields }] };
+}
+
+/**
+ * §14.5, from every request that using the tool can make, as predict() sees them: its owners, ancestors and `from:`
+ * listeners included. Only requests that are all GET read; code, a message or a confirm don't.
+ */
+function hintsOf(step) {
+  const seen = predict(step);
+  const submitter = stepSubmitter(step);
+  const methods = [...seen.owners.map(({ owner }) => methodOf(owner, submitter)), ...(seen.native ? [seen.native.method] : [])];
+  const asks = seen.cover !== null;
+  const reads = methods.length > 0 && methods.every(method => method === 'GET') && seen.senders.length === 0;
+  return { readOnlyHint: reads && !asks, untrustedContentHint: true, consequentialHint: asks || methods.includes('DELETE') };
 }
 
 /** Elements with one name are one tool only when each is in a row and they agree (§14.3). */
@@ -4454,36 +4562,65 @@ function joinUses(name, uses) {
   return tool;
 }
 
+const CANT_FILL = 'it requires a field that an agent can\'t fill.';
+
+/** Nothing may be said about it, not even that it is there (§10.1, §10.2). */
+const isPrivateField = el => isUnreadable(el) || isSecret(el);
+
 /**
- * A form's fields that an agent may fill: [{ name, controls, schema, required }], or null when a required one can't be.
- * Fields with a `form` attribute count wherever they stand. A disabled or read-only field is left out: it isn't sent, or
- * can't be changed, and the browser doesn't validate it.
+ * A form's fields that an agent may fill: [{ name, controls, schema, required }]. Or, when a required one can't be, why
+ * not, which is '' when the reason may not be told. A field that the browser neither checks nor changes, being disabled or
+ * read-only, is left out, and so is one that `set` refuses (aria-disabled, aria-readonly). Fields with a `form` attribute
+ * count wherever they stand.
  */
 function fieldsOf(form, byEl) {
   const byName = new Map();
+  const blocking = [];
   for (const el of domOf(form.el).elements) {
+    if (!isField(el) || !el.willValidate) continue;
     const name = domOf(el).getAttribute('name');
-    if (!name || !isField(el) || el.type === 'hidden') continue;
     const control = byEl.get(el); // none when it is hidden or not rendered
-    const isFixed = isDisabled(el) || isReadOnly(el, kindOf(el));
-    if (!control || control.kind === 'file' || control.secret || isFixed) {
-      if (el.required && !isFixed) return null;
+    if (!control || control.kind === 'file' || control.secret || isInert(el)) {
+      if (el.required) blocking.push(el);
       continue;
     }
+    if (!name || isDisabled(el) || isReadOnly(el, control.kind)) continue;
     if (!byName.has(name)) byName.set(name, new Set());
     byName.get(name).add(control);
   }
-  return [...byName].map(([name, set]) => {
+  // A radio button that can't be chosen is no matter while another of its group can, though the group is still required.
+  const inGroup = el => isRadio(el) && byName.has(domOf(el).getAttribute('name'));
+  const blocked = blocking.filter(el => !inGroup(el));
+  if (blocked.length) return blocked.every(isPrivateField) ? '' : CANT_FILL;
+  const fields = [];
+  for (const [name, set] of byName) {
     const controls = [...set];
-    return { name, controls, schema: propertyOf(controls), required: controls.some(({ els }) => els.some(el => el.required)) };
-  });
+    const problem = groupProblem(controls);
+    if (problem) return problem;
+    const schema = propertyOf(controls);
+    const required = blocking.some(el => domOf(el).getAttribute('name') === name) || controls.some(({ els }) => els.some(el => el.required));
+    // Nothing to choose: its options are disabled, hidden or secret.
+    if ((schema.items ?? schema).enum?.length === 0) {
+      if (required) return '';
+      continue;
+    }
+    fields.push({ name, controls, schema, required });
+  }
+  return fields;
 }
 
-/** §14.2. null for fields that share a name and aren't all checkboxes. */
+/** Why fields that share a name can't be one property, or null. One value would tick every box that has it (§14.2). */
+function groupProblem(controls) {
+  if (controls.length < 2) return null;
+  if (!controls.every(one => one.kind === 'toggle')) return 'fields that share a name must all be checkboxes.';
+  const values = new Set(controls.map(one => one.el.value));
+  return values.size < controls.length ? 'checkboxes that share a name must each have a value of their own.' : null;
+}
+
+/** §14.2. A group's description is its fieldset's or radiogroup's, never one button's. */
 function propertyOf(controls) {
   const [{ el, kind, label }] = controls;
   const isGroup = controls.length > 1;
-  if (isGroup && !controls.every(one => one.kind === 'toggle')) return null;
   let schema;
   if (isGroup) schema = { type: 'array', items: choiceSchema(controls.map(one => ({ value: one.el.value, label: one.label }))) };
   else if (kind === 'toggle') schema = { type: 'boolean' };
@@ -4492,9 +4629,8 @@ function propertyOf(controls) {
     schema = !isRadio(el) && el.multiple ? { type: 'array', items: one } : one;
   } else if (el.type === 'number' || el.type === 'range') schema = { type: 'number', ...limitsOf(el) };
   else schema = { type: 'string', ...(el.maxLength >= 0 ? { maxLength: el.maxLength } : {}) };
-  const box = isGroup ? groupBox(controls.map(one => one.el)) : null;
-  const named = isGroup ? box : el;
-  const description = clean(`${isGroup ? box && regionLabel(box) : label ?? ''} ${named ? namingAttribute(named, 'aria-description') : ''}`);
+  const box = isGroup ? groupBox(controls.map(one => one.el)) : isRadio(el) ? groupBox(controls[0].els) : el;
+  const description = clean(`${isGroup ? (box && regionLabel(box)) || '' : label ?? ''} ${box ? namingAttribute(box, 'aria-description') : ''}`);
   return description ? { ...schema, description } : schema;
 }
 
@@ -4506,11 +4642,12 @@ function choiceSchema(options) {
   return { type: 'string', enum: [...titles.keys()], ...(anyOf.length ? { anyOf } : {}) };
 }
 
+/** minimum and maximum, from attributes that are numbers. */
 function limitsOf(el) {
   const limits = {};
   for (const [name, key] of [['min', 'minimum'], ['max', 'maximum']]) {
-    const number = parseFloat(el.getAttribute(name) ?? (el.type === 'range' ? { min: '0', max: '100' }[name] : ''));
-    if (Number.isFinite(number)) limits[key] = number;
+    const raw = el.getAttribute(name) ?? (el.type === 'range' ? { min: '0', max: '100' }[name] : '');
+    if (raw.trim() !== '' && Number.isFinite(Number(raw))) limits[key] = Number(raw);
   }
   return limits;
 }
@@ -4581,17 +4718,18 @@ function stepProblem(step) {
 /**
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1). A call from WebMCP brings the rule it
- * was published with, and both must permit (§10.4); neither may answer a confirm. `tool` is the name of the named tool
- * whose steps these are (95-invoke.js), which makes each `set` match options by value.
+ * was published with, and both must permit (§10.4); neither may answer a confirm. `named` is { name, missing } for a call
+ * of a named tool (95-invoke.js): `given` is then its input, and its steps are worked out when it begins. Its name makes
+ * each `set` match options by value.
  */
-function startCall(given, options, via, published = null, tool = null) {
+function startCall(given, options, via, published = null, named = null) {
   const rules = via === 'webmcp' ? { ...settings, allow: bothRules(settings.allow, published), ruleApproval: false } : { ...settings };
-  const call = { via, tool, rules, results: [], forms: [], setFields: makeFieldSet(),
+  const call = { via, tool: named?.name ?? null, rules, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
     const input = copyOf(given);
-    const problem = shapeProblem(input);
+    const problem = named ? inputProblem(input) : shapeProblem(input);
     if (problem) return refuse(fail(problem.code ?? 'bad-call', problem.text).error, problem.step);
     let signal = null;
     try {
@@ -4603,7 +4741,8 @@ function startCall(given, options, via, published = null, tool = null) {
     if (signal?.aborted) return refuse(abortedError());
     if (isAsking()) return refuse(busy());
     if (waitingCalls.length >= WAITING_MAX) return refuse(fail('busy', 'Too many calls are waiting. Wait for one to end, then try again.').error);
-    call.steps = input.steps;
+    if (named) call.named = { ...named, input };
+    else call.steps = input.steps;
     // Once the call has ended, the caller's signal keeps nothing of it. A signal can be given to many calls.
     const stop = () => abortCall(call);
     signal?.addEventListener('abort', stop, { once: true });
@@ -4660,8 +4799,11 @@ async function runNext() {
   runningCall = call;
   let result;
   try {
-    call.before = look();
-    result = resultOf(call, await runSteps(call));
+    result = call.named ? beginNamed(call) : null; // a named tool's steps, from the page as it is now
+    if (!result) {
+      call.before = look();
+      result = resultOf(call, await runSteps(call));
+    }
   } catch (error) {
     report(error);
     result = { ok: false, steps: call.results, error: fail('refused', 'handrail failed. Tell the person.', { outcome: 'unknown' }).error,
@@ -4669,7 +4811,7 @@ async function runNext() {
   }
   runningCall = null;
   call.before = null; // late requests still refer to the call
-  announceAct(call, result);
+  if (call.steps) announceAct(call, result); // not for a named call that never began
   call.settle(result);
   runNext();
 }
@@ -4730,21 +4872,37 @@ function endStep(step, error) {
 }
 
 // 95-invoke: a call of a named tool (§14.2, §14.3). It becomes the steps of an act, through startCall, so it shares the
-// queue and every rule of §8 to §12. The tool is worked out again from the live page, and the input checked against that.
+// queue and every rule of §8 to §12. The tool is worked out again from the live page when the call begins, not when it
+// arrives, and the input checked against that: a call that waited in the queue meets the page as it is then.
 
 /** What a value must be for its property, or null when it is. Nothing else checks it: the browser doesn't (§21.1). */
 function valueProblem(schema, value) {
   if (schema.type === 'array') {
-    return Array.isArray(value) ? value.map(one => valueProblem(schema.items, one)).find(Boolean) ?? null : 'a list';
+    if (!Array.isArray(value)) return 'a list';
+    if ([...value.keys()].some(i => !(i in value))) return 'a list without gaps';
+    return value.map(one => valueProblem(schema.items, one)).find(Boolean) ?? null;
   }
   if (schema.type === 'number') return Number.isFinite(value) ? null : 'a number';
   if (typeof value !== schema.type) return schema.type === 'boolean' ? 'true or false' : 'a string';
   return schema.enum && !schema.enum.includes(value) ? 'one of the values its schema lists' : null;
 }
 
-/** The steps that run the tool, as { steps }, or an { error }. Every key is an own property: a field may be called __proto__. */
+/**
+ * What is wrong with a named call's input that no page could put right, as { code?, text }, or null. Checked when the
+ * call arrives, as act checks its steps, and with act's limits on values (§7.3).
+ */
+function inputProblem(input) {
+  if (!isObject(input)) return { text: 'The input must be an object.' };
+  for (const [key, value] of Object.entries(input)) {
+    const over = Array.isArray(value) && value.length > VALUES_MAX ? `${VALUES_MAX} entries`
+      : [value].flat().some(one => typeof one === 'string' && one.length > VALUE_MAX) ? `${VALUE_MAX} characters` : null;
+    if (over) return { code: 'invalid', text: `${quote(key)} has more than ${over}.` };
+  }
+  return null;
+}
+
+/** The steps that run the tool, as { steps, form }, or an { error }. Every key is an own property: a field may be called __proto__. */
 function stepsOf(tool, input) {
-  if (!isObject(input)) return fail('bad-call', 'The input must be an object.');
   const { properties, required = [] } = tool.inputSchema;
   const has = key => Object.hasOwn(input, key) && input[key] !== undefined;
   for (const key of Object.keys(input).filter(has)) {
@@ -4755,6 +4913,7 @@ function stepsOf(tool, input) {
   const missing = required.find(key => !has(key));
   if (missing) return fail('bad-call', `${tool.name} needs ${quote(missing)}.`);
   const inRows = tool.uses[0].control.row !== null; // then all are, and row is the row's name (§14.3)
+  if (inRows && isLong(input.row)) return fail('bad-call', `row must be a string of at most ${INPUT_MAX} characters.`);
   const uses = inRows ? tool.uses.filter(({ control }) => rowMatches(control.row, input.row, sameText)) : tool.uses;
   if (uses.length === 0) return fail('not-found', `No row of ${tool.name} matches ${quote(input.row)}.`, { near: [], closed: [] });
   if (uses.length > 1) {
@@ -4769,20 +4928,40 @@ function stepsOf(tool, input) {
     if (controls.length > 1) for (const box of controls) steps.push({ do: 'set', ref: refFor(box), value: value.includes(box.el.value) });
     else steps.push({ do: 'set', ref: refFor(controls[0]), value: typeof value === 'number' ? String(value) : value });
   }
-  steps.push({ do: verb, ref: refFor(control) });
-  return { steps };
+  const ref = refFor(control);
+  steps.push({ do: verb, ref });
+  return { steps, form: verb === 'submit' ? ref : null };
 }
 
 /**
- * Run the named tool `name`. Resolves with an act result, or with `missing` when there is no such tool on the page now:
- * also when it has become hidden, so that it reads as one that never was (§10.1).
+ * Run the named tool `name`. Resolves with an act result, or with the error `missing` when there is no such tool on the
+ * page when the call begins: also when it has become hidden, so that it reads as one that never was (§10.1).
  */
 function callTool(name, given, options, via, published, missing) {
-  const tool = namedTools().get(name);
-  if (!tool) return Promise.resolve(missing);
-  const found = stepsOf(tool, given === undefined ? {} : copyOf(given));
-  if (found.error) return Promise.resolve({ ok: false, ...found });
-  return startCall({ steps: found.steps }, options, via, published, name);
+  return startCall(given === undefined ? {} : given, options, via, published, { name, missing });
+}
+
+/**
+ * For runNext: give the call its steps from the page now, or the result it ends with. As for act, `busy` comes before
+ * the tool is looked up, so nothing about it is told while a person is being asked (§10.5). The steps aren't held to
+ * STEPS_MAX: their number comes from the form, and the input has been held to act's limits.
+ */
+function beginNamed(call) {
+  if (isAsking()) return resultOf(call, { error: busy() });
+  const tool = namedTools().get(call.tool);
+  if (!tool) return { ok: false, error: call.named.missing };
+  const found = stepsOf(tool, call.named.input);
+  if (found.error) return { ok: false, ...found };
+  Object.assign(call, { steps: found.steps, toolForm: found.form });
+  return null;
+}
+
+/** A field that a named call sets must still be one of its tool's form: a page script may have moved it (§14.2). */
+function whyNotInTool({ call, control }) {
+  if (call.toolForm == null) return null;
+  const found = resolveRef(call.toolForm, control.page);
+  if (!found.error && control.els.every(el => formOf(el) === found.control.el)) return null;
+  return fail('changed', `${nameOf(control)} is no longer a field of ${call.tool}. Look at the page again.`, { control: describe(control) });
 }
 
 // 96-act: act and call, and the definition of handrail_act (§4.5, §7.3).
@@ -4829,12 +5008,12 @@ const act = (input, options) => startCall(input, options, 'page');
 /** Run one of `tools` by name (§4.5): a page tool, or a named tool on the page now (§14). */
 async function call(name, input, options) {
   switch (name) {
-    case 'handrail_snapshot': return snapshot();
+    case 'handrail_snapshot': return snapshotTool(input);
     case 'handrail_query': return query(input);
     case 'handrail_act': return act(input, options);
   }
   const none = { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
-  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none) : none;
+  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none.error) : none;
 }
 
 Object.assign(members, { act, call });
@@ -4855,15 +5034,16 @@ let publishing = null;
 /**
  * The page's rule and the published one as the single rule of a call from WebMCP (§10.4), so that every check that asks
  * whether there is a rule sees one. The page's is asked first, and the published one only if it permits. Each gets its
- * own copy of the subject; a pair that answers at once answers at once; askRule gives them one timeout and one signal.
+ * own copy of the subject and of the options; a pair that answers at once answers at once; askRule gives them one
+ * timeout and one signal.
  */
 function bothRules(pageRule, published) {
   if (!pageRule || !published) return pageRule ?? published ?? null;
-  return (subject, options) => {
+  return (subject, { signal }) => {
     const theirs = structuredClone(subject); // before the page's rule can change its copy
-    const next = answer => (answer === true || answer === 'approve') && !options.signal.aborted
-      ? published(theirs, options) : false;
-    const first = pageRule(subject, options);
+    const next = answer => (answer === true || answer === 'approve') && !signal.aborted
+      ? published(theirs, { signal }) : false;
+    const first = pageRule(subject, { signal });
     return isPromise(first) ? Promise.resolve(first).then(next) : next(first);
   };
 }
@@ -4880,11 +5060,12 @@ function executeFor(name, allow, withdrawn) {
   return async (input, options) => {
     try {
       if (withdrawn.aborted) return { ok: false, ...fail('refused', 'This tool has been withdrawn by the page.') };
-      if (name === 'handrail_snapshot') return snapshot();
+      if (name === 'handrail_snapshot') return snapshotTool(input);
       if (name === 'handrail_query') return query(input);
-      if (name === 'handrail_act') return await startCall(input, { signal: options?.signal }, 'webmcp', allow);
-      const gone = { ok: false, ...fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`) };
-      return await callTool(name, input, { signal: options?.signal }, 'webmcp', allow, gone);
+      // options goes on as it is, so that startCall reads its signal where a throw is bad-call (§7.3).
+      if (name === 'handrail_act') return await startCall(input, options, 'webmcp', allow);
+      const gone = fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`).error;
+      return await callTool(name, input, options, 'webmcp', allow, gone);
     } catch (error) {
       report(error);
       return brokenResult(name);
@@ -4922,19 +5103,28 @@ async function publish(options) {
     controller.abort();
     if (publishing === controller) publishing = null;
   };
-  const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
-    inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
-  const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
-  // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
-  waitUntil(context, Promise.all([all, named && publishNamed(context, controller.signal, allow)]).then(([settled]) => settled));
-  const results = await all;
-  const at = results.findIndex(({ status }) => status === 'rejected');
-  if (at !== -1) {
+  try { // whatever throws from here withdraws all of it, so that a later publish can begin again
+    const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
+      inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
+    const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
+    // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
+    // They begin once the page tools are in, so a publish that fails registers none of them.
+    const isWhole = results => results.every(({ status }) => status === 'fulfilled');
+    const both = all.then(results => named && isWhole(results) && !controller.signal.aborted
+      ? publishNamed(context, controller.signal, allow) : null);
+    waitUntil(context, both.then(() => all, () => all));
+    const results = await all;
+    const at = results.findIndex(({ status }) => status === 'rejected');
+    if (at !== -1) {
+      const { reason } = results[at];
+      throw new Error(`publish(): WebMCP refused ${tools[at].name}: ${reason?.message || reason}`, { cause: reason });
+    }
+    await both;
+    return { supported: true, tools: tools.map(({ name }) => name), unpublish: withdraw };
+  } catch (error) {
     withdraw(); // which unregisters the others (§13.2)
-    const { reason } = results[at];
-    throw new Error(`publish(): WebMCP refused ${tools[at].name}: ${reason?.message || reason}`, { cause: reason });
+    throw error;
   }
-  return { supported: true, tools: tools.map(({ name }) => name), unpublish: withdraw };
 }
 
 Object.assign(members, { publish });

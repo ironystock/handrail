@@ -78,7 +78,8 @@ name and input schema. A description is required: `hx-handrail:description`, els
 `call('invite_member', { email: 'sam@example.com' })` sets the field and submits the form as an `act` would, with the same
 queue, marks, questions and result. `allow` gets `tool: 'invite_member'`. Choices are matched by option value. The
 definitions are worked out from the page each time they are asked for, and `publish` registers them again after an htmx
-response changes them. Problems, such as a missing description, are warned about once in the console.
+response changes them. Problems, such as a missing description, are warned about once in the console. A call that waits
+in the queue is worked out when it begins, so it meets the page as it is then: a tool that has gone by then is `gone`.
 
 ## What isn't
 
@@ -103,7 +104,10 @@ The conformance fixtures of spec §20, and any release.
   tab. In a browser without the Navigation API's `sourceElement` it can't stop any `form.submit()`, nor a submit or click
   that a listener hides with `stopImmediatePropagation()`.
 - What a page script does after its own timer or `await` is held only where a mark or `hx-confirm` covers it, and only
-  for a second after the step. An `allow` rule isn't asked about it.
+  for a second after the step. An `allow` rule isn't asked about it. A form that polls itself, such as an autosave on
+  `every 1s`, can send a value that an agent set before a delayed question about that value opens.
+- A page script that changes a named tool without htmx leaves its registered schema and hints stale until the next htmx
+  process or swap. The checks when a call runs still hold.
 - In that second a person's own action can be taken for the agent's, if a page script waits before it sends what the
   person asked for. A marked request is then asked about, and a marked native form is stopped.
 - A smooth scroll hasn't begun when the client looks, so an unmarked request on `scroll` after one isn't linked.
@@ -139,8 +143,8 @@ Reading:
 - **§5.3** An element that isn't rendered still gives its text when it is a label or is named by `aria-labelledby`.
 - **§5.4** A heading also counts when its container is reached through `<header>` or `<hgroup>`. A row's own form is not
   treated as a control when its text is read.
-- **§5.6** `problem` uses only text that is showing. Options with the `hidden` attribute or mark are left out, and
-  `value` is absent when the chosen option is marked hidden.
+- **§5.6** `problem` uses only text that is showing. Options with the mark, or with the `hidden` attribute on them or
+  an ancestor such as `<optgroup>`, are left out, and `value` is absent when the chosen option is marked hidden. An option once secret stays so.
 
 Acting:
 
@@ -171,6 +175,8 @@ Publishing:
 - **§13.1** Like `use`, `publish` rejects with a `TypeError` for an option it doesn't know, `ruleApproval` included,
   and for a `page` or `named` that isn't `true` or `false`. These checks, like the one of `allow`, come before
   the test for `document.modelContext`.
+- **§13.1** `publish` resolves after the named tools are registered as well. Whatever throws inside it withdraws
+  everything it registered, so the next `publish` can begin.
 - **§13.1** A second `publish` rejects with an `InvalidStateError`. A failed registration rejects with an `Error`
   that names the tool and has the browser's error as `cause`.
 - **§13.2** A tool whose `execute` is somehow called after `unpublish` refuses, as `refused`.
@@ -183,14 +189,22 @@ Named tools:
   published, with a warning. On a link, the tool follows it, so `follow`'s refusals apply. One behind a modal dialog is
   still defined, and a call fails as `unreachable`.
 - **§14.1** `title` is left out when the label is empty, or when the elements of a tool in rows have different labels.
-- **§14.1** A warning names the tool and gives a fixed reason, nothing else; a tool in a secret region is called "a tool".
-  A hidden or unseen tool, or one with a hidden submitter, gets no warning. Each warning is given once per element or name.
-- **§14.2** Disabled and read-only fields are left out, and don't stop a tool when they are required, because the browser
-  doesn't validate them either. A required field that isn't rendered stops the tool, as a hidden one does.
-- **§14.2** Fields that share a name must all be checkboxes, or the tool isn't published, with a warning. A radio group
-  is one field. A range input without `min` or `max` has the browser's 0 and 100.
-- **§14.2** `enum` leaves out disabled options and options under a secret mark. A value that several options have is
-  listed once, and a call that gives it fails as `invalid`, as `set` does.
+- **§14.1** A warning names the tool and gives a fixed reason, once per element or name. A tool in a secret region
+  or of a secret form isn't published, and its warning calls it "a tool". A hidden or unseen tool, one with a hidden
+  submitter, or one in `<math>` or SVG gets no warning. Nor does a tool with an htmx request attribute that htmx
+  hasn't initialized, as under `hx-ignore`: it isn't published.
+- **§14.2** A field the browser doesn't validate, being disabled or read-only, is left out and never stops a tool. So is
+  one that `set` refuses, by `aria-disabled` or `aria-readonly`, though the browser still validates it: a call fails as
+  `invalid` if it is required and empty.
+- **§14.2** A required field that is hidden, secret, inert, not rendered or a file input stops the tool, named or not.
+  Only the last three get a warning. A hidden radio button doesn't stop its group while another can be chosen, and
+  the group is then required.
+- **§14.2** Fields that share a name must all be checkboxes, each with a value of its own, or the tool isn't published,
+  with a warning. A radio group is one field, described by its fieldset. `minimum` and `maximum` are given only when
+  `min` and `max` are numbers; a range input without them has the browser's 0 and 100.
+- **§14.2** `enum` leaves out disabled options and options under a secret mark. A choice with none left is left out,
+  and stops the tool, silently, when it is required. A value that several enabled options have is listed once, and a
+  call that gives it fails as `invalid`, as `set` does; a disabled option matches a value only when no enabled one does.
 - **§14.2** The input is checked for unknown keys, types, `enum` and `required`, as own properties, so a field may be called
   `__proto__`. `maxLength`, `minimum` and `maximum` are left to `set`, which fails as `invalid` (§8.2). A failure is
   `bad-call`, resolved as `{ ok: false, error }`.
@@ -205,6 +219,9 @@ Named tools:
   one response usually give one look; a response with swap delays can give two, and the second registers nothing that
   hasn't changed. A tool the browser refuses, such as one whose name another script has taken, is tried again at the
   next look, and warned about once.
+- **§14.5** The hints come from every request that using the tool can make, as the client predicts it: the submitter's,
+  each owner's after its boost and `hx-config`, ancestors' and `from:` listeners', and the browser's own even where htmx
+  stops it. `readOnlyHint` needs at least one, all `GET`, and no code, WebSocket message or confirm.
 
 ## Build and test
 

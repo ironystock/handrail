@@ -450,6 +450,7 @@ It returns:
 - `waitingFor` is the confirm sentence a person is being asked, by handrail or by the page, if any. Until they
   answer, `handrail_act` fails as `busy` (§10.5).
 - `url` leaves out the query string and fragment (§11.1).
+- Through WebMCP or `call`, input other than none or `{}` returns no controls and a `bad-call` error, as for `query`.
 
 ### 7.2 handrail_query
 
@@ -540,7 +541,8 @@ It returns `{ controls, total, next }`, where `next` is the `from` value for the
   Edge's flagged implementation tested the input against the schema (§21.1).
 - The client MUST copy the input once, before anything else reads it. Input that can't be copied, such as an object with
   a getter, a proxy or a `toString` that throws, gives `bad-call`. It MUST NOT make `snapshot`, `query`, `act` or `call`
-  throw.
+  throw. An object input MUST be a plain one: a `Date`, `Map` or `RegExp` has no keys of its own and would pass for
+  `{}`, so it gives `bad-call`. So does a `signal` that isn't an `AbortSignal` or can't be read.
 - A string of more than 1,000 characters fails as `bad-call`, before any step runs. The `value` of a `set` may have
   10,000, and a longer one fails as `invalid`. So does a list of more than 1,000 values, in a `set` or an `expect`. Otherwise one call could freeze
   the page.
@@ -959,7 +961,8 @@ An **ordinary link** only opens a page or a fragment when it is followed: the br
 can see that the link does more, and describe it so:
 
 - the link has an htmx request attribute, such as `hx-get`, on whatever event, or its boost has another method, adds
-  values (`hx-vals`, `hx-include`) or headers, or may do any of these by `hx-config`. Headers count only on the link
+  values (`hx-vals`, `hx-include`) or headers, or may do any of these by `hx-config`; or its answer goes elsewhere: an
+  `hx-target`, or a swap other than htmx's default or `none`, such as `delete`, by `hx-swap` or the boost value. Headers count only on the link
   itself, in any spelling of `hx-headers` or in its own `hx-config` or boost value, because inherited ones are usually a
   token that every request sends. The client reads these values as htmx does; one it can't read counts;
 - it has a `role` other than `link`, or a button or another control stands in it. This holds for `follow` as well as for a
@@ -1023,8 +1026,11 @@ returns a promise of `true` or `false`.
 ```
 
 - `entries` is everything about to be sent: the body and the URL's query parameters, with each field's label, or
-  `null` where it has none. `request.origin` is present when it isn't the page's own. `submitter`, `request` and
-  `entries` are absent when there is none.
+  `null` where it has none. For `js:` code or an `hx-ws:send` message it is what htmx gives them: the fields of the form
+  around the element (for `js:` code with `GET` or `DELETE`, only those of a form that is the element), those of
+  `hx-include`, and `hx-vals`, whose names replace the fields'. For a `set` they are only those of `hx-include` and
+  `hx-vals`, beside its `value`. An `hx-vals` that is `js:` code is one entry, `(hx-vals)`, whose value can't be shown.
+  `request.origin` is present when it isn't the page's own. `submitter`, `request` and `entries` are absent when there is none.
 - `setByAgent` marks a field that an agent has set, in this call or an earlier one. It lasts as long as the document, or
   until a person's own input in that field or a reset of its form. Another field with the same name and form key, such as
   one of another form without an `id` or action, keeps it, because the client can't tell the two apart. A reset counts as it happens, so a field set after it
@@ -1410,6 +1416,9 @@ const published = await htmx.handrail.publish({
 - With `page: true`, a browser's agent can read every control that isn't hidden, and can ask to operate it. With
   `page: false`, it gets only the named tools.
 - A second `publish` before `unpublish` MUST reject, so two rules are never in force at once.
+- `publish` resolves once the named tools are registered too, also with `page: false`. Named tools are registered only
+  after the page tools are, and a `publish` that fails or throws MUST leave nothing of its own registered, so that the
+  next one can begin.
 
 ### 13.2 The adapter
 
@@ -1474,6 +1483,9 @@ step and for each linked request.
 - `description` is `hx-handrail:description`, else `aria-description`. Without either the tool isn't published,
   because WebMCP rejects an empty description (index.bs:922-923) and a label is too little to go on.
 - A tool whose element or submitter is hidden, or not visible, isn't published.
+- A tool in a secret region, or whose form owner is secret, isn't published, because its name and description could
+  hold the secret (§10.2). A warning about it calls it "a tool".
+- A tool with an htmx request attribute that htmx hasn't initialized, such as one under `hx-ignore`, isn't published.
 
 ### 14.2 Input schema
 
@@ -1492,11 +1504,21 @@ follows the one Chrome documents for declarative forms ([RESEARCH.md §2.2](../R
 - A property's description is the field's label, followed by its `aria-description` if it has one.
 - `required` lists the required fields. `additionalProperties` is `false`.
 - Hidden inputs, file inputs, secret fields and fields under `hx-handrail:hidden` are left out. If one of the last
-  three is required, the tool isn't published, because a call could never succeed.
+  three is required, the tool isn't published, because a call could never succeed. When the field is hidden or secret,
+  nothing says why. A hidden radio button doesn't stop its group while another can be chosen.
+- Checkboxes that share a name must each have a value of their own, or the tool isn't published: one value would tick
+  every box that has it.
 - `const` and `enum` hold option values, and a call's values MUST be matched against option values exactly, not
   against labels.
 - A call sets the given fields, numbers as strings, leaves the others as they are, then submits (§8.5). For an element
   that isn't a form, it presses.
+- Its input is held to the limits of §7.3, and a list with gaps is `bad-call`. A checkbox group is one value however many
+  boxes it has, so the steps a call becomes aren't counted against the 50 of §7.3.
+- The tool, its row and its steps are worked out from the page when the call begins, after `busy` and `aborted` (§10.5),
+  not when it arrives. A call that waited in the queue fails as it would have then: `gone` (`bad-call` through `call`) for
+  a tool that has left, become hidden or can't be published, and `ambiguous` for a row that now matches twice.
+- Each `set` of the call MUST still be a field of the tool's form when its step runs. One that a page script has moved to
+  another form fails as `changed`, and nothing is written to it.
 
 ### 14.3 Tools in rows
 
@@ -1516,12 +1538,16 @@ A member list with 24 Remove buttons should be one tool, not 24.
   `toolchange` event (index.bs:467).
 - It SHOULD update once per response.
 - A name that another script has taken isn't published, and the client warns. Other named tools aren't affected.
+- Only htmx's events start a new look. A page script that changes a tool without htmx leaves its registered schema and
+  hints stale until the next htmx process or swap. The checks when a call runs (§14.2) still hold.
 
 ### 14.5 Annotations
 
-`untrustedContentHint` is always `true`. `readOnlyHint` is `true` only for a `GET` with no confirm.
-`consequentialHint` is `true` for a `DELETE` or when there is a confirm. A `GET` that changes state breaks HTTP's
-rules and would be described wrongly here.
+`untrustedContentHint` is always `true`. The other two are worked out from every request that using the tool can make, as
+the client predicts them (§9.2): a submitter's own, those of ancestors and `from:` listeners, and a method that
+`hx-config` sets. `readOnlyHint` is `true` only when each is a `GET` with no confirm. `consequentialHint` is `true`
+when any is a `DELETE` or there is a confirm. A `GET` that changes state breaks HTTP's rules and would be
+described wrongly here.
 
 ## 15. The server contract (Level 3)
 

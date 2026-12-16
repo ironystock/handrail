@@ -135,7 +135,7 @@ function describeStep(step, seen) {
   const isPrivate = isPrivateUse(control, stepForm(step));
   if (native) step.subject.request = describeRequest(native.method, native.url, isPrivate);
   const pairs = directPairs(step, seen);
-  if (pairs) step.subject.entries = describeEntries(pairs, directFields(step), isPrivate);
+  if (pairs) step.subject.entries = describeEntries(pairs, directFields(step, seen), isPrivate);
   // What the person is shown, and what is behind it that they aren't.
   const button = stepSubmitter(step);
   return JSON.stringify([{ ...step.subject, control: step.short }, native?.url.href, button

@@ -46,7 +46,9 @@ function copyOf(input) {
 const isLong = text => typeof text === 'string' && text.length > INPUT_MAX;
 /** A name or searched text that the client accepts. */
 const isName = text => typeof text === 'string' && !isLong(text);
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** A plain object, as JSON gives. A Date, Map or RegExp has no own keys, so it would pass for {} (§7.3). */
+const isObject = value => value !== null && typeof value === 'object'
+  && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 /** Two texts match exactly (§6.2). */
 const sameText = (a, b) => a.trim() === b.trim() || sameForm(textForm(a), textForm(b));
