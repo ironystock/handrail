@@ -18,9 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   lead on, so it doesn't depend on how often the page polls. `npm run record` in `client/` makes it again, byte for
   byte, and `npm run record:check` only compares. Its format, `handrail-demo/1`, is described in the README beside
   it, with `player.mjs`, a reference player.
-- Client tests: one records the demo again and fails if `demo.json` differs, and one replays both runs, and a second
-  run after Reset, with no server on a made-up https origin, failing on any request the recording can't answer, any write out of order, or any
-  request outside the base.
+- Client tests: one records the demo again and fails if `demo.json` differs. One replays both runs, and a second run
+  after Reset, with no server on a made-up https origin, and fails on any request the recording can't answer, any
+  write out of order, or any request outside the base.
 
 ## [0.1.0] - 2026-12-15
 
