@@ -8,7 +8,7 @@
 | The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on `main`. Its [README](../client/README.md) lists its limits and where it differs from the spec |
 | Publishing to WebMCP, `htmx.handrail.publish` | built, on `main`. Tested against a stand-in, in builds with a WebMCP flag, and over the W3C WebMCP polyfill only, which is not browser support |
 | Named tools (`hx-handrail:tool`) | built, on `main`. Same testing as publishing |
-| A scripted demo of WebMCP in the example (`/demo`) | built, on a branch, under review. It runs over the W3C WebMCP polyfill, which is not browser support |
+| A scripted demo of WebMCP in the example (`/demo`) | built, on `main`. It runs over the W3C WebMCP polyfill, which is not browser support |
 | npm package, CDN file | not published |
 
 The names `htmx.handrail`, `use`, `ruleApproval` and `'approve'` are proposals and may change. The rules are in
