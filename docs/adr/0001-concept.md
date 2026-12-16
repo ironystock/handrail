@@ -107,6 +107,7 @@ live tests, the same day, they approved the spec as a working draft to build fro
   callers through WebMCP. Turned down: never allowing it, which rules out unattended agents; letting any `true` approve,
   as UI SDK does; a per-control attribute; and an opt-in for browser agents. The option name `ruleApproval` and the
   string `'approve'` are proposals.
+  **Update (2026-12-15):** the maintainer decided both names as proposed.
 * **The person approves the real request.** An htmx request is built and held while they decide. Native links and forms
   are asked about before dispatch. Turned down: always asking first, because handrail would have to predict the
   request.

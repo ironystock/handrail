@@ -6,14 +6,14 @@ This document defines how agents drive an htmx 4 page through the `handrail` ext
 it names a control, what each action does, how the extension waits for htmx, when a person must approve, what is
 published to WebMCP, and what a server can do with a request an agent caused.
 
-**This is partly built, and nothing is released.** The [client](../client/README.md) has Level 1: it reads a page (§5 to
+**This is partly built.** The [client](../client/README.md), whose first release is 0.1.0, has Level 1: it reads a page (§5 to
 §7) and acts on it, with approvals (§8 to §12). It also publishes the page tools to WebMCP (§13) and named tools (§14).
 Its README lists
 [where it differs](../client/README.md#departures-from-the-spec) from this document. The Go package
 [`hx`](../hx/hx.go) helps a server with §15.
 
-The names the maintainer has decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)). They also
-settled, on 2026-12-13, that an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are
+The names the maintainer has decided are marked "decided" in §4.1 ([ADR 0002](../docs/adr/0002-names.md)), and on
+2026-12-15 they also decided `ruleApproval` and `'approve'` (§10.4). They also settled, on 2026-12-13, that an `allow` may answer a confirm only by explicit opt-in (§10.4), that htmx requests are
 held for approval (§10.3), that pressing needs an exact name (§6.2), and that version 1 doesn't put reads to `allow`,
 tell the server about approvals, read page text or load infinite scroll. Every other name, number and shape in this
 document is a proposal. The concept, and why it was chosen, is in [ADR 0001](../docs/adr/0001-concept.md).
@@ -124,9 +124,9 @@ members can be added.
 | events | `htmx:handrail:*` | decided |
 | configuration | `htmx.config.handrail` | decided |
 | marks | `hx-handrail:confirm`, `hx-handrail:hidden`, `hx-handrail:secret` | decided |
-| file | `hx-handrail.js` | proposed |
-| npm package | `htmx-ext-handrail` | proposed, not published |
-| JavaScript API | `htmx.handrail` | proposed |
+| file | `hx-handrail.js` | decided |
+| npm package | `htmx-ext-handrail` | decided, not published |
+| JavaScript API | `htmx.handrail` | decided |
 | WebMCP tool names | `handrail_snapshot`, `handrail_query`, `handrail_act` | decided |
 | request header | `HX-Handrail` | decided |
 | response header | `HX-Handrail-Result` | decided |
@@ -1220,7 +1220,7 @@ page tools don't have it.
 #### Letting the rule answer a confirm
 
 An author who runs agents unattended can let the page's own rule answer, with two explicit choices. The name
-`ruleApproval` and the string `'approve'` are proposals.
+`ruleApproval` and the string `'approve'` were decided on 2026-12-15.
 
 ```js
 htmx.handrail.use({
@@ -1886,12 +1886,13 @@ holds only that template empties the swap target (htmx.js:1281, 1329-1340).
 
 ### 21.2 Still open
 
-1. **Remaining names.** The file, the npm package and the JavaScript API (§4.1), and `ruleApproval` and `'approve'`
-   (§10.4), are proposals.
-2. **Strict refs.** A ref fails when its control's label changes (§5.5), so "Save" becoming "Save (2)" costs an agent
+The remaining names, the file, the npm package and the JavaScript API (§4.1), and `ruleApproval` and `'approve'`
+(§10.4), were decided on 2026-12-15 and are no longer open.
+
+1. **Strict refs.** A ref fails when its control's label changes (§5.5), so "Save" becoming "Save (2)" costs an agent
    another call. So does a token in a row's form that changes on every render.
-3. **The numbers** (§4.4). There is code to measure now, and nobody has measured it.
-4. **Not now.** These came up in the reviews of 2026-12-13 and were left out. Don't build them without a decision:
+2. **The numbers** (§4.4). There is code to measure now, and nobody has measured it.
+3. **Not now.** These came up in the reviews of 2026-12-13 and were left out. Don't build them without a decision:
    - returning the text of a 422 response that isn't tied to its field through ARIA (§5.6);
    - what to do when an agent sets a field that the person is typing in. Today the agent's value replaces theirs;
    - limiting how often an agent can repeat a question that nobody answers. Only a `declined` is remembered (§10.3);

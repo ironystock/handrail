@@ -9,6 +9,11 @@ decision-makers: ironystock
 `accepted` covers the rows marked **Decided** below. Rows marked **Proposed** are settled when the maintainer reviews
 [`spec/spec.md`](../../spec/spec.md).
 
+**Update (2026-12-15).** The maintainer decided the three rows still marked **Proposed** as proposed: the file
+`hx-handrail.js`, the npm package `htmx-ext-handrail` (still not published) and the in-page API `htmx.handrail`. They
+also decided `ruleApproval` and `'approve'` ([ADR 0001](0001-concept.md), spec §10.4). The table below is kept as it
+was written.
+
 ## Context and Problem Statement
 
 handrail needs an htmx registered name, an attribute namespace, event names, safety marks, headers and tool names.

@@ -1,8 +1,7 @@
 // Nothing unapproved goes out: the last comparison, hidden hooks and things that throw (§10.3 steps 5 and 6).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { join } from '../build.mjs';
-import { open, sent } from './helpers.mjs';
+import { build, open, sent } from './helpers.mjs';
 import { ASK, act, answer, approve, assertOk, begin, codeOf, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
 const MARKED = '<button hx-post="/x" hx-vals=\'{"a": "1"}\' hx-target="#t" hx-handrail:confirm="Sure?">Go</button><p id="t"></p>';
@@ -66,7 +65,7 @@ test('§10.3 step 5 another extension hides a hook, or clears the question: noth
     ['htmx_confirm: () => { throw new Error("broken"); }', null]
   ];
   for (const [hooks, code] of hides) {
-    const page = await open(t, MARKED, { handrail: false, allow: /broken/, scripts: { '/first.js': extension(hooks), '/client.js': join(), '/ask.js': ASK } });
+    const page = await open(t, MARKED, { handrail: false, allow: /broken/, scripts: { '/first.js': extension(hooks), '/client.js': build(), '/ask.js': ASK } });
     const done = await act(page, press('Go'));
     if (code) assert.equal(codeOf(done), code);
     else assert.equal(done.ok, false);
@@ -90,7 +89,7 @@ test('§10.3 a question that a listener adds is asked through the handler, not w
 test('§4.2, §10.3 something of handrail\'s own that throws fails closed, and the queue goes on', async t => {
   // Each replaces a function of the client with one that throws when it meets this page's marked button.
   for (const name of ['coverOf', 'bodyPrint', 'subjectOf', 'placeOf', 'holdField', 'describeEntries', 'describeRequest', 'askRule', 'askPerson']) {
-    const broken = join([{ name: '98-break.js', text: `
+    const broken = build([{ name: '98-break.js', text: `
       const original = ${name};
       ${name} = (...args) => { if (window.breaking && inFlight.size) throw new Error('broken'); return original(...args); };` }]);
     const page = await open(t, `${MARKED}<button hx-post="/y">Next</button>`, { handrail: false, allow: /broken/, config: '{"handrail": {"timeout": 1500}}',

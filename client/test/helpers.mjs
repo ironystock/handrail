@@ -4,10 +4,19 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { after, before } from 'node:test';
 import { chromium } from 'playwright-core';
-import { join } from '../build.mjs';
+import { join, minify } from '../build.mjs';
 
 export const CSP = "script-src 'self'";
 const file = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+/**
+ * HANDRAIL_FILE=min runs the tests against hx-handrail.min.js: it is served as /hx-handrail.js, and every build that a
+ * test makes is minified the same way. Unset, they run against hx-handrail.js.
+ */
+export const isMin = process.env.HANDRAIL_FILE === 'min';
+if (![undefined, '', 'min'].includes(process.env.HANDRAIL_FILE)) throw new Error('HANDRAIL_FILE is min or unset');
+/** The client with these fragments joined in, as the file under test is built. */
+export const build = (extra = []) => (isMin ? minify(join(extra)) : join(extra));
 
 let browser;
 let server;
@@ -23,8 +32,8 @@ let finish = async () => {};
 const fixed = new Map([
   ['/htmx.js', file('../node_modules/htmx.org/dist/htmx.js')],
   ['/htmx.min.js', file('../node_modules/htmx.org/dist/htmx.min.js')],
-  ['/hx-handrail.js', file('../hx-handrail.js')],
-  ['/hx-handrail-exposed.js', join([{ name: '98-expose.js', text: file('98-expose.js') }])]
+  ['/hx-handrail.js', file(isMin ? '../hx-handrail.min.js' : '../hx-handrail.js')],
+  ['/hx-handrail-exposed.js', build([{ name: '98-expose.js', text: file('98-expose.js') }])]
 ]);
 
 before(async () => {

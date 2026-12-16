@@ -17,7 +17,7 @@ maintainer's request, with these docs as its first commit. Everything pushed to 
 [`docs/adr/`](docs/adr/0001-concept.md)). Phase 1's spec, [`spec/spec.md`](spec/spec.md), is approved as a
 working draft to build from. The skeleton, the MIT [`LICENSE`](LICENSE) and the bridge (snapshot, query, act, approvals)
 are built and merged to `main` (PR #1, 2026-12-14), and so are WebMCP publishing (PR #2) and named tools (PR #3,
-2026-12-15). A release doesn't exist yet.
+2026-12-15). Version 0.1.0, the first release, is prepared and not yet tagged; nothing is on npm.
 Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---
@@ -119,8 +119,13 @@ approved as proposed, with `client/src/` holding small files that are joined int
 package marked private. The first stretch runs to a working bridge (snapshot, query, act, approvals) with browser tests,
 on a branch, shown as a pull request before anything reaches `main`.
 
+**Decided (2026-12-15):** the names ADR 0002 still marked Proposed, as proposed: the file `hx-handrail.js`, the npm
+package `htmx-ext-handrail` (not published) and the in-page API `htmx.handrail`; also `ruleApproval` and
+`'approve'` (spec §10.4). The first release is 0.1.0, with a minified copy, `client/hx-handrail.min.js`, built by
+esbuild as a dev dependency.
+
 **Open: for the maintainer**
-- The names still marked Proposed in ADR 0002: the file, npm package and in-page API; also `ruleApproval` and `'approve'` (spec §21.2).
+- The tag and GitHub release for 0.1.0, and the listing on vibehyper.media (Q10), which they confirm first.
 
 ---
 
