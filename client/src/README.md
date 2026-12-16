@@ -3,6 +3,8 @@
 `build.mjs` joins these files in order into one function, `../hx-handrail.js`. They are fragments, not modules: they share
 one scope, and nothing may be imported or exported. Numbers have gaps. Up to 60 they read
 the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in 93, 95 and 98.
+Files that share a number are joined in name order. A top-level `const` that a file uses as it loads, such as the
+limits of `94-shape.js` in the schema of `96-act.js`, must come from an earlier file.
 
 | File | What it holds | Spec |
 |---|---|---|
@@ -30,7 +32,8 @@ the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in
 | `68-changes.js` | the late `toggle` and `close` events of dialogs, details and popovers | §9.1 |
 | `70-links.js` | a link for each request a step caused, its header and its end | §9.1, §12 |
 | `72-covers.js` | which confirm covers a request or a direct action; `predict`, which says so beforehand; and the client's own words | §5.6, §10.3 |
-| `74-entries.js` | what a request sends, to show and to compare | §10.3 |
+| `74-entries.js` | what an htmx request sends, as a person or a rule is shown it | §10.3 |
+| `75-direct.js` | what a direct action sends; a request described, and printed to compare later | §10.3 |
 | `76-questions.js` | `askRule`, `askPerson`, `whyNotApproved`, `isAsking`, and what was declined | §10.3 to §10.5 |
 | `77-guard.js` | judges the real clicks, submits and followed links that a step causes | §10.3 |
 | `78-hold.js` | `decide`, `hold`, `approve`, `deny` | §10.3, §10.4 |
@@ -46,7 +49,8 @@ the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in
 | `91-dispatch.js` | the dispatch itself, and the verdict on the step | §9.3 to §9.6 |
 | `92-results.js` | results, errors with a control, and events | §4.6, §11 |
 | `93-named.js` | `namedTools`: the definitions of named tools, from the live page, and `warnOnce` | §14.1 to §14.3, §14.5 |
-| `94-calls.js` | the shape check, the queue of calls, cancelling, navigation | §7.3, §9.5, §9.6 |
+| `94-calls.js` | the queue of calls, cancelling, navigation | §9.5, §9.6 |
+| `94-shape.js` | the shape check of a call, and the limits of act | §7.3 |
 | `95-invoke.js` | `callTool`: a named tool's input checked, then, when the call begins, run as the steps of an act | §14.2, §14.3 |
 | `96-act.js` | `act`, `call` and the definition of `handrail_act` | §4.5, §7.3 |
 | `97-publish.js` | `publish`, the one adapter for `document.modelContext`, and `bothRules`, the rule of a call from WebMCP | §10.4, §13 |
