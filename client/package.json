@@ -11,6 +11,8 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
+    "record": "node test/record.mjs",
+    "record:check": "node test/record.mjs --check",
     "test": "node --test --test-timeout=120000 \"test/*.test.mjs\""
   },
   "devDependencies": {

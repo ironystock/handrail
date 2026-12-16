@@ -1,4 +1,4 @@
-{{define "settings-form"}}<form id="settings" aria-label="Project settings" hx-post="/settings" hx-swap="outerHTML">
+{{define "settings-form"}}<form id="settings" aria-label="Project settings" hx-post="{{at "/settings"}}" hx-swap="outerHTML">
       <p><label for="settings-name">Project name</label>
         <input id="settings-name" name="name" value="{{.Name}}" required maxlength="60" autocomplete="off"
                {{- if .Problem}} aria-invalid="true" aria-describedby="settings-name-problem" autofocus{{end}}></p>
@@ -19,7 +19,7 @@
 <hx-partial hx-target="#project-name">{{.Name}}</hx-partial>
 {{template "status" .Status}}{{end}}
 
-{{define "transfer-form"}}<form id="transfer" aria-label="Transfer ownership" hx-post="/transfer" hx-swap="outerHTML">
+{{define "transfer-form"}}<form id="transfer" aria-label="Transfer ownership" hx-post="{{at "/transfer"}}" hx-swap="outerHTML">
       <p>Owner: <strong>{{.Owner}}</strong>. The server accepts a transfer only from a person.</p>
       <p><label for="transfer-owner">New owner</label>
         <select id="transfer-owner" name="owner"{{if .Problem}} aria-invalid="true" aria-describedby="transfer-problem"{{end}}>

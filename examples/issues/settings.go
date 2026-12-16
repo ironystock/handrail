@@ -43,7 +43,7 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request) {
 		view.Problem = "Use at most 60 characters."
 	}
 	if view.Problem != "" {
-		render(w, http.StatusUnprocessableEntity, "settings-form", view)
+		s.render(w, http.StatusUnprocessableEntity, "settings-form", view)
 		return
 	}
 	s.store.edit(hx.ClaimsAgent(r), "Saved the settings", func(st *state) { st.settings = view.settings })
@@ -56,7 +56,7 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	view.Status = "Settings saved."
 	w.Header().Set("HX-Trigger", activityChanged)
-	render(w, http.StatusOK, "settings-saved", view)
+	s.render(w, http.StatusOK, "settings-saved", view)
 }
 
 // transfer is the action the server refuses to agents. The control carries no
@@ -78,16 +78,16 @@ func (s *server) transfer(w http.ResponseWriter, r *http.Request) {
 	}
 	owner := field(r, "owner")
 	if !slices.Contains(people, owner) {
-		render(w, http.StatusUnprocessableEntity, "transfer-form", transferView{
+		s.render(w, http.StatusUnprocessableEntity, "transfer-form", transferView{
 			Owner: s.store.snapshot().owner, Problem: "Choose a person.",
 		})
 		return
 	}
 	s.store.edit(false, "Transferred ownership to "+owner, func(st *state) { st.owner = owner })
 	w.Header().Set("HX-Trigger", activityChanged)
-	render(w, http.StatusOK, "transfer-form", transferView{Owner: owner, Status: "The owner is now " + owner + "."})
+	s.render(w, http.StatusOK, "transfer-form", transferView{Owner: owner, Status: "The owner is now " + owner + "."})
 }
 
 func (s *server) activity(w http.ResponseWriter, _ *http.Request) {
-	render(w, http.StatusOK, "activity", s.store.snapshot().activity)
+	s.render(w, http.StatusOK, "activity", s.store.snapshot().activity)
 }

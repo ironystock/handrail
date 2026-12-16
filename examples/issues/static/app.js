@@ -100,10 +100,12 @@
 
   // Only where there is WebMCP. The browser's agent is not one this page wrote, so it gets a rule of its own: no
   // ownership transfer, which the server accepts only from a person anyway, and no delete that wouldn't ask a person
-  // first. Delete asks, and through WebMCP only a person can answer.
+  // first. Delete asks, and through WebMCP only a person can answer. request.path is the whole path, so it starts with
+  // the base path the server puts every route under (-base), which the page gives in <html data-base>.
   if (window.htmx?.handrail && document.modelContext) {
+    const transfer = `${document.documentElement.dataset.base ?? ''}/transfer`;
     window.issuesPublished = htmx.handrail.publish({
-      allow: ({ request, sentence }) => request?.path !== '/transfer' && !(request?.method === 'DELETE' && !sentence),
+      allow: ({ request, sentence }) => request?.path !== transfer && !(request?.method === 'DELETE' && !sentence),
     }).catch((error) => console.warn('handrail: nothing was published to WebMCP.', error));
 
     // handrail looks for named tools, such as create_issue in the New issue dialog, when htmx processes or swaps, and

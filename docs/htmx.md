@@ -202,11 +202,11 @@ await htmx.handrail.act({ steps: [
 ] })
 ```
 
-The page then asks you to approve it.
-
-For an agent that uses WebMCP, open `http://127.0.0.1:4930/demo` and press **Run the scripted agent**. The agent is a
-fixed script in [`demo-agent.js`](../examples/issues/static/demo-agent.js), not a model. It calls the tools handrail
-registered, through the vendored [W3C WebMCP polyfill](../examples/issues/static/vendor/README.md) or the browser's own
-WebMCP, and the page says which. It files an issue with `create_issue`, closes another with `close_issue`, asks to
-delete the new one, which you approve or decline, and tries a transfer that the page's rule refuses. No browser's own
-agent can reach tools through the polyfill.
+The page then asks you to approve it. For an agent that uses WebMCP, open `http://127.0.0.1:4930/demo` and press
+**Run the scripted agent**. The agent is a fixed script in [`demo-agent.js`](../examples/issues/static/demo-agent.js),
+not a model. It calls the tools handrail registered, through the vendored
+[W3C WebMCP polyfill](../examples/issues/static/vendor/README.md) or the browser's own WebMCP, and the page says which.
+It files an issue with `create_issue`, closes another with `close_issue`, asks to delete the new one, which you
+approve or decline, and tries a transfer that the page's rule refuses. No browser's own agent can reach tools
+through the polyfill. `-base /demo/handrail` serves it all under that path. A real run of the demo, recorded that
+way for a site with no server, is in [`recording/`](../examples/issues/recording/README.md).

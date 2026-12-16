@@ -45,7 +45,7 @@ type createdView struct {
 const activityChanged = "activity-changed"
 
 func (s *server) home(w http.ResponseWriter, _ *http.Request) {
-	render(w, http.StatusOK, "home", s.page())
+	s.render(w, http.StatusOK, "home", s.page())
 }
 
 // page is what the home page and the demo show.
@@ -68,7 +68,7 @@ func (s *server) detail(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	render(w, http.StatusOK, "detail", map[string]any{"Title": i.Title, "Handrail": s.hasScript(), "Issue": i})
+	s.render(w, http.StatusOK, "detail", map[string]any{"Title": i.Title, "Handrail": s.hasScript(), "Issue": i})
 }
 
 func (s *server) search(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +78,7 @@ func (s *server) search(w http.ResponseWriter, r *http.Request) {
 	if len(found) == 1 {
 		status = "Showing 1 issue."
 	}
-	render(w, http.StatusOK, "results", listView{Issues: found, Query: q, Status: status})
+	s.render(w, http.StatusOK, "results", listView{Issues: found, Query: q, Status: status})
 }
 
 func (s *server) create(w http.ResponseWriter, r *http.Request) {
@@ -95,12 +95,12 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		form.issue, form.Problem = s.store.create(form.issue, hx.ClaimsAgent(r))
 	}
 	if form.Problem != "" || form.BodyProblem != "" {
-		render(w, http.StatusUnprocessableEntity, "new-form", form)
+		s.render(w, http.StatusUnprocessableEntity, "new-form", form)
 		return
 	}
 	st := s.store.snapshot()
 	w.Header().Set("HX-Trigger", activityChanged+", issue-created")
-	render(w, http.StatusOK, "created", createdView{
+	s.render(w, http.StatusOK, "created", createdView{
 		Form: formView{issue: issue{Label: st.settings.DefaultLabel}},
 		List: listView{Issues: st.issues, Status: fmt.Sprintf("Created %s: %s", ref(form.ID), form.Title)},
 	})
@@ -110,10 +110,10 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 func (s *server) row(w http.ResponseWriter, r *http.Request) {
 	i, ok := s.store.get(pathID(r))
 	if !ok {
-		gone(w, r)
+		s.gone(w, r)
 		return
 	}
-	render(w, http.StatusOK, "row", rowView{issue: i, Draft: i.Title, Editing: strings.HasSuffix(r.URL.Path, "/edit")})
+	s.render(w, http.StatusOK, "row", rowView{issue: i, Draft: i.Title, Editing: strings.HasSuffix(r.URL.Path, "/edit")})
 }
 
 func (s *server) rename(w http.ResponseWriter, r *http.Request) {
@@ -121,11 +121,11 @@ func (s *server) rename(w http.ResponseWriter, r *http.Request) {
 	i, problem, ok := s.store.rename(id, title, hx.ClaimsAgent(r))
 	switch {
 	case !ok:
-		gone(w, r)
+		s.gone(w, r)
 	case problem != "":
-		render(w, http.StatusUnprocessableEntity, "row", rowView{issue: i, Editing: true, Draft: title, Problem: problem})
+		s.render(w, http.StatusUnprocessableEntity, "row", rowView{issue: i, Editing: true, Draft: title, Problem: problem})
 	default:
-		changed(w, i, "Renamed "+ref(id)+".")
+		s.changed(w, i, "Renamed "+ref(id)+".")
 	}
 }
 
@@ -134,19 +134,19 @@ func (s *server) label(w http.ResponseWriter, r *http.Request) {
 	if !slices.Contains(labels, label) {
 		i, ok := s.store.get(id)
 		if !ok {
-			gone(w, r)
+			s.gone(w, r)
 			return
 		}
-		render(w, http.StatusUnprocessableEntity, "row", rowView{issue: i, Status: "Not changed: choose one of the listed options."})
+		s.render(w, http.StatusUnprocessableEntity, "row", rowView{issue: i, Status: "Not changed: choose one of the listed options."})
 		return
 	}
 	done := "Labelled " + ref(id) + " " + label
 	i, ok := s.store.change(id, hx.ClaimsAgent(r), done, func(i *issue) { i.Label = label })
 	if !ok {
-		gone(w, r)
+		s.gone(w, r)
 		return
 	}
-	changed(w, i, done+".")
+	s.changed(w, i, done+".")
 }
 
 func (s *server) setClosed(closed bool) http.HandlerFunc {
@@ -155,33 +155,33 @@ func (s *server) setClosed(closed bool) http.HandlerFunc {
 		id := pathID(r)
 		i, ok := s.store.change(id, hx.ClaimsAgent(r), verb+ref(id), func(i *issue) { i.Closed = closed })
 		if !ok {
-			gone(w, r)
+			s.gone(w, r)
 			return
 		}
-		changed(w, i, verb+ref(id)+".")
+		s.changed(w, i, verb+ref(id)+".")
 	}
 }
 
 func (s *server) remove(w http.ResponseWriter, r *http.Request) {
 	i, ok := s.store.remove(pathID(r), hx.ClaimsAgent(r))
 	if !ok {
-		gone(w, r)
+		s.gone(w, r)
 		return
 	}
 	w.Header().Set("HX-Trigger", activityChanged)
-	render(w, http.StatusOK, "status", "Deleted "+ref(i.ID)+": "+i.Title)
+	s.render(w, http.StatusOK, "status", "Deleted "+ref(i.ID)+": "+i.Title)
 }
 
-func changed(w http.ResponseWriter, i issue, status string) {
+func (s *server) changed(w http.ResponseWriter, i issue, status string) {
 	w.Header().Set("HX-Trigger", activityChanged)
-	render(w, http.StatusOK, "row", rowView{issue: i, Status: status})
+	s.render(w, http.StatusOK, "row", rowView{issue: i, Status: status})
 }
 
 // gone answers for an issue someone else has deleted. Every control that names
 // an issue targets its row, so deleting the target takes the stale row away.
-func gone(w http.ResponseWriter, r *http.Request) {
+func (s *server) gone(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("HX-Reswap", "delete")
-	render(w, http.StatusNotFound, "status", "Issue #"+r.PathValue("id")+" no longer exists.")
+	s.render(w, http.StatusNotFound, "status", "Issue #"+r.PathValue("id")+" no longer exists.")
 }
 
 // pathID returns the issue number in the path, or 0, which no issue has.

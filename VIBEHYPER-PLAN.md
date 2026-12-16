@@ -3,11 +3,11 @@
 This maps every requirement in [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md) to a file here or to a task for a later
 vibehyper session. `C §n` means a section of that contract. Written 2026-12-13.
 
-**What was checked.** The states of files in this repo were last checked on 2026-12-15, for the `v0.1.0` tag
-(branch `release/v0.1.0`, from `main` at `f233db7`). They were first written from branch
-`build/bridge` at `ee8e16d`, on 2026-12-13. The private vibehyper repo was not opened. Everything about it comes
-from the contract, which describes commit `3cd83eb` plus one later change (the "coming soon" entry), so a vibehyper
-session must check first.
+**What was checked.** The states of files in this repo were last checked on 2026-12-15, for the `v0.1.0` tag (branch
+`release/v0.1.0`, from `main` at `f233db7`), and §3's answers and §4.1 row 1 on 2026-12-16 (`build/recording`). They
+were first written from branch `build/bridge` at `ee8e16d`, on 2026-12-13. The private vibehyper repo was not opened.
+Everything about it comes from the contract, which describes commit `3cd83eb` plus one later change (the "coming soon"
+entry), so a vibehyper session must check first.
 
 **States.** *Exists*: in the tree on that branch, or recorded as done in this repo's docs. *In part*: some of it exists,
 as the row says. *Planned*: not started. *Blocked*: waits for something named in the row.
@@ -91,7 +91,7 @@ Fix the poster's source and run the generator. Don't edit the generated fragment
 |---|---|---|---|---|
 | The real extension, with publishing (spec Level 2) | 3.3 | Repo | `client/hx-handrail.js`, joined from `client/src/` | exists: the bridge (Level 1), publishing and named tools (Level 2) |
 | A page and answers from handrail's own code | 1.4, 3.3 | Repo | `examples/issues/`, with seeded state | exists |
-| Answers for the hub's responder | 1.4, 3.1 | Repo and VH | open, see below | blocked: needs the decision below |
+| Answers for the hub's responder | 1.4, 3.1 | Repo and VH | `examples/issues/recording/`: `demo.json`, a recorded real run under `-base /demo/handrail`, and `player.mjs`, a reference player; see below | in part: the recording and player exist, tested with no server; the hub's responder is VH |
 | Polyfill copied into vibehyper, not from a CDN | 3.3 | VH | `@w3c/webmcp-polyfill` `dist/polyfill.js`; 0.2.2 is the version tested. Confirm its licence first | planned |
 | Scripted agent in an external file | 3.3 | VH | calls `document.modelContext.getTools()` and `executeTool()` on the tools handrail registered | planned; `examples/issues/static/demo-agent.js` is one to start from |
 | Honest label; hub demo rules | 1.4, 3.3 | VH | "scripted agent, real registration", and say the polyfill isn't browser support. External scripts only, no `hx-on`, whole-second polling, `/demo/…` routes | planned |
@@ -102,11 +102,10 @@ tool definitions ([live tests §10](research/notes/htmx-live-tests.md)). That wa
 throwaway stand-in for handrail. Since then the example's `/demo` page has run the real client over the vendored
 polyfill 0.2.2, under `script-src 'self'`, in its tests in Edge and Playwright's Chromium. It has **not** been tried on the hub, whose policy also allows one Cloudflare origin.
 
-**Open: where the hub's answers come from.** `examples/issues/` is a Go server, while the hub answers in page
-JavaScript. A real project's answers must come from its own code or a recording (C §1.4). Proposal [inf]: the example
-exports the fragments for the scripted run, including a declined approval, and the responder plays them back. The
-alternative is a JavaScript copy of the handler, which could drift from the Go code. The example is built without it.
-A confirm that arrives through WebMCP always needs a person (spec §13.1), so the script must stop and wait for the visitor.
+**Decided: the hub's answers are a recording** (C §1.4), not a JavaScript port. `npm run record` in `client/` runs the
+demo in a browser on the Go server under `-base /demo/handrail`, approving and declining the delete, into
+`examples/issues/recording/`. Tests play it with `player.mjs` and no server. Only the scripted run is in it. Reset is a
+native form POST, unseen by a responder hooking only htmx and `fetch` [inf]. WebMCP confirms need a person (spec §13.1).
 
 **To test in the vibehyper session:** reading `POST` arguments in a hub handler, untested end to end (C §3.1); that
 handrail's check of the approved request and the hub's responder both work on `htmx:before:request` [inf]; and the shared
@@ -118,7 +117,7 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 
 | # | Requirement | File or task | State |
 |---|---|---|---|
-| 1 | Annotated tags, each with a GitHub release | release step | planned |
+| 1 | Annotated tags, each with a GitHub release | release step | exists: `v0.1.0`, an annotated tag with a GitHub release |
 | 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists; `0.1.0` is dated and tagged `v0.1.0` |
 | 3 | A licence with a `<Name> License` line | `LICENSE`, first line `MIT License` | exists |
 | 4 | README and docs in the strict Markdown subset, with stable headings | `README.md` (§4.2), `docs/htmx.md` | exists |
@@ -137,8 +136,7 @@ with a name and version (`0.1.0`), and `README.md`. `hx/` gives the Go API step 
 
 ### 4.2 README headings
 
-C §2.2 item 4 suggests these. Renaming one later breaks the tenant's build, so settle them before the first tag. All
-seven are in `README.md` as prepared for 0.1.0 (2026-12-15).
+C §2.2 item 4 suggests these. Renaming one later breaks the tenant's build. All seven are in `README.md` at `v0.1.0`.
 
 | Heading | Draws on | State |
 |---|---|---|
@@ -187,12 +185,11 @@ handrail's example is in Go, so it would need a port or WebAssembly, which the t
 
 1. [x] Repo: finish the review of the bridge on `build/bridge`; the maintainer reviews the pull request. (Merged as PR #1.)
 2. [x] Repo: build publishing (spec Level 2), which the demo needs. (PR #2, and named tools in PR #3.)
-3. [ ] Repo and maintainer: decide how the example's answers reach the hub (§3), then add that to `examples/issues/`.
+3. [x] Repo and maintainer: decide how the example's answers reach the hub (§3), then add that to `examples/issues/`. (A recording.)
 4. [x] Maintainer: settle the Proposed names. (2026-12-15.)
 5. [ ] Repo: rewrite `README.md` with the §4.2 headings, handle, htmx version and status; write the tagline and facts. Re-check RESEARCH.md §2.5 before any support claim.
    (Prepared for 0.1.0 except the facts, which are drawn from the README at the tag.)
-6. [ ] Maintainer: agree to the first tag. Repo: set versions, date `CHANGELOG.md`, tag and release.
-   (Versions are set to 0.1.0 and `CHANGELOG.md` is dated; the tag and release are not made.)
+6. [x] Maintainer: agree to the first tag. Repo: set versions, date `CHANGELOG.md`, tag and release. (`v0.1.0`, 2026-12-15.)
 7. [ ] Maintainer: confirm the listing, symbol, accent and skin.
 8. [ ] VH: check the "coming soon" entry, and search for the stale copy (§2).
 9. [ ] VH: copy in the tagged client and the polyfill; build the demo; test it under the hub's own CSP.

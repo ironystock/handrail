@@ -8,7 +8,7 @@ import "net/http"
 func (s *server) demo(w http.ResponseWriter, _ *http.Request) {
 	data := s.page()
 	data["Demo"] = true
-	render(w, http.StatusOK, "demo", data)
+	s.render(w, http.StatusOK, "demo", data)
 }
 
 // demoReset puts back the seed issues, settings and owner, so the demo can run
@@ -16,5 +16,5 @@ func (s *server) demo(w http.ResponseWriter, _ *http.Request) {
 // page that uses it.
 func (s *server) demoReset(w http.ResponseWriter, r *http.Request) {
 	s.store.reset()
-	http.Redirect(w, r, "/demo", http.StatusSeeOther)
+	http.Redirect(w, r, s.base+"/demo", http.StatusSeeOther)
 }

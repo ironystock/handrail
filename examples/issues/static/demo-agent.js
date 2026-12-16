@@ -6,6 +6,8 @@
 
   const byId = (id) => document.getElementById(id);
   const context = document.modelContext;
+  // The path the server puts every route under (-base), or ''.
+  const base = document.documentElement.dataset.base ?? '';
 
   // The polyfill installs document.modelContext only where the browser has none, so a getter that is the browser's own
   // code means the browser's WebMCP.
@@ -89,9 +91,9 @@
       if (result.ok === false && !['declined', 'refused'].includes(result.error.code)) return say(`${summary(name, result)} The script stops.`);
     }
     // The server's own log: each line says whether the request claimed to come from an agent.
-    const page = new DOMParser().parseFromString(await (await fetch('/activity')).text(), 'text/html');
+    const page = new DOMParser().parseFromString(await (await fetch(`${base}/activity`)).text(), 'text/html');
     const lines = [...page.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim());
-    entry('What the server logged, newest first', 'GET /activity')(lines.join(' | '));
+    entry('What the server logged, newest first', `GET ${base}/activity`)(lines.join(' | '));
   };
 
   document.addEventListener('DOMContentLoaded', async () => {

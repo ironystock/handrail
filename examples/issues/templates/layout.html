@@ -1,19 +1,19 @@
 {{define "head"}}<!doctype html>
-<html lang="en">
+<html lang="en"{{with base}} data-base="{{.}}"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · example issues</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="{{at "/app.css"}}">
 {{/* In this order, and not deferred: htmx, then handrail, then the page. The
      demo loads the polyfill before them all and its agent after. */ -}}
-{{if .Demo}}<script src="/js/webmcp-polyfill.js"></script>
+{{if .Demo}}<script src="{{at "/js/webmcp-polyfill.js"}}"></script>
 {{end -}}
-<script src="/js/htmx.min.js"></script>
-{{if .Handrail}}<script src="/js/hx-handrail.js"></script>
+<script src="{{at "/js/htmx.min.js"}}"></script>
+{{if .Handrail}}<script src="{{at "/js/hx-handrail.js"}}"></script>
 {{end -}}
-<script src="/js/app.js"></script>
-{{if .Demo}}<script src="/js/demo-agent.js"></script>
+<script src="{{at "/js/app.js"}}"></script>
+{{if .Demo}}<script src="{{at "/js/demo-agent.js"}}"></script>
 {{end -}}
 </head>
 <body>
@@ -47,7 +47,7 @@
 
 {{define "detail"}}{{template "head" .}}
 <main>
-  <p><a href="/">All issues</a></p>
+  <p><a href="{{at "/"}}">All issues</a></p>
   {{with .Issue}}<h1>{{ref .ID}} {{.Title}}</h1>
   <p>{{if .Closed}}Closed{{else}}Open{{end}}. Labelled {{.Label}}.</p>
   <p class="body">{{if .Body}}{{.Body}}{{else}}No description.{{end}}</p>{{end}}
