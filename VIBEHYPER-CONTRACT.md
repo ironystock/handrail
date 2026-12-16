@@ -342,7 +342,7 @@ Option 4 is the most faithful but the most work.
 - [ ] The maintainer: confirm the listing at the first tagged release. Already settled: Ex. 01 became a "coming soon"
       entry; the licence is MIT.
 - [x] Repo: LICENSE, README (headings per §2.2 item 4), status, htmx version, maintainers, tagline ≤120 chars.
-      README prepared for 0.1.0 on 2026-12-15; the facts for the sheet are still to write.
+      README prepared for 0.1.0 on 2026-12-15; the facts for the sheet are proposed in `docs/listing.md` (from `v0.1.1`).
 - [x] Repo: example server/handler with seeded state (§2.2 item 9 or §3.3 option 5): `examples/issues`, with `-addr`
       and a fixed seed; no `-out DIR` yet.
 - [ ] VH: register entry → `node tools/site/gen.mjs` exits 0 → badge snippet into handrail README.
