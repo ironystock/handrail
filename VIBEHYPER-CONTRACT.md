@@ -94,7 +94,7 @@ prints a README badge snippet (`tools/site/gen.mjs:107`), switches the hub count
   (`tools/site/sheets.mjs:19-21`). [inf] A private repo would be a dead link for visitors. handrail's repo,
   https://github.com/ironystock/handrail, has been **public** since 2026-12-13, so this is met. Listing is
   planned for the first tagged release, confirmed with the maintainer first (HANDOFF.md §2, Q10).
-- [DOC] A **LICENSE** (MIT, decided 2026-12-13; the file is still to be added, HANDOFF.md §2, Q9), **real maintainer handles**, an **honest status**
+- [DOC] A **LICENSE** (MIT, decided 2026-12-13, HANDOFF.md §2, Q9; the file is in the repo as `LICENSE`), **real maintainer handles**, an **honest status**
   (e.g. "experimental · 0.x"), the **htmx version** it targets (hyperplot says `4.0.2`), and a few **facts**
   for the sheet drawn from its README (`site-data/projects.json:2`): `facts` is a list of short plain-text
   strings, one claim each (hyperplot's has seven, e.g. "Language-neutral wire spec (version 1) in three levels,
@@ -325,7 +325,7 @@ sake (a Go reference server would mirror hyperplot), not to make today's tenant 
 | # | Option | Honest label it needs | Suits | Cost | Status |
 |---|---|---|---|---|---|
 | 1 | **Scripted hub responder**, as Ex. 01 does today: real handrail JS on the page, a scripted "agent" calling it, server answers from handrail's own example handler logic | "the agent is scripted" | all concepts, hub plate | low | works today |
-| 2 | **In-page caller over a vendored polyfill**: vendor `@w3c/webmcp-polyfill` `dist/polyfill.js`; a scripted agent uses `document.modelContext.getTools()`/`executeTool()` against the tools handrail really registered | "scripted agent, real registration" | A and B | low-medium | polyfill loads from `<script src>`; under vibehyper CSP untested |
+| 2 | **In-page caller over a vendored polyfill**: vendor `@w3c/webmcp-polyfill` `dist/polyfill.js`; a scripted agent uses `document.modelContext.getTools()`/`executeTool()` against the tools handrail really registered | "scripted agent, real registration" | A and B | low-medium | polyfill loads from `<script src>`; handrail's example runs it with the real client at `/demo` under `script-src 'self'`; under vibehyper CSP untested |
 | 3 | **Recorder POST steps + body-keyed `table` routes** | "recorded at vX (sha7)" | any, tenant | medium, VH-side | unbuilt |
 | 4 | **Tool-call transcript recording**: drive the example page in headless Chrome (as `thumbs.mjs` already does for screenshots), capture tool list → call → request → response → swap, replay as a new route kind | "recorded transcript: model, date, pin" | B best (few tools, batched steps) | high, VH-side | unbuilt; WebMCP under headless Chrome unverified |
 | 5 | **In-page handler bundle** (`docs/live-demos.md`): project CI ships `handler.js` exporting `handle(Request) → Promise<Response>`; runs the real server code in the page, POST bodies native | "the server runs in your browser" | any | high | designed, untested; conflicts with tenant `worker-src 'none'` and the no-`wasm-unsafe-eval` rule (headers.mjs:20), though pure JS needs no wasm |
@@ -341,8 +341,10 @@ Option 4 is the most faithful but the most work.
 
 - [ ] The maintainer: confirm the listing at the first tagged release. Already settled: Ex. 01 became a "coming soon"
       entry; the licence is MIT.
-- [ ] Repo: LICENSE, README (headings per §2.2 item 4), status, htmx version, maintainers, tagline ≤120 chars.
-- [ ] Repo: example server/handler with seeded state (§2.2 item 9 or §3.3 option 5).
+- [x] Repo: LICENSE, README (headings per §2.2 item 4), status, htmx version, maintainers, tagline ≤120 chars.
+      README prepared for 0.1.0 on 2026-12-15; the facts for the sheet are still to write.
+- [x] Repo: example server/handler with seeded state (§2.2 item 9 or §3.3 option 5): `examples/issues`, with `-addr`
+      and a fixed seed; no `-out DIR` yet.
 - [ ] VH: register entry → `node tools/site/gen.mjs` exits 0 → badge snippet into handrail README.
 - [ ] VH: plate `/handrail/` (moved from `/examples/handrail/`, with canonical, `_redirects` and `_headers` updated,
       §1.4), demo per §3.3, stale copy fixed in page, script and poster (`document.modelContext`, attribute name,

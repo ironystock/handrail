@@ -3,8 +3,9 @@
 This maps every requirement in [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md) to a file here or to a task for a later
 vibehyper session. `C §n` means a section of that contract. Written 2026-12-13.
 
-**What was checked.** The states of files in this repo come from branch `build/bridge` at `ee8e16d`, on 2026-12-13. The
-bridge there is under review and still changing. The private vibehyper repo was not opened. Everything about it comes
+**What was checked.** The states of files in this repo were last checked on 2026-12-15, on branch `build/release` cut
+from `main` at `64c546c`, where 0.1.0 is prepared and not yet tagged. They were first written from branch
+`build/bridge` at `ee8e16d`, on 2026-12-13. The private vibehyper repo was not opened. Everything about it comes
 from the contract, which describes commit `3cd83eb` plus one later change (the "coming soon" entry), so a vibehyper
 session must check first.
 
@@ -25,13 +26,13 @@ maintainer's decision. The contract itself doesn't require a tag, a release, npm
 |---|---|---|---|---|
 | Public https repo URL | 1.1, 1.2 | Repo | https://github.com/ironystock/handrail | exists |
 | Licence | 1.1, 1.2 | Repo | `LICENSE` (MIT) | exists |
-| Honest status, e.g. "experimental · 0.x" | 1.1, 1.2 | Repo | `README.md`, Status. The section exists and says nothing can be installed; rewrite it at the tag | planned |
-| Real maintainer handle; htmx version | 1.1, 1.2 | Repo | `ironystock` and `4.0.2`; state both in `README.md` | planned |
+| Honest status, e.g. "experimental · 0.x" | 1.1, 1.2 | Repo | `README.md`, Status: "0.1.0, experimental" | exists |
+| Real maintainer handle; htmx version | 1.1, 1.2 | Repo | `ironystock` and `4.0.2`, both stated in `README.md` | exists |
 | Name, in the badge's characters | 1.1 | Repo | `handrail` (ADR 0002) | exists |
-| Tagline, 120 characters or fewer | 1.1 | Repo | proposal (92): "An agent-first extension for htmx 4: lets agents read and drive the same page a person uses." | planned |
+| Tagline, 120 characters or fewer | 1.1 | Repo | proposal (92), the first line of `README.md`: "An agent-first extension for htmx 4: lets agents read and drive the same page a person uses." | exists |
 | `lang` (16 or fewer), `language` | 1.1 | Repo | propose JavaScript and Go; VH checks how the two fields differ | planned |
 | Facts: short, true, checkable in the repo | 1.2 | Repo | drawn from `README.md` at the tag. Nothing unbuilt goes in, and no browser support beyond RESEARCH.md §2.5 | blocked: needs the tag |
-| First tagged release (the maintainer's gate) | 1.2 | Repo, once the maintainer agrees | `CHANGELOG.md`, an annotated tag and a GitHub release | planned |
+| First tagged release (the maintainer's gate) | 1.2 | Repo, once the maintainer agrees | `CHANGELOG.md`, an annotated tag and a GitHub release | in part: 0.1.0 is prepared, with versions set and `CHANGELOG.md` dated; the tag and release wait for the maintainer |
 | Badge snippet in the README | 1.2 | Repo | `README.md`; the snippet is printed by the hub generator | blocked: needs the listing |
 | Mark: safe square SVG, 16,384 bytes or fewer | 1.3 | Repo hosts the art, VH copies it | optional; not in the approved layout. With a plate, a mark also needs `favicon-32.png` and `apple-touch-180.png` | planned |
 
@@ -67,7 +68,7 @@ the demo was. It doesn't say which register fields that entry uses or where its 
 
 **Example content to clear, if any is left:** the example aside, title, number and stamp, `robots noindex`, made-up
 maintainers and issues, "Repository: None", and install lines naming `/js/handrail.js` (C §1.4). The real file is
-`client/hx-handrail.js`. Retired files are moved, not deleted.
+`client/hx-handrail.js`, or `client/hx-handrail.min.js`, the same script minified. Retired files are moved, not deleted.
 
 **Stale copy.** The contract lists these at `3cd83eb`. The "coming soon" change may have removed them, so search the hub's
 pages, scripts, posters and generated fragments for each string before editing.
@@ -88,17 +89,18 @@ Fix the poster's source and run the generator. Don't edit the generated fragment
 
 | Requirement | C § | Who | File or task | State |
 |---|---|---|---|---|
-| The real extension, with publishing (spec Level 2) | 3.3 | Repo | `client/hx-handrail.js`, joined from `client/src/` | in part: the bridge (Level 1) exists, publishing doesn't |
+| The real extension, with publishing (spec Level 2) | 3.3 | Repo | `client/hx-handrail.js`, joined from `client/src/` | exists: the bridge (Level 1), publishing and named tools (Level 2) |
 | A page and answers from handrail's own code | 1.4, 3.3 | Repo | `examples/issues/`, with seeded state | exists |
 | Answers for the hub's responder | 1.4, 3.1 | Repo and VH | open, see below | blocked: needs the decision below |
 | Polyfill copied into vibehyper, not from a CDN | 3.3 | VH | `@w3c/webmcp-polyfill` `dist/polyfill.js`; 0.2.2 is the version tested. Confirm its licence first | planned |
-| Scripted agent in an external file | 3.3 | VH | calls `document.modelContext.getTools()` and `executeTool()` on the tools handrail registered | blocked: needs publishing |
+| Scripted agent in an external file | 3.3 | VH | calls `document.modelContext.getTools()` and `executeTool()` on the tools handrail registered | planned; `examples/issues/static/demo-agent.js` is one to start from |
 | Honest label; hub demo rules | 1.4, 3.3 | VH | "scripted agent, real registration", and say the polyfill isn't browser support. External scripts only, no `hx-on`, whole-second polling, `/demo/…` routes | planned |
-| Works without native WebMCP | 3.2 item 4 | Repo and VH | handrail tests for `document.modelContext` (spec §13.2); the polyfill supplies it | blocked: needs publishing |
+| Works without native WebMCP | 3.2 item 4 | Repo and VH | handrail tests for `document.modelContext` (spec §13.2); the polyfill supplies it | in part: the example's `/demo` does this; the hub's page is VH |
 
 **What the polyfill test showed.** It loaded from a plain script tag under `script-src 'self'`, and it accepted the three
 tool definitions ([live tests §10](research/notes/htmx-live-tests.md)). That was a local page in headless Edge with a
-throwaway stand-in for handrail. It has **not** been tried on the hub, whose policy also allows one Cloudflare origin.
+throwaway stand-in for handrail. Since then the example's `/demo` page has run the real client over the vendored
+polyfill 0.2.2, under `script-src 'self'`, in its tests in Edge and Playwright's Chromium. It has **not** been tried on the hub, whose policy also allows one Cloudflare origin.
 
 **Open: where the hub's answers come from.** `examples/issues/` is a Go server, while the hub answers in page
 JavaScript. A real project's answers must come from its own code or a recording (C §1.4). Proposal [inf]: the example
@@ -117,11 +119,11 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | # | Requirement | File or task | State |
 |---|---|---|---|
 | 1 | Annotated tags, each with a GitHub release | release step | planned |
-| 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists, nothing released |
+| 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists; `0.1.0` is dated, not yet tagged |
 | 3 | A licence with a `<Name> License` line | `LICENSE`, first line `MIT License` | exists |
-| 4 | README and docs in the strict Markdown subset, with stable headings | `README.md` (§4.2), `docs/htmx.md` | README headings planned, guide exists |
-| 5 | Client files that can be copied; no inline script or `hx-on` in examples; `integrity` and `crossorigin` on CDN scripts | `client/hx-handrail.js`, `examples/issues/`. Commit the joined file, because vibehyper reads the repo at the tag [inf] | exists |
-| 6 | Size budget and repeatable build (negotiable) | the client's build script; a budget only if a Weight section is wanted | planned |
+| 4 | README and docs in the strict Markdown subset, with stable headings | `README.md` (§4.2), `docs/htmx.md` | exists |
+| 5 | Client files that can be copied; no inline script or `hx-on` in examples; `integrity` and `crossorigin` on CDN scripts | `client/hx-handrail.js`, `client/hx-handrail.min.js`, `examples/issues/`. Commit the built files, because vibehyper reads the repo at the tag [inf] | exists |
+| 6 | Size budget and repeatable build (negotiable) | the client's build script; a budget only if a Weight section is wanted | in part: `client/build.mjs` writes both files the same way on every platform, and `--check` fails if either is stale; no budget |
 | 7 | Tests that run offline (negotiable) | client and Go tests, run by `.github/workflows/ci.yml` | exists; npm downloads the test driver first |
 | 8 | Spec with `**Spec version N**` and `(Level N)` headings | `spec/spec.md` | exists |
 | 8 | Conformance fixtures | `spec/conformance/` | planned. The client has browser tests of its own |
@@ -131,21 +133,22 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | 12 | Repo snapshot | nothing to do here; VH reads the public repo | planned |
 
 The loader also needs these at the tag (C §2.1), and all of them exist: `go.mod` with a `go` directive, `client/package.json`
-with a name and version (`0.0.0`; set it at the tag), and `README.md`. `hx/` gives the Go API step something to read.
+with a name and version (`0.1.0`), and `README.md`. `hx/` gives the Go API step something to read.
 
 ### 4.2 README headings
 
-C §2.2 item 4 suggests these. Renaming one later breaks the tenant's build, so settle them before the first tag.
+C §2.2 item 4 suggests these. Renaming one later breaks the tenant's build, so settle them before the first tag. All
+seven are in `README.md` as prepared for 0.1.0 (2026-12-15).
 
 | Heading | Draws on | State |
 |---|---|---|
-| Why | today's README introduction, ADR 0001 | planned |
-| Quick start | `examples/issues/` | planned |
-| Installing (load order, no `defer`) | spec §4.2, `docs/htmx.md` | planned; what it says depends on the release |
-| How it works | spec §5 to §9 | planned |
-| Accessibility and human parity | spec §17 | planned |
-| Security (what an agent may do, confirmation) | spec §10 and §16 | planned |
-| Status | today's Status section | exists |
+| Why | the README introduction, ADR 0001 | exists |
+| Quick start | `examples/issues/` | exists |
+| Installing (load order, no `defer`) | spec §4.2, `docs/htmx.md` | exists: copy the file from the repo at the tag; not on npm |
+| How it works | spec §5 to §9 | exists |
+| Accessibility and human parity | spec §17 | exists |
+| Security (what an agent may do, confirmation) | spec §10 and §16 | exists |
+| Status | "0.1.0, experimental" | exists |
 
 Images, raw HTML (except above the first heading), footnotes, indented code and setext headings make the generator fail.
 
@@ -173,7 +176,8 @@ handrail's example is in Go, so it would need a port or WebAssembly, which the t
 ## 5. Only the maintainer
 
 - Confirm the listing. This plan suggests asking before the first tag too, because the tag triggers it.
-- Settle the names ADR 0002 still marks Proposed: the file, the npm package, `htmx.handrail`, `ruleApproval` and `'approve'` (the last two in spec §21.2).
+- Done 2026-12-15: settled the names ADR 0002 still marked Proposed, as proposed (the file, the npm package,
+  `htmx.handrail`, `ruleApproval` and `'approve'`), and chose 0.1.0 as the first version.
 - Choose the symbol, accent and skin.
 - Set up the tenant's Cloudflare Pages project, custom domain and DNS (C §2.1).
 - Register any origin trial. It is needed only for the browser's real API, not the polyfill demo. How the token is used is unverified (C §3.2 item 4).
@@ -181,13 +185,14 @@ handrail's example is in Go, so it would need a port or WebAssembly, which the t
 
 ## 6. Checklist, in order
 
-1. [ ] Repo: finish the review of the bridge on `build/bridge`; the maintainer reviews the pull request. (The skeleton and
-   the bridge are built.)
-2. [ ] Repo: build publishing (spec Level 2), which the demo needs.
+1. [x] Repo: finish the review of the bridge on `build/bridge`; the maintainer reviews the pull request. (Merged as PR #1.)
+2. [x] Repo: build publishing (spec Level 2), which the demo needs. (PR #2, and named tools in PR #3.)
 3. [ ] Repo and maintainer: decide how the example's answers reach the hub (§3), then add that to `examples/issues/`.
-4. [ ] Maintainer: settle the Proposed names.
+4. [x] Maintainer: settle the Proposed names. (2026-12-15.)
 5. [ ] Repo: rewrite `README.md` with the §4.2 headings, handle, htmx version and status; write the tagline and facts. Re-check RESEARCH.md §2.5 before any support claim.
+   (Prepared for 0.1.0 except the facts, which are drawn from the README at the tag.)
 6. [ ] Maintainer: agree to the first tag. Repo: set versions, date `CHANGELOG.md`, tag and release.
+   (Versions are set to 0.1.0 and `CHANGELOG.md` is dated; the tag and release are not made.)
 7. [ ] Maintainer: confirm the listing, symbol, accent and skin.
 8. [ ] VH: check the "coming soon" entry, and search for the stale copy (§2).
 9. [ ] VH: copy in the tagged client and the polyfill; build the demo; test it under the hub's own CSP.
