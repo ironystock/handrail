@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `examples/issues` takes `-base`, such as `-base /demo/handrail`: every page, fragment, asset and `/demo/reset` is
+  served under that path, and every URL the server writes starts with it. The page gives `app.js` and `demo-agent.js`
+  the base in `<html data-base>`. Without `-base` nothing changes. `-test-reset`'s `/test/reset` stays at the root.
+- `examples/issues/recording/demo.json`, a recording of the demo run on the real server under `-base /demo/handrail`,
+  once with the person approving the delete and once declining it, for a site that answers the demo with no server.
+  It is a list of states, each with the answers to its reads and the writes that lead on, so it doesn't depend on how
+  often the page polls. `npm run record` in `client/` makes it again, byte for byte, and `npm run record:check` only
+  compares. Its format, `handrail-demo/1`, is described in the README beside it, with `player.mjs`, a reference
+  player.
+- Client tests: one records the demo again and fails if `demo.json` differs, and one replays both runs with no server
+  on a made-up https origin, failing on any request the recording can't answer, any write out of order, or any
+  request outside the base.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added
