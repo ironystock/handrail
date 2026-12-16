@@ -45,8 +45,13 @@ type createdView struct {
 const activityChanged = "activity-changed"
 
 func (s *server) home(w http.ResponseWriter, _ *http.Request) {
+	render(w, http.StatusOK, "home", s.page())
+}
+
+// page is what the home page and the demo show.
+func (s *server) page() map[string]any {
 	st := s.store.snapshot()
-	render(w, http.StatusOK, "home", map[string]any{
+	return map[string]any{
 		"Title":    st.settings.Name,
 		"Handrail": s.hasScript(),
 		"List":     listView{Issues: st.issues},
@@ -54,7 +59,7 @@ func (s *server) home(w http.ResponseWriter, _ *http.Request) {
 		"Settings": settingsView{settings: st.settings},
 		"Transfer": transferView{Owner: st.owner},
 		"Activity": st.activity,
-	})
+	}
 }
 
 func (s *server) detail(w http.ResponseWriter, r *http.Request) {

@@ -1,60 +1,27 @@
 // A whole task on the example server in ../examples/issues, with its own page, script and confirm dialog (§10.3, §15.3).
 // It needs Go. Nothing here is mocked: the agent calls act, and the person is Playwright's mouse and keyboard.
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
 import { after, before, beforeEach, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
 import { act, assertOk, begin, codeOf, result } from './acting.mjs';
+import { click as clickOn, hasGo, options, startExample } from './example-server.mjs';
 
-const hasGo = spawnSync('go', ['version']).status === 0;
-const options = { skip: hasGo ? false : 'go isn\'t installed, so the example server can\'t run' };
-const isWindows = process.platform === 'win32';
-
-let server;
+let example;
 let origin;
-let browser;
 let page;
 let problems;
 
-/** `go run` starts the server as a child of its own, so the whole tree is stopped. */
-async function stop() {
-  if (!server || server.exitCode !== null) return;
-  // taskkill reports a failure when a child ends on its own meanwhile, so what counts is whether the server still answers.
-  if (isWindows) spawnSync('taskkill', ['/T', '/F', '/PID', String(server.pid)]);
-  else process.kill(-server.pid);
-  if (origin) await assert.rejects(fetch(origin), 'the example server is still running');
-}
-
 before(async () => {
   if (!hasGo) return;
-  server = spawn('go', ['run', '../examples/issues', '-addr', '127.0.0.1:0', '-client', '.', '-test-reset'],
-    { cwd: fileURLToPath(new URL('../', import.meta.url)), detached: !isWindows });
-  origin = await new Promise((resolve, reject) => {
-    let said = '';
-    const hear = chunk => {
-      said += chunk;
-      const found = /issues example: (http:\S+)/.exec(said);
-      if (found) resolve(found[1]);
-    };
-    server.stdout.on('data', hear);
-    server.stderr.on('data', hear);
-    server.on('error', reject);
-    server.on('exit', code => reject(new Error(`the example server stopped with ${code}: ${said}`)));
-  });
-  const wanted = process.env.HANDRAIL_BROWSER || 'msedge';
-  browser = await chromium.launch(wanted === 'chromium' ? {} : { channel: wanted });
+  example = await startExample();
+  ({ origin } = example);
 });
 
-after(async () => {
-  await browser?.close();
-  await stop();
-});
+after(() => example?.stop());
 
 beforeEach(async () => {
   if (!hasGo) return;
   assert.ok((await fetch(`${origin}/test/reset`, { method: 'POST' })).ok);
-  page = await browser.newPage();
+  page = await example.browser.newPage();
   problems = [];
   page.on('pageerror', error => problems.push(error.message));
   await page.goto(origin);
@@ -71,12 +38,7 @@ async function dialog() {
   return page.locator('#confirm').innerText();
 }
 
-/** A person's click, with the mouse, at the middle of the button. */
-async function click(selector) {
-  await page.locator(selector).scrollIntoViewIfNeeded();
-  const { x, y, width, height } = await page.locator(selector).boundingBox();
-  await page.mouse.click(x + width / 2, y + height / 2);
-}
+const click = selector => clickOn(page, selector);
 /** The call's own requests. The activity list refreshes after each change, as a follow-up. */
 const own = done => done.steps.flatMap(step => step.requests).filter(one => !one.followUp).map(one => `${one.method} ${one.path} ${one.status}`);
 const activity = async () => (await page.evaluate(() => fetch('/activity').then(answer => answer.text())))

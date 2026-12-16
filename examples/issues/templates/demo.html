@@ -1,0 +1,21 @@
+{{/* The demo panel is hidden from agents, so the scripted agent can't read its
+     own transcript or press Run. */}}
+{{define "demo"}}{{template "head" .}}
+<aside id="demo" hx-handrail:hidden aria-labelledby="demo-h">
+  <h2 id="demo-h">Demo: a scripted agent, not a model</h2>
+  <p>The agent on this page is a fixed script in <code>demo-agent.js</code>. It runs the same steps every time and
+    decides nothing. The tools it calls are real: handrail registered them from this page with
+    <code>document.modelContext</code>, which here comes from <strong id="demo-api">(checking…)</strong>.</p>
+  <p>The W3C WebMCP polyfill only lets a script in this page call the tools. It is not browser support, and no
+    browser's own agent can see them through it.</p>
+  <p>The script reads the page, files an issue and closes another with named tools, asks to delete the new issue,
+    which needs you to approve, and tries to transfer ownership, which this page's rule for WebMCP refuses.</p>
+  <p class="actions"><button type="button" id="demo-run" disabled>Run the scripted agent</button></p>
+  <form method="post" action="/demo/reset">
+    <p>Reset puts back the made-up issues, settings and owner, for everyone using this server.
+      <button>Reset the example</button></p>
+  </form>
+  <h3 id="demo-transcript-h">Transcript</h3>
+  <ol id="demo-transcript" aria-labelledby="demo-transcript-h" aria-live="polite"></ol>
+</aside>
+{{template "app" .}}{{template "foot" .}}{{end}}

@@ -30,7 +30,8 @@ Microsoft Edge and in Playwright's Chromium only ([details](client/README.md#bui
 - [`client/`](client/README.md): the browser script, `hx-handrail.js`, with its source and its tests.
 - [`hx/`](hx/hx.go): a Go package for servers, which reads the agent header and answers an agent.
 - [`examples/issues/`](examples/issues/main.go): an issue tracker with made-up data, to try it on. Run
-  `go run ./examples/issues` from the root of the repo.
+  `go run ./examples/issues` from the root of the repo. Its `/demo` page has a scripted agent, labelled as one, that
+  calls the page's tools through the W3C WebMCP polyfill.
 - [`spec/spec.md`](spec/spec.md): the spec, a working draft.
 - [`docs/adr/`](docs/adr/0001-concept.md): what was decided and why.
 - [`HANDOFF.md`](HANDOFF.md): the kickoff document. What handrail is for, what is decided and what is open, four

@@ -12,7 +12,8 @@ import (
 	"strings"
 )
 
-//go:embed templates/*.html static/app.js static/app.css static/vendor/htmx.min.js
+//go:embed templates/*.html static/app.js static/app.css static/demo-agent.js static/vendor/htmx.min.js
+//go:embed static/vendor/webmcp-polyfill.js
 var files embed.FS
 
 // maxForm is far more than any form here sends.
@@ -51,10 +52,14 @@ func newServer(script string, testReset bool) http.Handler {
 	mux.HandleFunc("POST /settings", s.saveSettings)
 	mux.HandleFunc("POST /transfer", s.transfer)
 	mux.HandleFunc("GET /activity", s.activity)
+	mux.HandleFunc("GET /demo", s.demo)
+	mux.HandleFunc("POST /demo/reset", s.demoReset)
 
 	mux.HandleFunc("GET /app.css", asset("static/app.css", "text/css"))
 	mux.HandleFunc("GET /js/app.js", asset("static/app.js", "text/javascript"))
 	mux.HandleFunc("GET /js/htmx.min.js", asset("static/vendor/htmx.min.js", "text/javascript"))
+	mux.HandleFunc("GET /js/webmcp-polyfill.js", asset("static/vendor/webmcp-polyfill.js", "text/javascript"))
+	mux.HandleFunc("GET /js/demo-agent.js", asset("static/demo-agent.js", "text/javascript"))
 	mux.HandleFunc("GET /js/hx-handrail.js", s.handrail)
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)

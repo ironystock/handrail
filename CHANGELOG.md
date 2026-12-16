@@ -28,6 +28,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `Vary: HX-Handrail`. Standard library only, Go 1.24 or later.
 - `examples/issues`, an issue tracker with made-up data, its own confirm dialog, and an action the server refuses to
   agents. The dialog shows the new value when an agent wants to set a marked field that sends nothing.
+- In `examples/issues`: the named tools `create_issue` (the New issue form) and `close_issue` (each open issue's Close
+  button), and `publish` where the page has `document.modelContext`, with a rule that refuses an ownership transfer and
+  any delete that wouldn't ask a person. A demo page, `/demo`, loads the W3C WebMCP polyfill 0.2.2 (vendored, Apache-2.0)
+  and runs a scripted agent, labelled as a fixed script and not a model, that calls the tools handrail registered when a
+  person presses Run: the person approves or declines its delete in the real dialog, and the rule refuses its transfer.
+  It can be reset to the seed data. The polyfill is not browser support. On a branch, under review.
 - `docs/htmx.md`, a guide for page authors.
 - The MIT licence.
 
