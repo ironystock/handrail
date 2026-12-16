@@ -8,7 +8,8 @@ Thumbs.db
 .idea/
 .vscode/
 
-# local scratch and temp output
+# local scratch and temp output, and Claude Code's local state (settings, agent worktrees)
+.claude/
 scratch/
 tmp/
 *.tmp
@@ -18,5 +19,4 @@ tmp/
 .env
 .env.*
 .dev.vars
-.claude/settings.local.json
 !.env.example
