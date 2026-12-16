@@ -2,17 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project will follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html) once it has a release. Nothing has been released yet.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). 0.1.0 is the first release.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-15
 
 ### Added
 
 - `client/hx-handrail.js`, an htmx 4 extension for Level 1 of `spec/spec.md`, with browser tests. `htmx.handrail` has
   `snapshot`, `query`, `act`, `call`, `tools` and `use`. It covers the marks `hx-handrail:confirm`, `hx-handrail:hidden`
   and `hx-handrail:secret`, waiting for htmx requests, holding a request while a person decides, an `allow` rule, the
-  `HX-Handrail` request header and the `htmx:handrail:*` events. Named tools aren't in it.
+  `HX-Handrail` request header and the `htmx:handrail:*` events.
+- `client/hx-handrail.min.js`, the same script minified by esbuild, a dev dependency, with the same banner. Load
+  either file; the build checks both, and the tests can run against either.
 - `htmx.handrail.publish`, which registers the three page tools with WebMCP through `document.modelContext`
   (`spec/spec.md` §13), all or none, with the hints of §13.3. It requires an `allow` rule; a call through WebMCP must
   pass both that rule and the page's, and `'approve'` answers no confirm for it. Without `document.modelContext` it
@@ -21,7 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Named tools (`spec/spec.md` §14): `hx-handrail:tool` and `hx-handrail:description` on a form or an htmx element give
   a tool with its own input schema, worked out from the live page. `tools` and `call` include them, and `publish`
   registers them, keeping them in step with the page after each htmx response. A call runs as an `act`, so every rule
-  applies, and `allow` is told the tool's name. On a branch, under review.
+  applies, and `allow` is told the tool's name.
 - `spec/spec.md`, the specification, a working draft.
 - `hx`, a Go package for the server contract in `spec/spec.md` §15: `ClaimsAgent` reads `HX-Handrail`, `SetResult`
   writes `HX-Handrail-Result`, `RefuseAgent` and `Refuse` answer 403 without changing the page, and `AddVary` adds
@@ -33,13 +37,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   any delete that wouldn't ask a person. A demo page, `/demo`, loads the W3C WebMCP polyfill 0.2.2 (vendored, Apache-2.0)
   and runs a scripted agent, labelled as a fixed script and not a model, that calls the tools handrail registered when a
   person presses Run: the person approves or declines its delete in the real dialog, and the rule refuses its transfer.
-  It can be reset to the seed data. The polyfill is not browser support. On a branch, under review.
+  It can be reset to the seed data. The polyfill is not browser support.
 - `docs/htmx.md`, a guide for page authors.
 - The MIT licence.
 
 ### Security
 
-Fixes from a fourth review of WebMCP publishing and named tools, before any release:
+Fixes from a fourth review of WebMCP publishing and named tools, made before this release:
 
 - A queued call of a named tool works out its tool, row and steps when it starts, and each value it sets must still
   belong to the tool's form. `busy` and `aborted` come before the tool is looked up.
@@ -63,3 +67,6 @@ Fixes from a fourth review of WebMCP publishing and named tools, before any rele
   choose is left out, and `min` and `max` count only when they are numbers. Unlabelled groups get no `"null"` description.
 - Documented: a page script that changes a tool without htmx leaves its registration stale until the next htmx response,
   and a form that polls itself can send an agent's value before a delayed question opens.
+
+[Unreleased]: https://github.com/ironystock/handrail/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ironystock/handrail/releases/tag/v0.1.0

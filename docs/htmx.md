@@ -1,17 +1,12 @@
 # Using handrail on an htmx page
 
-**Nothing here is released yet (2026-12-15).**
+This guide is for version 0.1.0, which isn't on npm. It covers the client (`snapshot`, `query`, `act`, marks,
+confirm, `allow`), publishing to WebMCP, named tools, the Go helpers in `hx/`, and the example in `examples/issues`
+with its scripted demo at `/demo`. Publishing and named tools were tested against a stand-in, in builds with a WebMCP
+flag, and over the W3C WebMCP polyfill only, which is not browser support. The client's
+[README](../client/README.md) lists its limits and where it differs from the spec.
 
-| Part | State |
-|---|---|
-| Go server helpers (`hx/`) and the example page (`examples/issues`) | built, on `main` |
-| The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on `main`. Its [README](../client/README.md) lists its limits and where it differs from the spec |
-| Publishing to WebMCP, `htmx.handrail.publish` | built, on `main`. Tested against a stand-in, in builds with a WebMCP flag, and over the W3C WebMCP polyfill only, which is not browser support |
-| Named tools (`hx-handrail:tool`) | built, on `main`. Same testing as publishing |
-| A scripted demo of WebMCP in the example (`/demo`) | built, on `main`. It runs over the W3C WebMCP polyfill, which is not browser support |
-| npm package, CDN file | not published |
-
-The names `htmx.handrail`, `use`, `ruleApproval` and `'approve'` are proposals and may change. The rules are in
+The names `htmx.handrail`, `ruleApproval` and `'approve'` are decided; `use` may still change. The rules are in
 [the spec](../spec/spec.md), and it wins where this guide differs.
 
 ## Load order
@@ -23,6 +18,7 @@ The names `htmx.handrail`, `use`, `ruleApproval` and `'approve'` are proposals a
 ```
 
 - Load htmx 4.0.2 or a later 4.x first, then handrail, then your own script.
+- `hx-handrail.min.js` is the same script minified. Load it in place of `hx-handrail.js`, not as well.
 - Don't `defer` htmx or handrail.
 - Load handrail before any other htmx extension, because an extension that cancels an event hides it from the ones
   after it.
@@ -209,9 +205,8 @@ await htmx.handrail.act({ steps: [
 The page then asks you to approve it.
 
 For an agent that uses WebMCP, open `http://127.0.0.1:4930/demo` and press **Run the scripted agent**. The agent is a
-fixed script in [`demo-agent.js`](../examples/issues/static/demo-agent.js), not a model. It lists and calls the tools
-that handrail registered through the vendored [W3C WebMCP polyfill](../examples/issues/static/vendor/README.md), or
-through the browser's own WebMCP if it has one, and the page says which. It reads the page, files an issue with
-`create_issue`, closes another with `close_issue`, asks to delete the new issue, which you approve or decline, and
-tries to transfer ownership, which the page's rule for WebMCP refuses. The polyfill lets a script in the page call the
-tools; no browser's own agent can reach them through it.
+fixed script in [`demo-agent.js`](../examples/issues/static/demo-agent.js), not a model. It calls the tools handrail
+registered, through the vendored [W3C WebMCP polyfill](../examples/issues/static/vendor/README.md) or the browser's own
+WebMCP, and the page says which. It files an issue with `create_issue`, closes another with `close_issue`, asks to
+delete the new one, which you approve or decline, and tries a transfer that the page's rule refuses. No browser's own
+agent can reach tools through the polyfill.
