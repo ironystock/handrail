@@ -47,7 +47,7 @@ the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in
 | `92-results.js` | results, errors with a control, and events | §4.6, §11 |
 | `93-named.js` | `namedTools`: the definitions of named tools, from the live page, and `warnOnce` | §14.1 to §14.3, §14.5 |
 | `94-calls.js` | the shape check, the queue of calls, cancelling, navigation | §7.3, §9.5, §9.6 |
-| `95-invoke.js` | `callTool`: a named tool's input checked, then run as the steps of an act | §14.2, §14.3 |
+| `95-invoke.js` | `callTool`: a named tool's input checked, then, when the call begins, run as the steps of an act | §14.2, §14.3 |
 | `96-act.js` | `act`, `call` and the definition of `handrail_act` | §4.5, §7.3 |
 | `97-publish.js` | `publish`, the one adapter for `document.modelContext`, and `bothRules`, the rule of a call from WebMCP | §10.4, §13 |
 | `98-renew.js` | publishing named tools, and registering only those that changed after each response | §14.4 |
@@ -71,10 +71,11 @@ the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in
 - **A step outlives itself by a second, and its links by as long as they run.** `endStep` drops the page it read. Code that
   runs after a step may use only `step.control.el`, `els` and `acted.el`, and `step.submitter.el`.
 - **Nothing may be awaited between the last check in `runStep` and the dispatch.**
-- **`via` comes from the client's own code.** `startCall(input, options, via, published, tool)` is the only way in. `act` and
+- **`via` comes from the client's own code.** `startCall(input, options, via, published, named)` is the only way in. `act` and
   `call` pass `'page'`. Only a published tool's `execute` passes `'webmcp'`, with the rule it was published with, which
   `startCall` joins to the page's as `call.rules.allow`. Every check that asks whether there is a rule therefore sees one.
-  So does `tool`: only `callTool` passes it, and it makes `set` match options by value and puts `tool` before `allow`.
+  So does `named`: only `callTool` passes it. The tool is looked up when the call begins (`beginNamed`), and its name
+  makes `set` match options by value and puts `tool` before `allow`.
 - **Whatever changes what something waits for calls `changed()`.** A missing call leaves a step waiting for its timeout.
 
 ## How a step goes

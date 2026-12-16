@@ -42,12 +42,12 @@ const act = (input, options) => startCall(input, options, 'page');
 /** Run one of `tools` by name (§4.5): a page tool, or a named tool on the page now (§14). */
 async function call(name, input, options) {
   switch (name) {
-    case 'handrail_snapshot': return snapshot();
+    case 'handrail_snapshot': return snapshotTool(input);
     case 'handrail_query': return query(input);
     case 'handrail_act': return act(input, options);
   }
   const none = { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
-  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none) : none;
+  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none.error) : none;
 }
 
 Object.assign(members, { act, call });

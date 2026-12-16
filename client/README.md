@@ -78,7 +78,8 @@ name and input schema. A description is required: `hx-handrail:description`, els
 `call('invite_member', { email: 'sam@example.com' })` sets the field and submits the form as an `act` would, with the same
 queue, marks, questions and result. `allow` gets `tool: 'invite_member'`. Choices are matched by option value. The
 definitions are worked out from the page each time they are asked for, and `publish` registers them again after an htmx
-response changes them. Problems, such as a missing description, are warned about once in the console.
+response changes them. Problems, such as a missing description, are warned about once in the console. A call that waits
+in the queue is worked out when it begins, so it meets the page as it is then: a tool that has gone by then is `gone`.
 
 ## What isn't
 
@@ -171,6 +172,8 @@ Publishing:
 - **§13.1** Like `use`, `publish` rejects with a `TypeError` for an option it doesn't know, `ruleApproval` included,
   and for a `page` or `named` that isn't `true` or `false`. These checks, like the one of `allow`, come before
   the test for `document.modelContext`.
+- **§13.1** `publish` resolves after the named tools are registered as well. Whatever throws inside it withdraws
+  everything it registered, so the next `publish` can begin.
 - **§13.1** A second `publish` rejects with an `InvalidStateError`. A failed registration rejects with an `Error`
   that names the tool and has the browser's error as `cause`.
 - **§13.2** A tool whose `execute` is somehow called after `unpublish` refuses, as `refused`.

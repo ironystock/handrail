@@ -8,6 +8,8 @@ function whyUnfit(step) {
   if (verb === 'follow') return whyNoFollow(control, control.el);
   if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
+  const moved = whyNotInTool(step); // a named call's field must still be in its tool's form
+  if (moved) return moved;
   step.plan = planSet(control, value, step.call.tool !== null);
   return step.plan.error ? step.plan : null;
 }

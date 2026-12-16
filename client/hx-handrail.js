@@ -108,7 +108,9 @@ function copyOf(input) {
 const isLong = text => typeof text === 'string' && text.length > INPUT_MAX;
 /** A name or searched text that the client accepts. */
 const isName = text => typeof text === 'string' && !isLong(text);
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** A plain object, as JSON gives. A Date, Map or RegExp has no own keys, so it would pass for {} (§7.3). */
+const isObject = value => value !== null && typeof value === 'object'
+  && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 
 /** Two texts match exactly (§6.2). */
 const sameText = (a, b) => a.trim() === b.trim() || sameForm(textForm(a), textForm(b));
@@ -1483,6 +1485,13 @@ function snapshot() {
   }
   if (later.waitingFor) out.waitingFor = later.waitingFor();
   return out;
+}
+
+/** §7.1 as a tool, through WebMCP or call: its schema takes nothing, so other input is bad-call (§7.3). */
+function snapshotTool(given) {
+  const input = given === undefined ? {} : copyOf(given);
+  const isEmpty = isObject(input) && Object.values(input).every(value => value === undefined);
+  return isEmpty ? snapshot() : { controls: [], more: 0, ...fail('bad-call', 'handrail_snapshot takes no input.') };
 }
 
 /** What is wrong with a query's input, or null. Nothing else checks it against the schema (§7.3). */
@@ -3535,6 +3544,8 @@ function whyUnfit(step) {
   if (verb === 'follow') return whyNoFollow(control, control.el);
   if (verb === 'press') return whyNoPress(control);
   if (verb !== 'set') return null;
+  const moved = whyNotInTool(step); // a named call's field must still be in its tool's form
+  if (moved) return moved;
   step.plan = planSet(control, value, step.call.tool !== null);
   return step.plan.error ? step.plan : null;
 }
@@ -4581,17 +4592,18 @@ function stepProblem(step) {
 /**
  * Take a call. `via` says how it arrived and is given by the client's own code, never by the caller. The page's rules
  * are the ones in force now, and they stay with everything the call causes (§9.1). A call from WebMCP brings the rule it
- * was published with, and both must permit (§10.4); neither may answer a confirm. `tool` is the name of the named tool
- * whose steps these are (95-invoke.js), which makes each `set` match options by value.
+ * was published with, and both must permit (§10.4); neither may answer a confirm. `named` is { name, missing } for a call
+ * of a named tool (95-invoke.js): `given` is then its input, and its steps are worked out when it begins. Its name makes
+ * each `set` match options by value.
  */
-function startCall(given, options, via, published = null, tool = null) {
+function startCall(given, options, via, published = null, named = null) {
   const rules = via === 'webmcp' ? { ...settings, allow: bothRules(settings.allow, published), ruleApproval: false } : { ...settings };
-  const call = { via, tool, rules, results: [], forms: [], setFields: makeFieldSet(),
+  const call = { via, tool: named?.name ?? null, rules, results: [], forms: [], setFields: makeFieldSet(),
     stop: null, stopper: new AbortController(), step: null, before: null };
   return new Promise(resolve => {
     const refuse = (error, step) => resolve(resultOf(call, { error: step ? { step, ...error } : error }));
     const input = copyOf(given);
-    const problem = shapeProblem(input);
+    const problem = named ? inputProblem(input) : shapeProblem(input);
     if (problem) return refuse(fail(problem.code ?? 'bad-call', problem.text).error, problem.step);
     let signal = null;
     try {
@@ -4603,7 +4615,8 @@ function startCall(given, options, via, published = null, tool = null) {
     if (signal?.aborted) return refuse(abortedError());
     if (isAsking()) return refuse(busy());
     if (waitingCalls.length >= WAITING_MAX) return refuse(fail('busy', 'Too many calls are waiting. Wait for one to end, then try again.').error);
-    call.steps = input.steps;
+    if (named) call.named = { ...named, input };
+    else call.steps = input.steps;
     // Once the call has ended, the caller's signal keeps nothing of it. A signal can be given to many calls.
     const stop = () => abortCall(call);
     signal?.addEventListener('abort', stop, { once: true });
@@ -4660,8 +4673,11 @@ async function runNext() {
   runningCall = call;
   let result;
   try {
-    call.before = look();
-    result = resultOf(call, await runSteps(call));
+    result = call.named ? beginNamed(call) : null; // a named tool's steps, from the page as it is now
+    if (!result) {
+      call.before = look();
+      result = resultOf(call, await runSteps(call));
+    }
   } catch (error) {
     report(error);
     result = { ok: false, steps: call.results, error: fail('refused', 'handrail failed. Tell the person.', { outcome: 'unknown' }).error,
@@ -4669,7 +4685,7 @@ async function runNext() {
   }
   runningCall = null;
   call.before = null; // late requests still refer to the call
-  announceAct(call, result);
+  if (call.steps) announceAct(call, result); // not for a named call that never began
   call.settle(result);
   runNext();
 }
@@ -4730,21 +4746,37 @@ function endStep(step, error) {
 }
 
 // 95-invoke: a call of a named tool (§14.2, §14.3). It becomes the steps of an act, through startCall, so it shares the
-// queue and every rule of §8 to §12. The tool is worked out again from the live page, and the input checked against that.
+// queue and every rule of §8 to §12. The tool is worked out again from the live page when the call begins, not when it
+// arrives, and the input checked against that: a call that waited in the queue meets the page as it is then.
 
 /** What a value must be for its property, or null when it is. Nothing else checks it: the browser doesn't (§21.1). */
 function valueProblem(schema, value) {
   if (schema.type === 'array') {
-    return Array.isArray(value) ? value.map(one => valueProblem(schema.items, one)).find(Boolean) ?? null : 'a list';
+    if (!Array.isArray(value)) return 'a list';
+    if ([...value.keys()].some(i => !(i in value))) return 'a list without gaps';
+    return value.map(one => valueProblem(schema.items, one)).find(Boolean) ?? null;
   }
   if (schema.type === 'number') return Number.isFinite(value) ? null : 'a number';
   if (typeof value !== schema.type) return schema.type === 'boolean' ? 'true or false' : 'a string';
   return schema.enum && !schema.enum.includes(value) ? 'one of the values its schema lists' : null;
 }
 
-/** The steps that run the tool, as { steps }, or an { error }. Every key is an own property: a field may be called __proto__. */
+/**
+ * What is wrong with a named call's input that no page could put right, as { code?, text }, or null. Checked when the
+ * call arrives, as act checks its steps, and with act's limits on values (§7.3).
+ */
+function inputProblem(input) {
+  if (!isObject(input)) return { text: 'The input must be an object.' };
+  for (const [key, value] of Object.entries(input)) {
+    const over = Array.isArray(value) && value.length > VALUES_MAX ? `${VALUES_MAX} entries`
+      : [value].flat().some(one => typeof one === 'string' && one.length > VALUE_MAX) ? `${VALUE_MAX} characters` : null;
+    if (over) return { code: 'invalid', text: `${quote(key)} has more than ${over}.` };
+  }
+  return null;
+}
+
+/** The steps that run the tool, as { steps, form }, or an { error }. Every key is an own property: a field may be called __proto__. */
 function stepsOf(tool, input) {
-  if (!isObject(input)) return fail('bad-call', 'The input must be an object.');
   const { properties, required = [] } = tool.inputSchema;
   const has = key => Object.hasOwn(input, key) && input[key] !== undefined;
   for (const key of Object.keys(input).filter(has)) {
@@ -4755,6 +4787,7 @@ function stepsOf(tool, input) {
   const missing = required.find(key => !has(key));
   if (missing) return fail('bad-call', `${tool.name} needs ${quote(missing)}.`);
   const inRows = tool.uses[0].control.row !== null; // then all are, and row is the row's name (§14.3)
+  if (inRows && isLong(input.row)) return fail('bad-call', `row must be a string of at most ${INPUT_MAX} characters.`);
   const uses = inRows ? tool.uses.filter(({ control }) => rowMatches(control.row, input.row, sameText)) : tool.uses;
   if (uses.length === 0) return fail('not-found', `No row of ${tool.name} matches ${quote(input.row)}.`, { near: [], closed: [] });
   if (uses.length > 1) {
@@ -4769,20 +4802,40 @@ function stepsOf(tool, input) {
     if (controls.length > 1) for (const box of controls) steps.push({ do: 'set', ref: refFor(box), value: value.includes(box.el.value) });
     else steps.push({ do: 'set', ref: refFor(controls[0]), value: typeof value === 'number' ? String(value) : value });
   }
-  steps.push({ do: verb, ref: refFor(control) });
-  return { steps };
+  const ref = refFor(control);
+  steps.push({ do: verb, ref });
+  return { steps, form: verb === 'submit' ? ref : null };
 }
 
 /**
- * Run the named tool `name`. Resolves with an act result, or with `missing` when there is no such tool on the page now:
- * also when it has become hidden, so that it reads as one that never was (§10.1).
+ * Run the named tool `name`. Resolves with an act result, or with the error `missing` when there is no such tool on the
+ * page when the call begins: also when it has become hidden, so that it reads as one that never was (§10.1).
  */
 function callTool(name, given, options, via, published, missing) {
-  const tool = namedTools().get(name);
-  if (!tool) return Promise.resolve(missing);
-  const found = stepsOf(tool, given === undefined ? {} : copyOf(given));
-  if (found.error) return Promise.resolve({ ok: false, ...found });
-  return startCall({ steps: found.steps }, options, via, published, name);
+  return startCall(given === undefined ? {} : given, options, via, published, { name, missing });
+}
+
+/**
+ * For runNext: give the call its steps from the page now, or the result it ends with. As for act, `busy` comes before
+ * the tool is looked up, so nothing about it is told while a person is being asked (§10.5). The steps aren't held to
+ * STEPS_MAX: their number comes from the form, and the input has been held to act's limits.
+ */
+function beginNamed(call) {
+  if (isAsking()) return resultOf(call, { error: busy() });
+  const tool = namedTools().get(call.tool);
+  if (!tool) return { ok: false, error: call.named.missing };
+  const found = stepsOf(tool, call.named.input);
+  if (found.error) return { ok: false, ...found };
+  Object.assign(call, { steps: found.steps, toolForm: found.form });
+  return null;
+}
+
+/** A field that a named call sets must still be one of its tool's form: a page script may have moved it (§14.2). */
+function whyNotInTool({ call, control }) {
+  if (call.toolForm == null) return null;
+  const found = resolveRef(call.toolForm, control.page);
+  if (!found.error && control.els.every(el => formOf(el) === found.control.el)) return null;
+  return fail('changed', `${nameOf(control)} is no longer a field of ${call.tool}. Look at the page again.`, { control: describe(control) });
 }
 
 // 96-act: act and call, and the definition of handrail_act (§4.5, §7.3).
@@ -4829,12 +4882,12 @@ const act = (input, options) => startCall(input, options, 'page');
 /** Run one of `tools` by name (§4.5): a page tool, or a named tool on the page now (§14). */
 async function call(name, input, options) {
   switch (name) {
-    case 'handrail_snapshot': return snapshot();
+    case 'handrail_snapshot': return snapshotTool(input);
     case 'handrail_query': return query(input);
     case 'handrail_act': return act(input, options);
   }
   const none = { ok: false, ...fail('bad-call', `There is no tool called ${typeof name === 'string' ? quote(name) : 'that'}.`) };
-  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none) : none;
+  return typeof name === 'string' ? callTool(name, input, options, 'page', null, none.error) : none;
 }
 
 Object.assign(members, { act, call });
@@ -4855,15 +4908,16 @@ let publishing = null;
 /**
  * The page's rule and the published one as the single rule of a call from WebMCP (§10.4), so that every check that asks
  * whether there is a rule sees one. The page's is asked first, and the published one only if it permits. Each gets its
- * own copy of the subject; a pair that answers at once answers at once; askRule gives them one timeout and one signal.
+ * own copy of the subject and of the options; a pair that answers at once answers at once; askRule gives them one
+ * timeout and one signal.
  */
 function bothRules(pageRule, published) {
   if (!pageRule || !published) return pageRule ?? published ?? null;
-  return (subject, options) => {
+  return (subject, { signal }) => {
     const theirs = structuredClone(subject); // before the page's rule can change its copy
-    const next = answer => (answer === true || answer === 'approve') && !options.signal.aborted
-      ? published(theirs, options) : false;
-    const first = pageRule(subject, options);
+    const next = answer => (answer === true || answer === 'approve') && !signal.aborted
+      ? published(theirs, { signal }) : false;
+    const first = pageRule(subject, { signal });
     return isPromise(first) ? Promise.resolve(first).then(next) : next(first);
   };
 }
@@ -4880,11 +4934,12 @@ function executeFor(name, allow, withdrawn) {
   return async (input, options) => {
     try {
       if (withdrawn.aborted) return { ok: false, ...fail('refused', 'This tool has been withdrawn by the page.') };
-      if (name === 'handrail_snapshot') return snapshot();
+      if (name === 'handrail_snapshot') return snapshotTool(input);
       if (name === 'handrail_query') return query(input);
-      if (name === 'handrail_act') return await startCall(input, { signal: options?.signal }, 'webmcp', allow);
-      const gone = { ok: false, ...fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`) };
-      return await callTool(name, input, { signal: options?.signal }, 'webmcp', allow, gone);
+      // options goes on as it is, so that startCall reads its signal where a throw is bad-call (§7.3).
+      if (name === 'handrail_act') return await startCall(input, options, 'webmcp', allow);
+      const gone = fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`).error;
+      return await callTool(name, input, options, 'webmcp', allow, gone);
     } catch (error) {
       report(error);
       return brokenResult(name);
@@ -4922,19 +4977,28 @@ async function publish(options) {
     controller.abort();
     if (publishing === controller) publishing = null;
   };
-  const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
-    inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
-  const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
-  // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
-  waitUntil(context, Promise.all([all, named && publishNamed(context, controller.signal, allow)]).then(([settled]) => settled));
-  const results = await all;
-  const at = results.findIndex(({ status }) => status === 'rejected');
-  if (at !== -1) {
+  try { // whatever throws from here withdraws all of it, so that a later publish can begin again
+    const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
+      inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
+    const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
+    // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
+    // They begin once the page tools are in, so a publish that fails registers none of them.
+    const isWhole = results => results.every(({ status }) => status === 'fulfilled');
+    const both = all.then(results => named && isWhole(results) && !controller.signal.aborted
+      ? publishNamed(context, controller.signal, allow) : null);
+    waitUntil(context, both.then(() => all, () => all));
+    const results = await all;
+    const at = results.findIndex(({ status }) => status === 'rejected');
+    if (at !== -1) {
+      const { reason } = results[at];
+      throw new Error(`publish(): WebMCP refused ${tools[at].name}: ${reason?.message || reason}`, { cause: reason });
+    }
+    await both;
+    return { supported: true, tools: tools.map(({ name }) => name), unpublish: withdraw };
+  } catch (error) {
     withdraw(); // which unregisters the others (§13.2)
-    const { reason } = results[at];
-    throw new Error(`publish(): WebMCP refused ${tools[at].name}: ${reason?.message || reason}`, { cause: reason });
+    throw error;
   }
-  return { supported: true, tools: tools.map(({ name }) => name), unpublish: withdraw };
 }
 
 Object.assign(members, { publish });

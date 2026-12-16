@@ -14,15 +14,16 @@ let publishing = null;
 /**
  * The page's rule and the published one as the single rule of a call from WebMCP (§10.4), so that every check that asks
  * whether there is a rule sees one. The page's is asked first, and the published one only if it permits. Each gets its
- * own copy of the subject; a pair that answers at once answers at once; askRule gives them one timeout and one signal.
+ * own copy of the subject and of the options; a pair that answers at once answers at once; askRule gives them one
+ * timeout and one signal.
  */
 function bothRules(pageRule, published) {
   if (!pageRule || !published) return pageRule ?? published ?? null;
-  return (subject, options) => {
+  return (subject, { signal }) => {
     const theirs = structuredClone(subject); // before the page's rule can change its copy
-    const next = answer => (answer === true || answer === 'approve') && !options.signal.aborted
-      ? published(theirs, options) : false;
-    const first = pageRule(subject, options);
+    const next = answer => (answer === true || answer === 'approve') && !signal.aborted
+      ? published(theirs, { signal }) : false;
+    const first = pageRule(subject, { signal });
     return isPromise(first) ? Promise.resolve(first).then(next) : next(first);
   };
 }
@@ -39,11 +40,12 @@ function executeFor(name, allow, withdrawn) {
   return async (input, options) => {
     try {
       if (withdrawn.aborted) return { ok: false, ...fail('refused', 'This tool has been withdrawn by the page.') };
-      if (name === 'handrail_snapshot') return snapshot();
+      if (name === 'handrail_snapshot') return snapshotTool(input);
       if (name === 'handrail_query') return query(input);
-      if (name === 'handrail_act') return await startCall(input, { signal: options?.signal }, 'webmcp', allow);
-      const gone = { ok: false, ...fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`) };
-      return await callTool(name, input, { signal: options?.signal }, 'webmcp', allow, gone);
+      // options goes on as it is, so that startCall reads its signal where a throw is bad-call (§7.3).
+      if (name === 'handrail_act') return await startCall(input, options, 'webmcp', allow);
+      const gone = fail('gone', `The tool ${quote(name)} is no longer on the page. Look again.`).error;
+      return await callTool(name, input, options, 'webmcp', allow, gone);
     } catch (error) {
       report(error);
       return brokenResult(name);
@@ -81,19 +83,28 @@ async function publish(options) {
     controller.abort();
     if (publishing === controller) publishing = null;
   };
-  const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
-    inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
-  const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
-  // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
-  waitUntil(context, Promise.all([all, named && publishNamed(context, controller.signal, allow)]).then(([settled]) => settled));
-  const results = await all;
-  const at = results.findIndex(({ status }) => status === 'rejected');
-  if (at !== -1) {
+  try { // whatever throws from here withdraws all of it, so that a later publish can begin again
+    const tools = (page ? TOOLS : []).map(({ name, description, inputSchema }) => ({ name, description,
+      inputSchema: structuredClone(inputSchema), annotations: { ...HINTS[name] }, execute: executeFor(name, allow, controller.signal) }));
+    const all = Promise.allSettled(tools.map(tool => registration(context, tool, controller.signal)));
+    // Named tools stand on their own: one that is refused is skipped, with a warning (§14.4). `tools` lists only page tools.
+    // They begin once the page tools are in, so a publish that fails registers none of them.
+    const isWhole = results => results.every(({ status }) => status === 'fulfilled');
+    const both = all.then(results => named && isWhole(results) && !controller.signal.aborted
+      ? publishNamed(context, controller.signal, allow) : null);
+    waitUntil(context, both.then(() => all, () => all));
+    const results = await all;
+    const at = results.findIndex(({ status }) => status === 'rejected');
+    if (at !== -1) {
+      const { reason } = results[at];
+      throw new Error(`publish(): WebMCP refused ${tools[at].name}: ${reason?.message || reason}`, { cause: reason });
+    }
+    await both;
+    return { supported: true, tools: tools.map(({ name }) => name), unpublish: withdraw };
+  } catch (error) {
     withdraw(); // which unregisters the others (§13.2)
-    const { reason } = results[at];
-    throw new Error(`publish(): WebMCP refused ${tools[at].name}: ${reason?.message || reason}`, { cause: reason });
+    throw error;
   }
-  return { supported: true, tools: tools.map(({ name }) => name), unpublish: withdraw };
 }
 
 Object.assign(members, { publish });
