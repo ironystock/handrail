@@ -28,7 +28,12 @@ function clientDir() {
   } catch { /* not there yet */ }
   if (old !== min) {
     writeFileSync(`${copy}.${process.pid}`, min);
-    renameSync(`${copy}.${process.pid}`, copy);
+    try {
+      renameSync(`${copy}.${process.pid}`, copy);
+    } catch (error) {
+      // Another test file may have put the same copy there first, and Windows won't replace a file that is open.
+      if (readFileSync(copy, 'utf8') !== min) throw error;
+    }
   }
   return dir;
 }

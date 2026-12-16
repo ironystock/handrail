@@ -123,7 +123,7 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | 3 | A licence with a `<Name> License` line | `LICENSE`, first line `MIT License` | exists |
 | 4 | README and docs in the strict Markdown subset, with stable headings | `README.md` (§4.2), `docs/htmx.md` | exists |
 | 5 | Client files that can be copied; no inline script or `hx-on` in examples; `integrity` and `crossorigin` on CDN scripts | `client/hx-handrail.js`, `client/hx-handrail.min.js`, `examples/issues/`. Commit the built files, because vibehyper reads the repo at the tag [inf] | exists |
-| 6 | Size budget and repeatable build (negotiable) | the client's build script; a budget only if a Weight section is wanted | in part: `client/build.mjs` writes both files the same way on every platform, and `--check` fails if either is stale; no budget |
+| 6 | Size budget and repeatable build (negotiable) | the client's build script; a budget only if a Weight section is wanted | in part: `client/build.mjs` writes both files with LF from LF sources, and `--check` fails if either is stale; run on Windows only so far, and CI's Linux `--check` is the first test across platforms; no budget |
 | 7 | Tests that run offline (negotiable) | client and Go tests, run by `.github/workflows/ci.yml` | exists; npm downloads the test driver first |
 | 8 | Spec with `**Spec version N**` and `(Level N)` headings | `spec/spec.md` | exists |
 | 8 | Conformance fixtures | `spec/conformance/` | planned. The client has browser tests of its own |
