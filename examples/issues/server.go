@@ -23,7 +23,11 @@ const maxForm = 64 << 10
 const csp = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; " +
 	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
+// templates is never run itself. Each server runs a copy that knows its base
+// path (base.go).
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"at":     func(path string) string { return path },
+	"base":   func() string { return "" },
 	"labels": func() []string { return labels },
 	"people": func() []string { return people },
 	"ref":    ref,
@@ -31,13 +35,18 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 }).ParseFS(files, "templates/*.html"))
 
 type server struct {
-	store  *store
-	script string // path of hx-handrail.js, which may not exist
+	store     *store
+	script    string // path of hx-handrail.js, which may not exist
+	base      string // "" or a path such as /demo/handrail, which checkBase accepts
+	templates *template.Template
 }
 
-func newServer(script string, testReset bool) http.Handler {
-	s := &server{store: newStore(), script: script}
-	mux := http.NewServeMux()
+// newServer serves every route under base, and writes every URL with it.
+// /test/reset, a hook for tests only, stays at the root.
+func newServer(script, base string, testReset bool) http.Handler {
+	s := &server{store: newStore(), script: script, base: base, templates: templatesAt(base)}
+	root := http.NewServeMux()
+	mux := based{root, base}
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /issues", s.search)
 	mux.HandleFunc("POST /issues", s.create)
@@ -65,12 +74,12 @@ func newServer(script string, testReset bool) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	if testReset {
-		mux.HandleFunc("POST /test/reset", func(w http.ResponseWriter, _ *http.Request) {
+		root.HandleFunc("POST /test/reset", func(w http.ResponseWriter, _ *http.Request) {
 			s.store.reset()
 			w.WriteHeader(http.StatusNoContent)
 		})
 	}
-	return guard(mux)
+	return guard(root)
 }
 
 // guard sets the security headers, refuses cross-origin writes and limits the
@@ -125,9 +134,9 @@ func crossOrigin(r *http.Request) bool {
 
 // render writes a template. It runs the template first, so that a failure is a
 // clean 500 and not half a page.
-func render(w http.ResponseWriter, status int, name string, data any) {
+func (s *server) render(w http.ResponseWriter, status int, name string, data any) {
 	var buf bytes.Buffer
-	if err := templates.ExecuteTemplate(&buf, name, data); err != nil {
+	if err := s.templates.ExecuteTemplate(&buf, name, data); err != nil {
 		log.Printf("render %s: %v", name, err)
 		http.Error(w, "Something went wrong.", http.StatusInternalServerError)
 		return

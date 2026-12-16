@@ -11,7 +11,7 @@
   <p>The script reads the page, files an issue and closes another with named tools, asks to delete the new issue,
     which needs you to approve, and tries to transfer ownership, which this page's rule for WebMCP refuses.</p>
   <p class="actions"><button type="button" id="demo-run" disabled>Run the scripted agent</button></p>
-  <form method="post" action="/demo/reset">
+  <form method="post" action="{{at "/demo/reset"}}">
     <p>Reset puts back the made-up issues, settings and owner, for everyone using this server.
       <button>Reset the example</button></p>
   </form>

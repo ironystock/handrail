@@ -38,16 +38,16 @@ function clientDir() {
   return dir;
 }
 
-/** Starts the server and a browser. Gives { origin, browser, stop }. */
-export async function startExample() {
-  const server = spawn('go', ['run', '../examples/issues', '-addr', '127.0.0.1:0', '-client', clientDir(), '-test-reset'],
-    { cwd: fileURLToPath(new URL('../', import.meta.url)), detached: !isWindows });
+/** Starts the server, under the base path if one is given, and a browser. Gives { origin, browser, stop }. */
+export async function startExample({ base = '' } = {}) {
+  const args = ['run', '../examples/issues', '-addr', '127.0.0.1:0', '-client', clientDir(), '-test-reset', ...(base ? ['-base', base] : [])];
+  const server = spawn('go', args, { cwd: fileURLToPath(new URL('../', import.meta.url)), detached: !isWindows });
   const origin = await new Promise((resolve, reject) => {
     let said = '';
     const hear = chunk => {
       said += chunk;
       const found = /issues example: (http:\S+)/.exec(said);
-      if (found) resolve(found[1]);
+      if (found) resolve(new URL(found[1]).origin);
     };
     server.stdout.on('data', hear);
     server.stderr.on('data', hear);
@@ -66,7 +66,7 @@ export async function startExample() {
     else process.kill(-server.pid);
     await assert.rejects(fetch(origin), 'the example server is still running');
   };
-  if (process.env.HANDRAIL_FILE === 'min' && await (await fetch(`${origin}/js/hx-handrail.js`)).text() !== min) {
+  if (process.env.HANDRAIL_FILE === 'min' && await (await fetch(`${origin}${base}/js/hx-handrail.js`)).text() !== min) {
     await stop();
     assert.fail('the example server doesn\'t serve the minified file');
   }

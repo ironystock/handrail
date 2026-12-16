@@ -7,7 +7,7 @@
   <details>
     <summary>About this example</summary>
     <p>Every person and issue here is made up. Changes are kept in memory and are lost when the server restarts.</p>
-    <p>To watch a scripted agent use this page through WebMCP, open <a href="/demo">the demo</a>.</p>
+    <p>To watch a scripted agent use this page through WebMCP, open <a href="{{at "/demo"}}">the demo</a>.</p>
   </details>
 
   <section aria-labelledby="issues-h">
@@ -38,7 +38,7 @@
   <section aria-labelledby="activity-h">
     <h2 id="activity-h">Recent activity</h2>
     {{/* Whole seconds only: htmx 4.0.2 polls every 1 ms for "every 1.5s". */ -}}
-    <ul id="activity" hx-get="/activity" hx-trigger="every 5s, activity-changed from:document">{{template "activity" .Activity}}</ul>
+    <ul id="activity" hx-get="{{at "/activity"}}" hx-trigger="every 5s, activity-changed from:document">{{template "activity" .Activity}}</ul>
   </section>
 </main>
 

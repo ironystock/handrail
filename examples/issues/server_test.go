@@ -57,7 +57,7 @@ func (r reply) check(t *testing.T, status int, want ...string) {
 }
 
 func newTest(t *testing.T) http.Handler {
-	return newServer(filepath.Join(t.TempDir(), "absent.js"), false)
+	return newServer(filepath.Join(t.TempDir(), "absent.js"), "", false)
 }
 
 func TestHome(t *testing.T) {
@@ -96,7 +96,7 @@ func TestNoInlineCode(t *testing.T) {
 
 func TestAssets(t *testing.T) {
 	script := filepath.Join(t.TempDir(), "hx-handrail.js")
-	h := newServer(script, false)
+	h := newServer(script, "", false)
 	for path, contentType := range map[string]string{
 		"/js/htmx.min.js": "text/javascript", "/js/app.js": "text/javascript", "/app.css": "text/css",
 	} {
@@ -168,7 +168,7 @@ func TestOversizedForm(t *testing.T) {
 func TestReset(t *testing.T) {
 	send(t, newTest(t), "POST", "/test/reset", url.Values{}).check(t, 404)
 
-	h := newServer("", true)
+	h := newServer("", "", true)
 	before := send(t, h, "GET", "/", nil).body
 	send(t, h, "DELETE", "/issues/1", nil).check(t, 200)
 	send(t, h, "POST", "/settings", url.Values{"name": {"Other"}}).check(t, 200)

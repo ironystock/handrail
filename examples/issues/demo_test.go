@@ -11,7 +11,7 @@ import (
 )
 
 func TestDemo(t *testing.T) {
-	h := newServer("", false)
+	h := newServer("", "", false)
 	demo := send(t, h, "GET", "/demo", nil)
 	demo.check(t, 200, `<aside id="demo" hx-handrail:hidden`, `id="demo-run" disabled`, "a scripted agent, not a model",
 		"It is not browser support", `<tr id="issue-1">`, `<dialog id="confirm" hx-handrail:hidden`)

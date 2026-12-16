@@ -1,7 +1,7 @@
 {{/* "changed" skips keys that leave the text as it was, and "replace" drops an
      answer that a newer search has overtaken. */}}
 {{define "search-box"}}<input type="search" id="search" name="q" value="{{.Query}}" aria-label="Search issues" placeholder="Search issues" autocomplete="off"
-        hx-get="/issues" hx-trigger="input changed delay:300ms" hx-sync="this:replace" hx-target="#issue-rows">{{end}}
+        hx-get="{{at "/issues"}}" hx-trigger="input changed delay:300ms" hx-sync="this:replace" hx-target="#issue-rows">{{end}}
 
 {{define "rows"}}
 {{range .Issues}}{{template "row" (rowOf .)}}{{else}}<tr id="no-issues"><td colspan="5">No issues match.</td></tr>
@@ -13,9 +13,9 @@
      theirs, so htmx can put the keyboard focus back. */}}
 {{define "row"}}<tr id="issue-{{.ID}}">
   <td>{{ref .ID}}</td>
-  <th scope="row"><a href="/issues/{{.ID}}">{{.Title}}</a></th>
+  <th scope="row"><a href="{{at "/issues/"}}{{.ID}}">{{.Title}}</a></th>
   <td><select id="issue-{{.ID}}-label" name="label" aria-label="Label"
-              hx-post="/issues/{{.ID}}/label" hx-target="closest tr" hx-swap="outerHTML">
+              hx-post="{{at "/issues/"}}{{.ID}}/label" hx-target="closest tr" hx-swap="outerHTML">
     {{- $label := .Label}}{{range labels}}<option{{if eq . $label}} selected{{end}}>{{.}}</option>{{end -}}
   </select></td>
   <td>{{if .Closed}}Closed{{else}}Open{{end}}</td>
@@ -25,28 +25,28 @@
 
 {{define "row-actions"}}
     <button type="button" id="issue-{{.ID}}-rename"
-            hx-get="/issues/{{.ID}}/edit" hx-target="closest tr" hx-swap="outerHTML">Rename</button>
+            hx-get="{{at "/issues/"}}{{.ID}}/edit" hx-target="closest tr" hx-swap="outerHTML">Rename</button>
     <button type="button" id="issue-{{.ID}}-state"
-            hx-post="/issues/{{.ID}}/{{if .Closed}}reopen{{else}}close{{end}}" hx-target="closest tr" hx-swap="outerHTML"
+            hx-post="{{at "/issues/"}}{{.ID}}/{{if .Closed}}reopen{{else}}close{{end}}" hx-target="closest tr" hx-swap="outerHTML"
             {{- if not .Closed}} hx-handrail:tool="close_issue" hx-handrail:description="Close an open issue, named by its title."{{end}}>
       {{- if .Closed}}Reopen{{else}}Close{{end}}</button>
-    <button type="button" hx-delete="/issues/{{.ID}}" hx-target="closest tr" hx-swap="delete"
+    <button type="button" hx-delete="{{at "/issues/"}}{{.ID}}" hx-target="closest tr" hx-swap="delete"
             hx-handrail:confirm="Deletes {{ref .ID}}, “{{.Title}}”. This can't be undone.">Delete</button>
   {{end}}
 
 {{/* The title field has the Rename button's id, so focus moves from one to the
      other and back as they replace each other. */}}
 {{define "rename-form"}}
-    <form aria-label="Rename" hx-post="/issues/{{.ID}}/title" hx-target="closest tr" hx-swap="outerHTML">
+    <form aria-label="Rename" hx-post="{{at "/issues/"}}{{.ID}}/title" hx-target="closest tr" hx-swap="outerHTML">
       <input id="issue-{{.ID}}-rename" name="title" aria-label="New title" value="{{.Draft}}" required maxlength="80"
              {{- if .Problem}} aria-invalid="true" aria-describedby="issue-{{.ID}}-problem"{{end}}>
       <button>Save title</button>
-      <button type="button" hx-get="/issues/{{.ID}}/row" hx-target="closest tr" hx-swap="outerHTML">Cancel</button>
+      <button type="button" hx-get="{{at "/issues/"}}{{.ID}}/row" hx-target="closest tr" hx-swap="outerHTML">Cancel</button>
       {{if .Problem}}<p class="problem" id="issue-{{.ID}}-problem">{{.Problem}}</p>{{end}}
     </form>
   {{end}}
 
-{{define "new-form"}}<form id="new-form" aria-label="New issue" hx-post="/issues" hx-swap="outerHTML"
+{{define "new-form"}}<form id="new-form" aria-label="New issue" hx-post="{{at "/issues"}}" hx-swap="outerHTML"
         hx-handrail:tool="create_issue" hx-handrail:description="File a new issue in this project. No two issues have the same title.">
     <p><label for="new-title">Title</label>
       <input id="new-title" name="title" value="{{.Title}}" required maxlength="80" autocomplete="off"
