@@ -63,8 +63,9 @@ function noteSecrets(root) {
   if (within.matches?.(FIELDS)) isSecret(root);
   for (const el of within.querySelectorAll(FIELDS)) isSecret(el);
   for (const region of within.querySelectorAll(spellings('secret').selector)) {
-    if (domOf(region).matches(candidateSelector())) isSecret(region);
-    for (const el of domOf(region).querySelectorAll(candidateSelector())) isSecret(el);
+    const selector = `${candidateSelector()},option`;
+    if (domOf(region).matches(selector)) isSecret(region);
+    for (const el of domOf(region).querySelectorAll(selector)) isSecret(el);
   }
 }
 

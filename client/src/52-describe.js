@@ -45,8 +45,8 @@ const hasHiddenSubmitter = ({ el, page }) => {
  */
 const isSecretState = ({ kind, secret }) => secret && (kind === 'toggle' || kind === 'choice');
 
-/** An option under a secret mark, in a choice that may not be secret itself. */
-const isSecretOption = option => markedBy(option, 'secret') !== null;
+/** An option under a secret mark, in a choice that may not be secret itself. It stays secret, as a field does. */
+const isSecretOption = option => isSecret(option);
 
 /** A select that isn't secret, whose chosen option is. */
 const hasSecretChoice = ({ kind, el }) => kind === 'choice' && !isRadio(el) && [...el.selectedOptions].some(isSecretOption);
@@ -76,13 +76,13 @@ function rawValue({ kind, el, els }) {
 
 /**
  * What can be chosen: { el, label, value, disabled }. Options that are marked hidden, or have the `hidden`
- * attribute, are left out. The act side must not offer these for a secret control.
+ * attribute or an ancestor with it, such as an optgroup, are left out. The act side must not offer these for a secret control.
  */
 function optionsOf({ el, els }) {
   if (isRadio(el)) {
     return els.map(one => ({ el: one, label: elementLabel(one), value: one.value, disabled: isDisabled(one) }));
   }
-  return [...el.options].filter(option => !option.hidden && !markedBy(option, 'hidden')).map(option => ({
+  return [...el.options].filter(option => !option.closest('[hidden]') && !markedBy(option, 'hidden')).map(option => ({
     el: option, label: isUnreadable(option) ? '' : clean(option.label), value: option.value,
     disabled: option.matches(':disabled')
   }));

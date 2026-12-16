@@ -93,3 +93,26 @@ test('§14.4 a name another script has taken is skipped with one warning; unpubl
   await pause(page, 50);
   assert.deepEqual([await registered(page), await names(page)], [count, ['save_note']]);
 });
+
+test('§14.5 the hints come from every request that using the tool can make, as the client predicts them', async t => {
+  const page = await openPublishing(t, `<form ${tool('del_item')}><button hx-delete="/items/1">Delete</button></form>
+    <button hx-get="/c1" hx-config='{"method":"DELETE"}' ${tool('cfg_del')}>C1</button><button hx-get="/c2" hx-config="method:post" ${tool('cfg_post')}>C2</button>
+    <button id="b" hx-get="/ping" ${tool('ping')}>Ping</button><div hx-delete="/nuke" hx-trigger="click from:#b"></div>
+    <div hx-post="/log"><button hx-get="/inner" ${tool('inner')}>Inner</button></div><button hx-get="/look" ${tool('look')}>Look</button>
+    <button id="c" hx-get="/c" ${tool('asks')}>C</button><div hx-get="/x" hx-trigger="click from:#c" hx-confirm="Sure?"></div>`, {}, { scripts });
+  await publish(page, 'return true;', 'page: false');
+  await page.waitForFunction(() => standIn.tools.size === 7);
+  const hints = Object.fromEntries((await listed(page)).map(({ name, annotations: { readOnlyHint, consequentialHint } }) =>
+    [name, `${readOnlyHint} ${consequentialHint}`]));
+  assert.deepEqual(hints, { del_item: 'false true', cfg_del: 'false true', cfg_post: 'false false', ping: 'false true',
+    inner: 'false false', look: 'true false', asks: 'false true' });
+});
+
+test('§10.2 a secret tool is never registered, so no later warning can name it', async t => {
+  const page = await openPublishing(t, `<div hx-handrail:secret><button hx-post="/s" ${tool('SECRETNAME')}>S</button></div>${LINK}`,
+    { taken: ['SECRETNAME'] }, { scripts });
+  await publish(page, 'return true;', 'page: false');
+  await page.waitForFunction(() => standIn.tools.has('open_report'));
+  await pause(page, 50);
+  assert.deepEqual(await page.evaluate(() => warned), ['handrail: a tool isn\'t published: it is secret.']);
+});

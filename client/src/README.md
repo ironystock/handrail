@@ -10,7 +10,7 @@ the page, and from 62 they act on it. WebMCP is in 97 and 98; named tools are in
 | `12-text.js` | cleaning, matching, and `readText`, the only function that reads page text | §5.3, §6.2 |
 | `14-marks.js` | `domOf`, `around`, `hasMark`, `markedBy`, `markValue`, `isHidden` | §4.3, §10.1 |
 | `16-secrets.js` | `isSecret`, `noteSecrets`, and remembering what was secret; `makeFieldSet`, for fields that a swap can replace | §10.2 |
-| `20-htmx.js` | `hears`, the one check of a trigger against an event; and the request a control would make | §5.1, §5.6 |
+| `20-htmx.js` | `hears`, the one check of a trigger against an event; the request a control would make, and `methodOf` | §5.1, §5.6 |
 | `24-visible.js` | rendered, inert, and the modal dialog on top | §5.2 |
 | `28-kinds.js` | `kindOf` and the verbs of each kind | §5.1 |
 | `30-activates.js` | `activatedBy`: what a click really operates, such as a label's button | §8.1 |
