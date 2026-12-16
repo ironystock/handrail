@@ -30,3 +30,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   agents. The dialog shows the new value when an agent wants to set a marked field that sends nothing.
 - `docs/htmx.md`, a guide for page authors.
 - The MIT licence.
+
+### Security
+
+Fixes from a fourth review of WebMCP publishing and named tools, before any release:
+
+- A queued call of a named tool works out its tool, row and steps when it starts, and each value it sets must still
+  belong to the tool's form. `busy` and `aborted` come before the tool is looked up.
+- `publish` waits for the named tools' registration, and a publish that fails or throws leaves nothing registered, so a
+  later one works. Each rule of a WebMCP call gets its own options.
+- Only plain objects count as a call's input.
+- A named tool's input has the limits of `act`; a list with holes is `bad-call`, and a checkbox group doesn't count
+  against the limit on steps.
+- `handrail_snapshot` refuses input it doesn't take, and a `signal` that throws is `bad-call`.
+- The `hx-vals` and `hx-include` of a `js:` action or an `hx-ws:send` form are shown to the person and to `allow`.
+- A link that swaps or targets something doesn't count as only opening a page, so a form's mark covers it.
+- A tool in `<math>` or SVG no longer breaks `publish` or `tools`.
+- A named tool's hints come from every request it can make: a submitter's own, `hx-config`, ancestors and `from:`
+  listeners.
+- A tool in a secret region or of a secret form isn't published, and no warning names it.
+- A required hidden or secret field, named or not, stops a tool without a warning. A hidden radio button doesn't stop
+  its group. Options under a hidden `<optgroup>` are left out, and an option once secret stays secret.
+- Checkboxes that share a name and a value aren't published as a tool.
+- A disabled option no longer makes an enabled option's value ambiguous.
+- An inert required field stops a tool, a tool that htmx hasn't initialized isn't published, a choice with nothing to
+  choose is left out, and `min` and `max` count only when they are numbers. Unlabelled groups get no `"null"` description.
+- Documented: a page script that changes a tool without htmx leaves its registration stale until the next htmx response,
+  and a form that polls itself can send an agent's value before a delayed question opens.

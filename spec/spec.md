@@ -1474,6 +1474,9 @@ step and for each linked request.
 - `description` is `hx-handrail:description`, else `aria-description`. Without either the tool isn't published,
   because WebMCP rejects an empty description (index.bs:922-923) and a label is too little to go on.
 - A tool whose element or submitter is hidden, or not visible, isn't published.
+- A tool in a secret region, or whose form owner is secret, isn't published, because its name and description could
+  hold the secret (§10.2). A warning about it calls it "a tool".
+- A tool with an htmx request attribute that htmx hasn't initialized, such as one under `hx-ignore`, isn't published.
 
 ### 14.2 Input schema
 
@@ -1492,7 +1495,10 @@ follows the one Chrome documents for declarative forms ([RESEARCH.md §2.2](../R
 - A property's description is the field's label, followed by its `aria-description` if it has one.
 - `required` lists the required fields. `additionalProperties` is `false`.
 - Hidden inputs, file inputs, secret fields and fields under `hx-handrail:hidden` are left out. If one of the last
-  three is required, the tool isn't published, because a call could never succeed.
+  three is required, the tool isn't published, because a call could never succeed. When the field is hidden or secret,
+  nothing says why. A hidden radio button doesn't stop its group while another can be chosen.
+- Checkboxes that share a name must each have a value of their own, or the tool isn't published: one value would tick
+  every box that has it.
 - `const` and `enum` hold option values, and a call's values MUST be matched against option values exactly, not
   against labels.
 - A call sets the given fields, numbers as strings, leaves the others as they are, then submits (§8.5). For an element
@@ -1516,12 +1522,16 @@ A member list with 24 Remove buttons should be one tool, not 24.
   `toolchange` event (index.bs:467).
 - It SHOULD update once per response.
 - A name that another script has taken isn't published, and the client warns. Other named tools aren't affected.
+- Only htmx's events start a new look. A page script that changes a tool without htmx leaves its registered schema and
+  hints stale until the next htmx process or swap. The checks when a call runs (§14.2) still hold.
 
 ### 14.5 Annotations
 
-`untrustedContentHint` is always `true`. `readOnlyHint` is `true` only for a `GET` with no confirm.
-`consequentialHint` is `true` for a `DELETE` or when there is a confirm. A `GET` that changes state breaks HTTP's
-rules and would be described wrongly here.
+`untrustedContentHint` is always `true`. The other two are worked out from every request that using the tool can make, as
+the client predicts them (§9.2): a submitter's own, those of ancestors and `from:` listeners, and a method that
+`hx-config` sets. `readOnlyHint` is `true` only when each is a `GET` with no confirm. `consequentialHint` is `true`
+when any is a `DELETE` or there is a confirm. A `GET` that changes state breaks HTTP's rules and would be
+described wrongly here.
 
 ## 15. The server contract (Level 3)
 
