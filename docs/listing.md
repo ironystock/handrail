@@ -29,7 +29,7 @@ ASCII, plus the middle dot (`·`), which is all the badge's font table allows. T
     "A page bridge for htmx 4: agents list, search and act on the controls a person can see and use",
     "Asks a person to approve what the page marks; an agent gets no action that a person lacks",
     "Publishes its tools to WebMCP; run only on a stand-in, flagged builds and the W3C polyfill, not browser support",
-    "Experimental 0.1.1; spec version 1 is a working draft; MIT; nothing on npm",
+    "Experimental 0.1.1; the spec is a working draft; MIT; nothing on npm",
     "Every htmx request an agent causes carries HX-Handrail: agent, a claim the server can refuse, never authentication",
     "One plain script, loaded after htmx 4: no build step, no dependencies, runs under script-src 'self'",
     "Go helpers for servers (package hx, standard library only) and an example issue tracker with made-up data"
@@ -74,9 +74,9 @@ Each one is a single claim, true at `v0.1.1`. Nothing unbuilt is in them. Line n
 | 1 | A page bridge for htmx 4: agents list, search and act on the controls a person can see and use | README "How it works", lines 58-61; "Status", line 90 |
 | 2 | Asks a person to approve what the page marks; an agent gets no action that a person lacks | README "Status", lines 90-91; "Accessibility and human parity", line 70 |
 | 3 | Publishes its tools to WebMCP; run only on a stand-in, flagged builds and the W3C polyfill, not browser support | README "How it works", lines 63-64; "Status", lines 92-94; `client/README.md`, "Publishing to WebMCP" and "Build and test" |
-| 4 | Experimental 0.1.1; spec version 1 is a working draft; MIT; nothing on npm | README lines 7, 87-88 and 96; `spec/spec.md:3`; `LICENSE:1` |
+| 4 | Experimental 0.1.1; the spec is a working draft; MIT; nothing on npm | README lines 7, 87-88 and 96; `LICENSE:1` |
 | 5 | Every htmx request an agent causes carries HX-Handrail: agent, a claim the server can refuse, never authentication | README "How it works", line 62; "Security", line 82 |
-| 6 | One plain script, loaded after htmx 4: no build step, no dependencies, runs under script-src 'self' | README "Installing", lines 39-40 and 48-52 |
+| 6 | One plain script, loaded after htmx 4: no build step, no dependencies, runs under script-src 'self' | README "Installing", lines 39-40 and 48-52; "one plain script" is `client/README.md:3` |
 | 7 | Go helpers for servers (package hx, standard library only) and an example issue tracker with made-up data | README "Installing", line 54; "Status", lines 90-91; "What's here", line 105 |
 
 Notes on what the facts don't say:
@@ -89,8 +89,7 @@ Notes on what the facts don't say:
 - **Left out:** conformance fixtures (planned, `spec/spec.md` §20), browser version numbers (they are in
   `client/README.md`, not the README), the size of the minified file, and any count of stars or downloads, which the hub
   never shows.
-- No length limit for a fact is known here; each is under 115 characters, about as long as hyperplot's examples in the
-  contract's §1.2.
+- No length limit for a fact is known here; each is under 115 characters.
 
 ## Fields the maintainer or vibehyper sets
 
@@ -108,10 +107,10 @@ proposes; where it proposes nothing, nothing is proposed here.
 | `crossFiled` | VH | none |
 | `accessioned` | VH | the listing day |
 | `plate` | VH | `/handrail/`, never under `/examples/` |
-| `poster` | VH | none; it must come from the demo's real output, and the example's poster can't be reused |
-| `mark` | the maintainer (brand); this repo may host the art, and VH copies it | none; no mark art (no SVG) is in this repo |
-| `skinNotes` | VH, with the maintainer, who chooses the skin | none |
-| `note` | VH | none |
+| `poster` | VH (the contract: "Repo supplies, VH enters"; see below) | none; it must come from the demo's real output, and the example's poster can't be reused |
+| `mark` | the contract: "Repo supplies, VH enters"; the plan: this repo hosts the art, VH copies it. Who draws it is open [inf] | none; no mark art (no SVG) is in this repo |
+| `skinNotes` | the contract: "Repo supplies, VH enters". The maintainer chooses the skin (plan §5), so they likely shape these [inf] | none |
+| `note` | the contract: "Repo supplies, VH enters" | none |
 
 The contract's §1.1 table also has `placeholder: false` and no `ex` for a real project; VH sets both. It groups
 `poster`, `mark`, `facts`, `skinNotes` and `note` as "Repo supplies, VH enters". Of those, this repo supplies only the
