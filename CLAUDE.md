@@ -8,8 +8,9 @@ meant to become project No. 002 on vibehyper.media, after hyperplot.
 draft** to build from, and the repo layout in [`HANDOFF.md` §5](HANDOFF.md#5-work-plan). Its riskiest assumptions were
 tested in a browser ([`htmx-live-tests.md`](research/notes/htmx-live-tests.md)). Work happens on a branch. The first
 milestone, a working bridge (snapshot, query, act, approvals) with the example server, is merged to `main` (PR #1), and
-so are WebMCP publishing (spec §13, PR #2) and named tools (spec §14, PR #3), tested against a stand-in and flagged
-builds only. A release doesn't exist yet. The client's README lists
+so are WebMCP publishing (spec §13, PR #2) and named tools (spec §14, PR #3), tested against a stand-in, flagged
+builds and the W3C WebMCP polyfill only. Version 0.1.0, the first release, is prepared and not yet tagged; nothing is
+on npm. The client's README lists
 [where it differs from the spec](client/README.md#departures-from-the-spec).
 
 ## Start here
