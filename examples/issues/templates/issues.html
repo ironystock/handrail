@@ -27,7 +27,8 @@
     <button type="button" id="issue-{{.ID}}-rename"
             hx-get="/issues/{{.ID}}/edit" hx-target="closest tr" hx-swap="outerHTML">Rename</button>
     <button type="button" id="issue-{{.ID}}-state"
-            hx-post="/issues/{{.ID}}/{{if .Closed}}reopen{{else}}close{{end}}" hx-target="closest tr" hx-swap="outerHTML">
+            hx-post="/issues/{{.ID}}/{{if .Closed}}reopen{{else}}close{{end}}" hx-target="closest tr" hx-swap="outerHTML"
+            {{- if not .Closed}} hx-handrail:tool="close_issue" hx-handrail:description="Close an open issue, named by its title."{{end}}>
       {{- if .Closed}}Reopen{{else}}Close{{end}}</button>
     <button type="button" hx-delete="/issues/{{.ID}}" hx-target="closest tr" hx-swap="delete"
             hx-handrail:confirm="Deletes {{ref .ID}}, “{{.Title}}”. This can't be undone.">Delete</button>
@@ -45,7 +46,8 @@
     </form>
   {{end}}
 
-{{define "new-form"}}<form id="new-form" aria-label="New issue" hx-post="/issues" hx-swap="outerHTML">
+{{define "new-form"}}<form id="new-form" aria-label="New issue" hx-post="/issues" hx-swap="outerHTML"
+        hx-handrail:tool="create_issue" hx-handrail:description="File a new issue in this project. No two issues have the same title.">
     <p><label for="new-title">Title</label>
       <input id="new-title" name="title" value="{{.Title}}" required maxlength="80" autocomplete="off"
              {{- if .Problem}} aria-invalid="true" aria-describedby="new-title-problem" autofocus{{end}}></p>

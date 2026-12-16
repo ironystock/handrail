@@ -15,8 +15,9 @@ contract ([ADR 0001](docs/adr/0001-concept.md)). It is planned as a project on [
 
 - **Built, on `main`:** a client that lists and searches a page's controls and acts on them, waits for htmx, and asks
   a person to approve what the page marks. Go helpers for servers, and an example page.
-- **Built, on `main`:** publishing the tools to a browser's agent through WebMCP. It has run only against a stand-in
-  and in browsers with a WebMCP flag switched on, which is not browser support.
+- **Built, on `main`:** publishing the tools to a browser's agent through WebMCP. It has run only against a stand-in,
+  in browsers with a WebMCP flag switched on, and over the W3C WebMCP polyfill in the example's demo, which is not
+  browser support.
 - **Built, on `main`:** named tools, which give one action its own name and input schema. Same testing as publishing.
 
 The spec is a working draft, and building and reviewing the code still corrects it. The client's browser tests have run in
@@ -30,7 +31,8 @@ Microsoft Edge and in Playwright's Chromium only ([details](client/README.md#bui
 - [`client/`](client/README.md): the browser script, `hx-handrail.js`, with its source and its tests.
 - [`hx/`](hx/hx.go): a Go package for servers, which reads the agent header and answers an agent.
 - [`examples/issues/`](examples/issues/main.go): an issue tracker with made-up data, to try it on. Run
-  `go run ./examples/issues` from the root of the repo.
+  `go run ./examples/issues` from the root of the repo. Its `/demo` page has a scripted agent, labelled as one, that
+  calls the page's tools through the W3C WebMCP polyfill.
 - [`spec/spec.md`](spec/spec.md): the spec, a working draft.
 - [`docs/adr/`](docs/adr/0001-concept.md): what was decided and why.
 - [`HANDOFF.md`](HANDOFF.md): the kickoff document. What handrail is for, what is decided and what is open, four

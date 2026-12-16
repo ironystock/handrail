@@ -1,5 +1,5 @@
 // The example page's own script. The page works without handrail: only the last
-// statement uses it, and only if it is there.
+// two statements use it, and only if it is there.
 (() => {
   'use strict';
 
@@ -97,4 +97,19 @@
   });
 
   window.htmx?.handrail?.use({ confirm: showConfirm });
+
+  // Only where there is WebMCP. The browser's agent is not one this page wrote, so it gets a rule of its own: no
+  // ownership transfer, which the server accepts only from a person anyway, and no delete that wouldn't ask a person
+  // first. Delete asks, and through WebMCP only a person can answer.
+  if (window.htmx?.handrail && document.modelContext) {
+    window.issuesPublished = htmx.handrail.publish({
+      allow: ({ request, sentence }) => request?.path !== '/transfer' && !(request?.method === 'DELETE' && !sentence),
+    }).catch((error) => console.warn('handrail: nothing was published to WebMCP.', error));
+
+    // handrail looks for named tools, such as create_issue in the New issue dialog, when htmx processes or swaps, and
+    // publishes only those a person could see. Opening or closing a dialog is neither, so tell htmx about both.
+    document.addEventListener('toggle', (event) => {
+      if (event.target instanceof HTMLDialogElement) htmx.process(event.target);
+    }, true);
+  }
 })();

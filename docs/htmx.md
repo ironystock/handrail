@@ -6,8 +6,9 @@
 |---|---|
 | Go server helpers (`hx/`) and the example page (`examples/issues`) | built, on `main` |
 | The client, `hx-handrail.js`: `snapshot`, `query`, `act`, marks, confirm, `allow` | built, on `main`. Its [README](../client/README.md) lists its limits and where it differs from the spec |
-| Publishing to WebMCP, `htmx.handrail.publish` | built, on `main`. Tested against a stand-in and in builds with a WebMCP flag only, which is not browser support |
+| Publishing to WebMCP, `htmx.handrail.publish` | built, on `main`. Tested against a stand-in, in builds with a WebMCP flag, and over the W3C WebMCP polyfill only, which is not browser support |
 | Named tools (`hx-handrail:tool`) | built, on `main`. Same testing as publishing |
+| A scripted demo of WebMCP in the example (`/demo`) | built, on a branch, under review. It runs over the W3C WebMCP polyfill, which is not browser support |
 | npm package, CDN file | not published |
 
 The names `htmx.handrail`, `use`, `ruleApproval` and `'approve'` are proposals and may change. The rules are in
@@ -184,6 +185,9 @@ if refused {
   content from a response with `HX-Reswap: none`.
 - htmx swaps 4xx responses into the target by default, so answer a failed form with 422 and the form itself.
 - Tie each field error to its field with `aria-describedby`, and report outcomes in a `role="status"` element.
+- A named tool is published only while a person could see it, and handrail looks again only when htmx processes or
+  swaps. If your script opens a `<dialog>` that holds one, call `htmx.process` on it as it opens and closes, as the
+  example's `app.js` does on `toggle`.
 - When a swap removes both the button and its target, htmx fires `HX-Trigger` events on `document`, so listen with
   `from:document`, not `from:body`.
 
@@ -203,3 +207,11 @@ await htmx.handrail.act({ steps: [
 ```
 
 The page then asks you to approve it.
+
+For an agent that uses WebMCP, open `http://127.0.0.1:4930/demo` and press **Run the scripted agent**. The agent is a
+fixed script in [`demo-agent.js`](../examples/issues/static/demo-agent.js), not a model. It lists and calls the tools
+that handrail registered through the vendored [W3C WebMCP polyfill](../examples/issues/static/vendor/README.md), or
+through the browser's own WebMCP if it has one, and the page says which. It reads the page, files an issue with
+`create_issue`, closes another with `close_issue`, asks to delete the new issue, which you approve or decline, and
+tries to transfer ownership, which the page's rule for WebMCP refuses. The polyfill lets a script in the page call the
+tools; no browser's own agent can reach them through it.

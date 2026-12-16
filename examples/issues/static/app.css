@@ -32,3 +32,9 @@ dialog input, dialog textarea { width: 100%; }
 #confirm-facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 #confirm-entries td { white-space: pre-wrap; overflow-wrap: anywhere; }
 #confirm-entries .by-agent { font-weight: 600; }
+#demo { max-width: 72rem; margin: 1rem auto 0; padding: 0 1rem 1rem; border-bottom: 2px solid var(--line); }
+#demo h2 { margin-top: 1rem; }
+#demo-transcript li { margin: .5rem 0; overflow-wrap: anywhere; }
+#demo-transcript p { margin: .1rem 0; }
+#demo-transcript .call { display: block; font-size: .85rem; }
+#demo-transcript pre { max-height: 16rem; overflow: auto; font-size: .8rem; }

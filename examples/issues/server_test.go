@@ -65,7 +65,8 @@ func TestHome(t *testing.T) {
 	home := send(t, h, "GET", "/", nil)
 	home.check(t, 200, `<tr id="issue-1">`, `<tr id="issue-5">`, `id="status" role="status"`,
 		`hx-handrail:confirm="Deletes #1, `, `<dialog id="confirm" hx-handrail:hidden`, `hx-trigger="every 5s,`,
-		`src="/js/htmx.min.js"`, `src="/js/app.js"`, "!hx-handrail.js")
+		`src="/js/htmx.min.js"`, `src="/js/app.js"`, "!hx-handrail.js", "!polyfill", "!demo-agent",
+		`hx-handrail:tool="create_issue" hx-handrail:description="File a new issue`, `href="/demo"`)
 
 	csp := home.Header.Get("Content-Security-Policy")
 	if !strings.Contains(csp, "script-src 'self';") || strings.Contains(csp, "unsafe") {
@@ -82,7 +83,7 @@ func TestNoInlineCode(t *testing.T) {
 	h := newTest(t)
 	inline := regexp.MustCompile(`(?i)<script>|<script [^>]*>[^<]|<style|\sstyle=|\son[a-z]+=|hx-on|javascript:|js:`)
 	decimal := regexp.MustCompile(`every \d*\.\d`)
-	for _, path := range []string{"/", "/issues/1", "/issues/1/edit", "/issues", "/activity"} {
+	for _, path := range []string{"/", "/demo", "/issues/1", "/issues/1/edit", "/issues", "/activity"} {
 		body := send(t, h, "GET", path, nil).body
 		if m := inline.FindString(body); m != "" {
 			t.Errorf("%s has inline code: %q", path, m)
