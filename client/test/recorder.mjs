@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { startExample } from './example-server.mjs';
-import { BASE, FORMAT, PAGE, PROBES, STATIC, answerOf, clientVersion, isPoll, requestOf, resetDemo, runDemo } from './recording.mjs';
+import { BASE, FORMAT, PAGE, PROBES, STATIC, answerOf, clientVersion, isPoll, openDemo, requestOf, resetDemo, runDemo } from './recording.mjs';
 
 /** The states, each { reads: { target: answer }, writes: [{ request, response, next }] }, and the probes of each. */
 class Graph {
@@ -77,8 +77,8 @@ async function runOnce(browser, origin, graph, outcome) {
     if (!isPoll(sent)) log.push({ state: from, request: sent });
     return route.fulfill({ response });
   };
-  // Playwright doesn't route the request that follows a redirect, such as Reset's, so the server answers it directly.
-  // It is logged here, and its answer must be the one the state has.
+  // Playwright didn't route the request that follows a redirect, such as Reset's (Edge 158 and Chromium 160), so the
+  // server answers it directly. It is logged here, and its answer must be the one the state has.
   const followed = [];
   page.on('request', request => {
     if (!request.redirectedFrom()) return;
@@ -99,16 +99,21 @@ async function runOnce(browser, origin, graph, outcome) {
     return queue;
   });
 
+  // Reset can be pressed whenever the demo isn't running: before Run, and after either outcome.
+  if (outcome === 'approve') {
+    await openDemo(page, origin);
+    await resetDemo(page);
+  }
   const lines = await runDemo(page, origin, outcome);
   const htmx = await page.evaluate(() => htmx.version);
-  if (outcome === 'decline') await resetDemo(page);
+  await resetDemo(page);
   await queue;
   await Promise.all(followed);
   await page.close();
   assert.deepEqual(problems, [], `the ${outcome} run had problems`);
   assert.match(lines[5], outcome === 'approve' ? /approved by the person/ : /^Not done \(declined\)/, lines.join('\n'));
   assert.match(lines[6], /^Not done \(refused\)/, lines.join('\n'));
-  if (outcome === 'decline') assert.equal(state, 0, 'Reset didn\'t bring back the seed');
+  assert.equal(state, 0, 'Reset didn\'t bring back the seed');
   return { log, htmx };
 }
 

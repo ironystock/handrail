@@ -16,7 +16,8 @@ In `client/`, with Go and a browser installed, as for the example's tests:
 
 The recorder is `client/test/recorder.mjs`. It starts the server under the base, opens `/demo/handrail/demo` in a real
 browser and presses Run with the mouse, as `client/test/example-demo.test.mjs` does. It does this twice from the seed:
-once the person approves the delete, once they decline, and then press Reset.
+once the person approves the delete, once they decline. It presses Reset wherever a person can while the demo is
+idle: before Run (state 0), after an approval (state 3) and after a decline (state 2).
 
 Two tests keep it honest. `example-recording.test.mjs` records again and fails if the bytes differ.
 `example-replay.test.mjs` plays the file back with no server: static files from the repo, and everything else from
@@ -24,7 +25,8 @@ the player only. A request the recording can't answer, a write out of order, or 
 
 Recording is byte-stable: the server never reads the clock, ids restart from the seed, keys are sorted, and the one
 header that names the recorder's origin is cut to a path. On 2026-12-16, Edge 158 and Playwright's Chromium 160 gave
-the same bytes, with `client/hx-handrail.js` and with the minified file.
+the same bytes, with `client/hx-handrail.js` and with the minified file. So did a one-off run, in both browsers, that
+held the dialog open for 6.5 s so that the activity list polled during each run.
 
 ## Format `handrail-demo/1`
 
@@ -65,7 +67,7 @@ The format doesn't count reads: a state answers each read it has, as often as it
   made must give the answer the state already has for that target, so an answer that depended on request headers
   would fail.
 - **Same answers, same state.** Two states whose probes give the same answers are one state. That is how Reset leads
-  back to state 0, so a replay can run the demo again. It assumes the probes show all of the server's state. Here the
+  back to state 0, so a replay can run the demo again, as the replay test does. It assumes the probes show all of the server's state. Here the
   page shows the issues, settings, owner and activity log; the next issue number isn't shown, but no two states in
   this recording differ in it alone.
 - **Runs.** A run leaves out the activity list's polls (`isPoll` in `client/test/recording.mjs`: an htmx GET of
@@ -77,16 +79,17 @@ The format doesn't count reads: a state answers each read it has, as often as it
 state's `reads`. It answers a write only if the current state has one with the same method, target and body, and
 then moves to its `next` state. Anything else gives `null`, and the caller must not invent an answer.
 
-The player reads no request headers. Every write here was sent with `HX-Handrail: agent`, and the answers show it
-(the activity log says "request says: agent"). The replay test checks that the page sends the same headers.
+The player reads no request headers. Every write the agent made was sent with `HX-Handrail: agent`, and the answers
+show it (the activity log says "request says: agent"). The replay test checks that the page sends the same headers.
 
 The recording leaves out the server's `Content-Security-Policy`. The replay test sends the one in `server.go`.
 
 ## Limits
 
-- Only what the scripted run sends is recorded. A visitor's search, rename or label change gets `null`.
-- Reset is a native form POST answered `303 See Other`, not an htmx request or `fetch`. Playwright doesn't route the
-  request that follows a redirect, so the replay test follows it itself. A responder that hooks only htmx and
+- Only what the scripted run and Reset send is recorded, and only the page and `/activity` are probed. A visitor's
+  search, rename, label change or link to an issue gets `null`.
+- Reset is a native form POST answered `303 See Other`, not an htmx request or `fetch`. In Chromium 160, Playwright
+  didn't route the request that follows a fulfilled redirect, so the replay test follows it itself. A responder that hooks only htmx and
   `fetch` won't see Reset at all [inf], going by the contract's description of the hub's responder.
 - The hub hands an htmx POST body to its handler as `URLSearchParams` (`VIBEHYPER-CONTRACT.md` §3.1). Its string
   should be the form encoding recorded here, since htmx sends the same object [inf]; untested on the hub.

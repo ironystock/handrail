@@ -21,6 +21,33 @@
       },
       {
         "request": {
+          "body": "",
+          "headers": {},
+          "method": "POST",
+          "target": "/demo/handrail/demo/reset"
+        },
+        "state": 0
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/demo"
+        },
+        "state": 0
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/demo"
+        },
+        "state": 0
+      },
+      {
+        "request": {
           "body": "title=Example%3A+filed+by+the+scripted+agent&body=Filed+by+the+demo+script.&label=docs",
           "headers": {
             "HX-Current-URL": "/demo/handrail/demo",
@@ -123,6 +150,24 @@
           "target": "/demo/handrail/activity"
         },
         "state": 3
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "POST",
+          "target": "/demo/handrail/demo/reset"
+        },
+        "state": 3
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/demo"
+        },
+        "state": 0
       }
     ],
     "decline": [
@@ -247,6 +292,22 @@
         }
       },
       "writes": [
+        {
+          "next": 0,
+          "request": {
+            "body": "",
+            "headers": {},
+            "method": "POST",
+            "target": "/demo/handrail/demo/reset"
+          },
+          "response": {
+            "body": "",
+            "headers": {
+              "Location": "/demo/handrail/demo"
+            },
+            "status": 303
+          }
+        },
         {
           "next": 1,
           "request": {
@@ -394,7 +455,24 @@
           "status": 200
         }
       },
-      "writes": []
+      "writes": [
+        {
+          "next": 0,
+          "request": {
+            "body": "",
+            "headers": {},
+            "method": "POST",
+            "target": "/demo/handrail/demo/reset"
+          },
+          "response": {
+            "body": "",
+            "headers": {
+              "Location": "/demo/handrail/demo"
+            },
+            "status": 303
+          }
+        }
+      ]
     }
   ],
   "static": {

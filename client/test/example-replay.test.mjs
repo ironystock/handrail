@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 import { createPlayer } from '../../examples/issues/recording/player.mjs';
-import { BASE, FILE, PAGE, isPoll, requestOf, resetDemo, runDemo } from './recording.mjs';
+import { BASE, FILE, PAGE, isPoll, openDemo, requestOf, resetDemo, runDemo } from './recording.mjs';
 
 const ORIGIN = 'https://handrail.example';
 const NEW = 'Example: filed by the scripted agent';
@@ -62,7 +62,8 @@ async function replay(t) {
       fail(new Error(`the recording has no answer for ${seen.unanswered.at(-1)}`));
       return route.abort();
     }
-    // Playwright doesn't route the request that follows a redirect, so a navigation's redirect is followed here.
+    // Playwright didn't route the request that follows a fulfilled redirect (Chromium 160, 2026-12-16), so it is
+    // followed here.
     if (request.isNavigationRequest() && answer.status >= 300 && answer.status < 400) {
       await route.fulfill({ status: 204 });
       seen.followed.push(page.goto(ORIGIN + answer.headers.Location));
@@ -86,18 +87,8 @@ async function run({ page, failed }, outcome) {
 const titles = page => page.locator('#issue-rows th').allInnerTexts();
 const toolNames = page => page.evaluate(async () => (await document.modelContext.getTools()).map(tool => tool.name).sort());
 
-/** Nothing went wrong, and the page sent what it sent when it was recorded, in the same order and states. */
-function checkRun({ seen }, outcome) {
-  assert.deepEqual(seen.outside, [], 'requests left the base path');
-  assert.deepEqual(seen.unanswered, [], 'the recording has no answer for these');
-  assert.deepEqual(seen.problems, []);
-  assert.deepEqual(seen.log, recording.runs[outcome]);
-}
-
-test('replayed with no server, the person approves the delete', async t => {
-  const replayed = await replay(t);
-  const { page } = replayed;
-  const lines = await run(replayed, 'approve');
+/** What the page says once the person approved, as in the live test, with the base in each path. */
+async function checkApproved(page, lines) {
   assert.equal(lines.length, 8, lines.join('\n'));
   assert.equal(lines[0], '4 tools: close_issue, handrail_act, handrail_query, handrail_snapshot.');
   assert.match(lines[1], /^Sees \d+ controls/);
@@ -111,13 +102,45 @@ test('replayed with no server, the person approves the delete', async t => {
   assert.match(await page.locator('#issue-3').innerText(), /Closed/);
   assert.match(await page.locator('#transfer').innerText(), /Owner: Alex Example/);
   assert.deepEqual(await toolNames(page), ['close_issue', 'handrail_act', 'handrail_query', 'handrail_snapshot']);
+}
+
+/** Presses Reset, and checks that the page and the player are back at the seed. */
+async function reset({ page, player, seen, failed }) {
+  await Promise.race([failed, resetDemo(page)]);
+  await Promise.all(seen.followed);
+  assert.equal(page.url(), ORIGIN + PAGE);
+  assert.equal(player.state, 0);
+  assert.equal(await page.locator('#demo-transcript > li').count(), 0);
+  assert.equal((await titles(page)).length, 5);
+  assert.equal(await page.locator('#activity').innerText(), 'Nothing yet.');
+}
+
+/** Nothing went wrong, and the page sent what it sent when it was recorded, in the same order and states. */
+function checkRun({ seen }, outcome) {
+  assert.deepEqual(seen.outside, [], 'requests left the base path');
+  assert.deepEqual(seen.unanswered, [], 'the recording has no answer for these');
+  assert.deepEqual(seen.problems, []);
+  if (outcome) assert.deepEqual(seen.log, recording.runs[outcome]);
+}
+
+test('replayed with no server: Reset, the person approves, Reset, and the demo runs again', async t => {
+  const replayed = await replay(t);
+  const { page } = replayed;
+  await Promise.race([replayed.failed, openDemo(page, ORIGIN)]);
+  await reset(replayed);
+  await checkApproved(page, await run(replayed, 'approve'));
   assert.equal(await page.evaluate(() => htmx.version), recording.htmx);
 
   // The activity list polls every 5 s. The run was over sooner, but a poll now, in a state the page never polled in
   // when it was recorded, still has an answer.
   const poll = await page.waitForResponse(async response => isPoll(await requestOf(response.request(), ORIGIN)), { timeout: 7000 });
   assert.equal(poll.status(), 200);
+  await reset(replayed);
   checkRun(replayed, 'approve');
+
+  // Reset led back to the seed, so the same recording answers a second run.
+  await checkApproved(page, await run(replayed, 'approve'));
+  checkRun(replayed);
 });
 
 test('replayed with no server, the person declines, and Reset goes back to the seed', async t => {
@@ -128,13 +151,6 @@ test('replayed with no server, the person declines, and Reset goes back to the s
   assert.match(lines[6], /^Not done \(refused\)/);
   assert.equal(lines[7], 'Closed #3 request says: agent | Created #6 request says: agent');
   assert.ok((await titles(page)).includes(NEW));
-
-  await Promise.race([replayed.failed, resetDemo(page)]);
-  await Promise.all(replayed.seen.followed);
-  assert.equal(page.url(), ORIGIN + PAGE);
-  assert.equal(replayed.player.state, 0);
-  assert.equal(await page.locator('#demo-transcript > li').count(), 0);
-  assert.equal((await titles(page)).length, 5);
-  assert.equal(await page.locator('#activity').innerText(), 'Nothing yet.');
+  await reset(replayed);
   checkRun(replayed, 'decline');
 });

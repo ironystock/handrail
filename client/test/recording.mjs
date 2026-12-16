@@ -63,14 +63,19 @@ export function stable(value) {
   return `${JSON.stringify(sorted(value), null, 2)}\n`;
 }
 
+/** Opens the demo and waits until Run can be pressed. */
+export async function openDemo(page, origin) {
+  await page.goto(`${origin}${PAGE}`);
+  await page.locator('#demo-run:not([disabled])').waitFor();
+}
+
 /**
  * Runs the demo as example-demo.test.mjs does: open it, press Run with the mouse, and answer the delete with
  * `outcome`, 'approve' or 'decline', after the dialog's first half second. `atConfirm` may look at the page while the
  * dialog is open. Gives the transcript.
  */
 export async function runDemo(page, origin, outcome, atConfirm = async () => {}) {
-  await page.goto(`${origin}${PAGE}`);
-  await page.locator('#demo-run:not([disabled])').waitFor();
+  await openDemo(page, origin);
   await click(page, '#demo-run');
   await page.locator('#confirm[open]').waitFor();
   await atConfirm();
@@ -80,8 +85,8 @@ export async function runDemo(page, origin, outcome, atConfirm = async () => {})
   return page.locator('#demo-transcript > li > p').allInnerTexts();
 }
 
-/** Presses Reset, a form that posts and is redirected back to the demo, and waits for the page. */
+/** Presses Reset, a form that posts and is redirected back to the demo, and waits for the new page. */
 export async function resetDemo(page) {
-  await click(page, '#demo form button');
+  await Promise.all([page.waitForEvent('load'), click(page, '#demo form button')]);
   await page.locator('#demo-run:not([disabled])').waitFor();
 }
