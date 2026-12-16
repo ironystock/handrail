@@ -84,7 +84,7 @@ The rules are in [the spec](spec/spec.md), and the guide for page authors is [`d
 
 ## Status
 
-**0.1.0, experimental.** It is the first release, prepared on 2026-12-15 and not yet tagged. Nothing is on npm.
+**0.1.0, experimental.** It is the first release, tagged `v0.1.0` on 2026-12-15. Nothing is on npm.
 
 - **Built:** a client that lists and searches a page's controls and acts on them, waits for htmx, and asks a person to
   approve what the page marks. Go helpers for servers, and an example page.

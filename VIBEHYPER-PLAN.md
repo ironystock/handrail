@@ -3,8 +3,8 @@
 This maps every requirement in [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md) to a file here or to a task for a later
 vibehyper session. `C §n` means a section of that contract. Written 2026-12-13.
 
-**What was checked.** The states of files in this repo were last checked on 2026-12-15, on branch `build/release` cut
-from `main` at `64c546c`, where 0.1.0 is prepared and not yet tagged. They were first written from branch
+**What was checked.** The states of files in this repo were last checked on 2026-12-15, for the `v0.1.0` tag
+(branch `release/v0.1.0`, from `main` at `f233db7`). They were first written from branch
 `build/bridge` at `ee8e16d`, on 2026-12-13. The private vibehyper repo was not opened. Everything about it comes
 from the contract, which describes commit `3cd83eb` plus one later change (the "coming soon" entry), so a vibehyper
 session must check first.
@@ -32,7 +32,7 @@ maintainer's decision. The contract itself doesn't require a tag, a release, npm
 | Tagline, 120 characters or fewer | 1.1 | Repo | proposal (92), the first line of `README.md`: "An agent-first extension for htmx 4: lets agents read and drive the same page a person uses." | exists |
 | `lang` (16 or fewer), `language` | 1.1 | Repo | propose JavaScript and Go; VH checks how the two fields differ | planned |
 | Facts: short, true, checkable in the repo | 1.2 | Repo | drawn from `README.md` at the tag. Nothing unbuilt goes in, and no browser support beyond RESEARCH.md §2.5 | blocked: needs the tag |
-| First tagged release (the maintainer's gate) | 1.2 | Repo, once the maintainer agrees | `CHANGELOG.md`, an annotated tag and a GitHub release | in part: 0.1.0 is prepared, with versions set and `CHANGELOG.md` dated; the tag and release wait for the maintainer |
+| First tagged release (the maintainer's gate) | 1.2 | Repo, once the maintainer agrees | `CHANGELOG.md`, an annotated tag and a GitHub release | done at `v0.1.0`: an annotated tag and a GitHub release, made once the maintainer agreed |
 | Badge snippet in the README | 1.2 | Repo | `README.md`; the snippet is printed by the hub generator | blocked: needs the listing |
 | Mark: safe square SVG, 16,384 bytes or fewer | 1.3 | Repo hosts the art, VH copies it | optional; not in the approved layout. With a plate, a mark also needs `favicon-32.png` and `apple-touch-180.png` | planned |
 
@@ -119,7 +119,7 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | # | Requirement | File or task | State |
 |---|---|---|---|
 | 1 | Annotated tags, each with a GitHub release | release step | planned |
-| 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists; `0.1.0` is dated, not yet tagged |
+| 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists; `0.1.0` is dated and tagged `v0.1.0` |
 | 3 | A licence with a `<Name> License` line | `LICENSE`, first line `MIT License` | exists |
 | 4 | README and docs in the strict Markdown subset, with stable headings | `README.md` (§4.2), `docs/htmx.md` | exists |
 | 5 | Client files that can be copied; no inline script or `hx-on` in examples; `integrity` and `crossorigin` on CDN scripts | `client/hx-handrail.js`, `client/hx-handrail.min.js`, `examples/issues/`. Commit the built files, because vibehyper reads the repo at the tag [inf] | exists |
