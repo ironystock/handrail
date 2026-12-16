@@ -1198,8 +1198,10 @@ It also leaves alone, on purpose:
 
 `allow` is the author's rule: a function that receives
 `{ do, control, submitter, value, request, entries, sentence, via, tool }` and `{ signal }`. It returns `true`,
-`false` or `'approve'`, or a promise of one. `sentence` is present when the action has a confirm (§10.3). `tool` is
-for named tools and is defined with them (§14); calls through the page tools don't have it.
+`false` or `'approve'`, or a promise of one. `sentence` is present when what the question is about has a confirm
+(§10.3): the step's direct action, or the request. An htmx request's confirm is therefore not in the question about the
+step, only in the one about the request. `tool` is for named tools and is defined with them (§14); calls through the
+page tools don't have it.
 
 - It is asked once for every step except `expect`, before any confirm and before dispatch. `request` and `entries` are
   present only when the step takes a direct action (§10.3).

@@ -26,6 +26,13 @@ test('§10.4 asked once for the step, then for each linked request while it is h
   assert.equal(all[2].control.request, 'POST /save');
 });
 
+test('§10.4 an htmx request\'s confirm is in the question about the request, not the one about the step', async t => {
+  const page = await ruled(t, '<button hx-delete="/x/1" hx-swap="none" hx-handrail:confirm="Deletes one.">Delete</button>', 'return true;', { use: YES });
+  assertOk(await act(page, press('Delete')), ['DELETE /x/1 204']);
+  const [step, request, ...more] = await seen(page);
+  assert.deepEqual([more.length, 'sentence' in step, 'request' in step, request.sentence, request.request.method], [0, false, false, 'Deletes one.', 'DELETE']);
+});
+
 test('§10.4 a direct action is asked about once, with its request', async t => {
   const page = await ruled(t, '<form aria-label="F" method="post" action="/native"><label>Name <input name="n" value="x"></label><button hx-handrail:confirm="Sure?">Send</button></form>',
     'return false;', { use: YES });
