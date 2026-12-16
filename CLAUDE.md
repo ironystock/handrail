@@ -9,8 +9,9 @@ draft** to build from, and the repo layout in [`HANDOFF.md` §5](HANDOFF.md#5-wo
 tested in a browser ([`htmx-live-tests.md`](research/notes/htmx-live-tests.md)). Work happens on a branch. The first
 milestone, a working bridge (snapshot, query, act, approvals) with the example server, is merged to `main` (PR #1), and
 so are WebMCP publishing (spec §13, PR #2) and named tools (spec §14, PR #3), tested against a stand-in, flagged
-builds and the W3C WebMCP polyfill only. Version 0.1.0, the first release, is tagged `v0.1.0` (2026-12-15); nothing
-is on npm. The client's README lists
+builds and the W3C WebMCP polyfill only. Version 0.1.0, the first release, is tagged `v0.1.0` (2026-12-15). Version
+0.1.1 (`v0.1.1`, 2026-12-16) adds `-base` to the example and, in `examples/issues/recording/`, a recorded real run of
+the demo under `/demo/handrail` with a reference player, both checked in CI (PR #10). Nothing is on npm. The client's README lists
 [where it differs from the spec](client/README.md#departures-from-the-spec).
 
 ## Start here

@@ -1,7 +1,7 @@
 # handrail client
 
 The browser side of handrail: one plain script, loaded after htmx 4.0.2. The rules are in
-[`spec/spec.md`](../spec/spec.md), a working draft. This is version 0.1.0. It isn't on npm.
+[`spec/spec.md`](../spec/spec.md), a working draft. This is version 0.1.1. It isn't on npm.
 
 ```html
 <script src="/js/htmx.min.js"></script>

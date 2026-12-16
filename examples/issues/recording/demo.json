@@ -1,6 +1,6 @@
 {
   "base": "/demo/handrail",
-  "client": "0.1.0",
+  "client": "0.1.1",
   "format": "handrail-demo/1",
   "htmx": "4.0.2",
   "page": "/demo/handrail/demo",

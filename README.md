@@ -3,7 +3,7 @@
 An agent-first extension for htmx 4: lets agents read and drive the same page a person uses.
 
 handrail is the hypermedia take on Vercel's [UI SDK](https://github.com/vercel-labs/ui) for
-[htmx 4](https://four.htmx.org), aware of [WebMCP](https://github.com/webmachinelearning/webmcp). Status: 0.1.0,
+[htmx 4](https://four.htmx.org), aware of [WebMCP](https://github.com/webmachinelearning/webmcp). Status: 0.1.1,
 experimental. MIT licensed, maintained by `ironystock`, for htmx 4.0.2.
 
 ## Why
@@ -84,7 +84,8 @@ The rules are in [the spec](spec/spec.md), and the guide for page authors is [`d
 
 ## Status
 
-**0.1.0, experimental.** It is the first release, tagged `v0.1.0` on 2026-12-15. Nothing is on npm.
+**0.1.1, experimental.** It is tagged `v0.1.1` on 2026-12-16. The first release was `v0.1.0`, on 2026-12-15. Nothing
+is on npm.
 
 - **Built:** a client that lists and searches a page's controls and acts on them, waits for htmx, and asks a person to
   approve what the page marks. Go helpers for servers, and an example page.
