@@ -59,8 +59,8 @@ if (published.supported) {
 ```
 
 Without `document.modelContext` it resolves `{ supported: false }` and changes nothing. Which browsers have it is in
-[RESEARCH.md §2.5](../RESEARCH.md); the tests here use a stand-in and builds with a WebMCP flag, which says nothing
-about support.
+[RESEARCH.md §2.5](../RESEARCH.md); the tests here use a stand-in, builds with a WebMCP flag and the W3C WebMCP
+polyfill, which say nothing about support.
 
 ### Named tools
 
@@ -242,8 +242,8 @@ npx playwright-core install chromium
 HANDRAIL_BROWSER=chromium npm test
 ```
 
-Any other value is a Playwright channel, such as `chrome`. `example.test.mjs` also starts the Go server in
-[`examples/issues`](../examples/issues) and is skipped, with a message, where Go isn't installed. The test of the
+Any other value is a Playwright channel, such as `chrome`. `example.test.mjs` and `example-demo.test.mjs` also start the Go server in
+[`examples/issues`](../examples/issues) and are skipped, with a message, where Go isn't installed. The test of the
 browser's own back/forward cache is skipped in the headless shell, which doesn't keep one. Every test page is served
 under `script-src 'self'`, and a test fails if the page breaks that policy, throws, or logs an error. On 2026-12-14 all
 tests passed in Edge 158.0.4370.61 and in Playwright's Chromium headless shell 160. No other browser has been tried.
@@ -251,4 +251,5 @@ tests passed in Edge 158.0.4370.61 and in Playwright's Chromium headless shell 1
 The tests of `publish` use a stand-in `document.modelContext` ([`test/webmcp.mjs`](test/webmcp.mjs)).
 `publish-flagged.test.mjs` also launches the browser with `--enable-blink-features=WebMCP`, and is skipped where that
 gives no `document.modelContext`. On 2026-12-14 both Edge 158 and the Chromium headless shell 160 had one with the flag;
-only the Chromium one had `waitForToolsUntil`. A stand-in or a flagged build is not browser support.
+only the Chromium one had `waitForToolsUntil`. `example-demo.test.mjs` runs the example's demo page, which publishes over the
+W3C WebMCP polyfill that the example vendors. A stand-in, a flagged build or a polyfill is not browser support.

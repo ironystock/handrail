@@ -11,12 +11,6 @@
     else document.getElementById(button.dataset.closes).close();
   });
 
-  // handrail looks for named tools, such as create_issue in the New issue dialog, when htmx processes or swaps, and
-  // publishes only those a person could see. Opening or closing a dialog is neither, so tell htmx about both.
-  document.addEventListener('toggle', (event) => {
-    if (event.target instanceof HTMLDialogElement) window.htmx?.process(event.target);
-  }, true);
-
   // The server sends this event (HX-Trigger) once a new issue is saved.
   document.addEventListener('issue-created', () => document.getElementById('new-issue').close());
 
@@ -111,5 +105,11 @@
     window.issuesPublished = htmx.handrail.publish({
       allow: ({ request, sentence }) => request?.path !== '/transfer' && !(request?.method === 'DELETE' && !sentence),
     }).catch((error) => console.warn('handrail: nothing was published to WebMCP.', error));
+
+    // handrail looks for named tools, such as create_issue in the New issue dialog, when htmx processes or swaps, and
+    // publishes only those a person could see. Opening or closing a dialog is neither, so tell htmx about both.
+    document.addEventListener('toggle', (event) => {
+      if (event.target instanceof HTMLDialogElement) htmx.process(event.target);
+    }, true);
   }
 })();

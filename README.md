@@ -15,8 +15,9 @@ contract ([ADR 0001](docs/adr/0001-concept.md)). It is planned as a project on [
 
 - **Built, on `main`:** a client that lists and searches a page's controls and acts on them, waits for htmx, and asks
   a person to approve what the page marks. Go helpers for servers, and an example page.
-- **Built, on `main`:** publishing the tools to a browser's agent through WebMCP. It has run only against a stand-in
-  and in browsers with a WebMCP flag switched on, which is not browser support.
+- **Built, on `main`:** publishing the tools to a browser's agent through WebMCP. It has run only against a stand-in,
+  in browsers with a WebMCP flag switched on, and over the W3C WebMCP polyfill in the example's demo, which is not
+  browser support.
 - **Built, on `main`:** named tools, which give one action its own name and input schema. Same testing as publishing.
 
 The spec is a working draft, and building and reviewing the code still corrects it. The client's browser tests have run in
