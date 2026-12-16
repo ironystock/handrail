@@ -1,6 +1,9 @@
 // The example server in ../examples/issues, run with `go run` for the test files that drive it, and a browser for them.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
@@ -8,9 +11,31 @@ export const hasGo = spawnSync('go', ['version']).status === 0;
 export const options = { skip: hasGo ? false : 'go isn\'t installed, so the example server can\'t run' };
 const isWindows = process.platform === 'win32';
 
+/**
+ * The directory the server reads hx-handrail.js from. With HANDRAIL_FILE=min it is one outside the repo that holds a copy
+ * of hx-handrail.min.js under that name. The copy is replaced whole when it differs, because test files run at once,
+ * and it is never deleted.
+ */
+const min = readFileSync(new URL('../hx-handrail.min.js', import.meta.url), 'utf8');
+function clientDir() {
+  if (process.env.HANDRAIL_FILE !== 'min') return '.';
+  const dir = join(tmpdir(), 'handrail-test-min');
+  const copy = join(dir, 'hx-handrail.js');
+  mkdirSync(dir, { recursive: true });
+  let old = null;
+  try {
+    old = readFileSync(copy, 'utf8');
+  } catch { /* not there yet */ }
+  if (old !== min) {
+    writeFileSync(`${copy}.${process.pid}`, min);
+    renameSync(`${copy}.${process.pid}`, copy);
+  }
+  return dir;
+}
+
 /** Starts the server and a browser. Gives { origin, browser, stop }. */
 export async function startExample() {
-  const server = spawn('go', ['run', '../examples/issues', '-addr', '127.0.0.1:0', '-client', '.', '-test-reset'],
+  const server = spawn('go', ['run', '../examples/issues', '-addr', '127.0.0.1:0', '-client', clientDir(), '-test-reset'],
     { cwd: fileURLToPath(new URL('../', import.meta.url)), detached: !isWindows });
   const origin = await new Promise((resolve, reject) => {
     let said = '';
@@ -36,6 +61,10 @@ export async function startExample() {
     else process.kill(-server.pid);
     await assert.rejects(fetch(origin), 'the example server is still running');
   };
+  if (process.env.HANDRAIL_FILE === 'min' && await (await fetch(`${origin}/js/hx-handrail.js`)).text() !== min) {
+    await stop();
+    assert.fail('the example server doesn\'t serve the minified file');
+  }
   return { origin, browser, stop };
 }
 

@@ -2,3 +2,4 @@
 * text=auto eol=lf
 # GitHub collapses the built client in diffs and leaves it out of the language count.
 client/hx-handrail.js linguist-generated=true
+client/hx-handrail.min.js linguist-generated=true

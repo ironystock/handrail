@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { join } from '../build.mjs';
-import { labels, open, query, snapshot } from './helpers.mjs';
+import { join, minify } from '../build.mjs';
+import { build, isMin, labels, open, query, snapshot } from './helpers.mjs';
 
 const file = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const { version } = JSON.parse(file('../package.json'));
@@ -20,6 +20,20 @@ test('build: the committed file is what the sources give, twice over, with LF an
   assert.ok(!script.includes('\r'));
   assert.ok(script.startsWith(`/*! hx-handrail ${version} | MIT */\n`));
   assert.ok(!script.includes('__VERSION__'));
+});
+
+test('build: the minified file is the same script minified, with LF and the banner', () => {
+  const min = minify(join());
+  assert.equal(min, minify(join()));
+  assert.equal(min, file('../hx-handrail.min.js').replace(/\r\n/g, '\n'));
+  assert.ok(!min.includes('\r'));
+  assert.ok(min.startsWith(`/*! hx-handrail ${version} | MIT */`));
+});
+
+test('harness: /hx-handrail.js is the file under test, the minified one with HANDRAIL_FILE=min', async t => {
+  const page = await open(t, '');
+  const served = await page.evaluate(() => fetch('/hx-handrail.js').then(response => response.text()));
+  assert.equal(served, file(isMin ? '../hx-handrail.min.js' : '../hx-handrail.js'));
 });
 
 test('build: refuses what the CSP would stop (§4.2)', () => {
@@ -63,7 +77,7 @@ test('§4.2 loading twice changes nothing', async t => {
 });
 
 test('§4.2 a hook that throws does not stop htmx or the other hooks', async t => {
-  const script = join([{ name: '98-throw.js', text: `
+  const script = build([{ name: '98-throw.js', text: `
     onHook('htmx_finally_request', () => { throw new Error('hook failed'); });
     onHook('htmx_finally_request', () => { window.second = (window.second ?? 0) + 1; });` }]);
   const page = await open(t, '<button hx-get="/x" hx-target="#t">Go</button><p id="t"></p>',
