@@ -26,7 +26,7 @@ maintainer's decision. The contract itself doesn't require a tag, a release, npm
 |---|---|---|---|---|
 | Public https repo URL | 1.1, 1.2 | Repo | https://github.com/ironystock/handrail | exists |
 | Licence | 1.1, 1.2 | Repo | `LICENSE` (MIT) | exists |
-| Honest status, e.g. "experimental · 0.x" | 1.1, 1.2 | Repo | `README.md`, Status: "0.1.0, experimental" | exists |
+| Honest status, e.g. "experimental · 0.x" | 1.1, 1.2 | Repo | `README.md`, Status: "0.1.1, experimental" | exists |
 | Real maintainer handle; htmx version | 1.1, 1.2 | Repo | `ironystock` and `4.0.2`, both stated in `README.md` | exists |
 | Name, in the badge's characters | 1.1 | Repo | `handrail` (ADR 0002) | exists |
 | Tagline, 120 characters or fewer | 1.1 | Repo | proposal (92), the first line of `README.md`: "An agent-first extension for htmx 4: lets agents read and drive the same page a person uses." | exists |
@@ -118,7 +118,7 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | # | Requirement | File or task | State |
 |---|---|---|---|
 | 1 | Annotated tags, each with a GitHub release | release step | exists: `v0.1.0`, an annotated tag with a GitHub release |
-| 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists; `0.1.0` is dated and tagged `v0.1.0` |
+| 2 | Keep a Changelog; one dated heading per released version; breaking items start `**Breaking:**` | `CHANGELOG.md`. VH checks whether the parser accepts an "Unreleased" heading | exists; `0.1.0` and `0.1.1` are dated and tagged |
 | 3 | A licence with a `<Name> License` line | `LICENSE`, first line `MIT License` | exists |
 | 4 | README and docs in the strict Markdown subset, with stable headings | `README.md` (§4.2), `docs/htmx.md` | exists |
 | 5 | Client files that can be copied; no inline script or `hx-on` in examples; `integrity` and `crossorigin` on CDN scripts | `client/hx-handrail.js`, `client/hx-handrail.min.js`, `examples/issues/`. Commit the built files, because vibehyper reads the repo at the tag [inf] | exists |
@@ -132,7 +132,7 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | 12 | Repo snapshot | nothing to do here; VH reads the public repo | planned |
 
 The loader also needs these at the tag (C §2.1), and all of them exist: `go.mod` with a `go` directive, `client/package.json`
-with a name and version (`0.1.0`), and `README.md`. `hx/` gives the Go API step something to read.
+with a name and version (`0.1.1`), and `README.md`. `hx/` gives the Go API step something to read.
 
 ### 4.2 README headings
 
@@ -146,7 +146,7 @@ C §2.2 item 4 suggests these. Renaming one later breaks the tenant's build. All
 | How it works | spec §5 to §9 | exists |
 | Accessibility and human parity | spec §17 | exists |
 | Security (what an agent may do, confirmation) | spec §10 and §16 | exists |
-| Status | "0.1.0, experimental" | exists |
+| Status | "0.1.1, experimental" | exists |
 
 Images, raw HTML (except above the first heading), footnotes, indented code and setext headings make the generator fail.
 
