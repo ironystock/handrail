@@ -1,0 +1,408 @@
+{
+  "base": "/demo/handrail",
+  "client": "0.1.0",
+  "format": "handrail-demo/1",
+  "htmx": "4.0.2",
+  "page": "/demo/handrail/demo",
+  "probes": [
+    "/demo/handrail/demo",
+    "/demo/handrail/activity"
+  ],
+  "runs": {
+    "approve": [
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/demo"
+        },
+        "state": 0
+      },
+      {
+        "request": {
+          "body": "title=Example%3A+filed+by+the+scripted+agent&body=Filed+by+the+demo+script.&label=docs",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "form#new-form",
+            "HX-Target": "form#new-form"
+          },
+          "method": "POST",
+          "target": "/demo/handrail/issues"
+        },
+        "state": 0
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "ul#activity",
+            "HX-Target": "ul#activity"
+          },
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 1
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "button#issue-3-state",
+            "HX-Target": "tr#issue-3"
+          },
+          "method": "POST",
+          "target": "/demo/handrail/issues/3/close"
+        },
+        "state": 1
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "ul#activity",
+            "HX-Target": "ul#activity"
+          },
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 2
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "button",
+            "HX-Target": "tr#issue-6"
+          },
+          "method": "DELETE",
+          "target": "/demo/handrail/issues/6"
+        },
+        "state": 2
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "ul#activity",
+            "HX-Target": "ul#activity"
+          },
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 3
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 3
+      }
+    ],
+    "decline": [
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/demo"
+        },
+        "state": 0
+      },
+      {
+        "request": {
+          "body": "title=Example%3A+filed+by+the+scripted+agent&body=Filed+by+the+demo+script.&label=docs",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "form#new-form",
+            "HX-Target": "form#new-form"
+          },
+          "method": "POST",
+          "target": "/demo/handrail/issues"
+        },
+        "state": 0
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "ul#activity",
+            "HX-Target": "ul#activity"
+          },
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 1
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "button#issue-3-state",
+            "HX-Target": "tr#issue-3"
+          },
+          "method": "POST",
+          "target": "/demo/handrail/issues/3/close"
+        },
+        "state": 1
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {
+            "HX-Current-URL": "/demo/handrail/demo",
+            "HX-Handrail": "agent",
+            "HX-Request": "true",
+            "HX-Request-Type": "partial",
+            "HX-Source": "ul#activity",
+            "HX-Target": "ul#activity"
+          },
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 2
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/activity"
+        },
+        "state": 2
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "POST",
+          "target": "/demo/handrail/demo/reset"
+        },
+        "state": 2
+      },
+      {
+        "request": {
+          "body": "",
+          "headers": {},
+          "method": "GET",
+          "target": "/demo/handrail/demo"
+        },
+        "state": 0
+      }
+    ]
+  },
+  "states": [
+    {
+      "reads": {
+        "/demo/handrail/activity": {
+          "body": "\n<li>Nothing yet.</li>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        },
+        "/demo/handrail/demo": {
+          "body": "<!doctype html>\n<html lang=\"en\" data-base=\"/demo/handrail\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Example project · example issues</title>\n<link rel=\"stylesheet\" href=\"/demo/handrail/app.css\">\n<script src=\"/demo/handrail/js/webmcp-polyfill.js\"></script>\n<script src=\"/demo/handrail/js/htmx.min.js\"></script>\n<script src=\"/demo/handrail/js/hx-handrail.js\"></script>\n<script src=\"/demo/handrail/js/app.js\"></script>\n<script src=\"/demo/handrail/js/demo-agent.js\"></script>\n</head>\n<body>\n\n<aside id=\"demo\" hx-handrail:hidden aria-labelledby=\"demo-h\">\n  <h2 id=\"demo-h\">Demo: a scripted agent, not a model</h2>\n  <p>The agent on this page is a fixed script in <code>demo-agent.js</code>. It runs the same steps every time and\n    decides nothing. The tools it calls are real: handrail registered them from this page with\n    <code>document.modelContext</code>, which here comes from <strong id=\"demo-api\">(checking…)</strong>.</p>\n  <p>The W3C WebMCP polyfill only lets a script in this page call the tools. It is not browser support, and no\n    browser's own agent can see them through it.</p>\n  <p>The script reads the page, files an issue and closes another with named tools, asks to delete the new issue,\n    which needs you to approve, and tries to transfer ownership, which this page's rule for WebMCP refuses.</p>\n  <p class=\"actions\"><button type=\"button\" id=\"demo-run\" disabled>Run the scripted agent</button></p>\n  <form method=\"post\" action=\"/demo/handrail/demo/reset\">\n    <p>Reset puts back the made-up issues, settings and owner, for everyone using this server.\n      <button>Reset the example</button></p>\n  </form>\n  <h3 id=\"demo-transcript-h\">Transcript</h3>\n  <ol id=\"demo-transcript\" aria-labelledby=\"demo-transcript-h\" aria-live=\"polite\"></ol>\n</aside>\n\n<main>\n  <h1 id=\"project-name\">Example project</h1>\n  <p id=\"status\" role=\"status\"></p>\n  <details>\n    <summary>About this example</summary>\n    <p>Every person and issue here is made up. Changes are kept in memory and are lost when the server restarts.</p>\n    <p>To watch a scripted agent use this page through WebMCP, open <a href=\"/demo/handrail/demo\">the demo</a>.</p>\n  </details>\n\n  <section aria-labelledby=\"issues-h\">\n    <h2 id=\"issues-h\">Issues</h2>\n    <div class=\"bar\">\n      <input type=\"search\" id=\"search\" name=\"q\" value=\"\" aria-label=\"Search issues\" placeholder=\"Search issues\" autocomplete=\"off\"\n        hx-get=\"/demo/handrail/issues\" hx-trigger=\"input changed delay:300ms\" hx-sync=\"this:replace\" hx-target=\"#issue-rows\">\n      <button type=\"button\" data-opens=\"new-issue\">New issue</button>\n    </div>\n    <table>\n      <thead><tr>\n        <th scope=\"col\">No.</th><th scope=\"col\">Title</th><th scope=\"col\">Label</th>\n        <th scope=\"col\">State</th><th scope=\"col\">Actions</th>\n      </tr></thead>\n      <tbody id=\"issue-rows\">\n<tr id=\"issue-1\">\n  <td>#1</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/1\">Example: sign-in page shows a blank error</a></th>\n  <td><select id=\"issue-1-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/1/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-1-rename\"\n            hx-get=\"/demo/handrail/issues/1/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-1-state\"\n            hx-post=\"/demo/handrail/issues/1/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/1\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #1, “Example: sign-in page shows a blank error”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-2\">\n  <td>#2</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/2\">Example: explain how to export a report</a></th>\n  <td><select id=\"issue-2-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/2/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-2-rename\"\n            hx-get=\"/demo/handrail/issues/2/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-2-state\"\n            hx-post=\"/demo/handrail/issues/2/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/2\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #2, “Example: explain how to export a report”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-3\">\n  <td>#3</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/3\">Example: keyboard shortcut for search</a></th>\n  <td><select id=\"issue-3-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/3/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option selected>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-3-rename\"\n            hx-get=\"/demo/handrail/issues/3/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-3-state\"\n            hx-post=\"/demo/handrail/issues/3/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/3\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #3, “Example: keyboard shortcut for search”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-4\">\n  <td>#4</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/4\">Example: which time zone do reports use?</a></th>\n  <td><select id=\"issue-4-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/4/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option>feature</option><option selected>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-4-rename\"\n            hx-get=\"/demo/handrail/issues/4/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-4-state\"\n            hx-post=\"/demo/handrail/issues/4/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/4\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #4, “Example: which time zone do reports use?”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-5\">\n  <td>#5</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/5\">Example: report totals are off by one</a></th>\n  <td><select id=\"issue-5-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/5/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-5-rename\"\n            hx-get=\"/demo/handrail/issues/5/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-5-state\"\n            hx-post=\"/demo/handrail/issues/5/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/5\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #5, “Example: report totals are off by one”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n</tbody>\n    </table>\n  </section>\n\n  <section aria-labelledby=\"settings-h\">\n    <h2 id=\"settings-h\">Project settings</h2>\n    <form id=\"settings\" aria-label=\"Project settings\" hx-post=\"/demo/handrail/settings\" hx-swap=\"outerHTML\">\n      <p><label for=\"settings-name\">Project name</label>\n        <input id=\"settings-name\" name=\"name\" value=\"Example project\" required maxlength=\"60\" autocomplete=\"off\"></p>\n      \n      <p><label for=\"settings-label\">Label for new issues</label>\n        <select id=\"settings-label\" name=\"default_label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n      <fieldset><legend>Visibility</legend>\n        <label><input type=\"radio\" name=\"visibility\" value=\"private\" checked> Private</label>\n        <label><input type=\"radio\" name=\"visibility\" value=\"public\"> Public</label>\n      </fieldset>\n      <p><label><input type=\"checkbox\" name=\"weekly\"> Weekly summary</label></p>\n      <p><button id=\"settings-save\">Save settings</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"owner-h\">\n    <h2 id=\"owner-h\">Ownership</h2>\n    <form id=\"transfer\" aria-label=\"Transfer ownership\" hx-post=\"/demo/handrail/transfer\" hx-swap=\"outerHTML\">\n      <p>Owner: <strong>Alex Example</strong>. The server accepts a transfer only from a person.</p>\n      <p><label for=\"transfer-owner\">New owner</label>\n        <select id=\"transfer-owner\" name=\"owner\"><option selected>Alex Example</option><option>Kim Example</option><option>Sam Example</option></select></p>\n      \n      <p><button id=\"transfer-save\">Transfer ownership</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"activity-h\">\n    <h2 id=\"activity-h\">Recent activity</h2>\n    <ul id=\"activity\" hx-get=\"/demo/handrail/activity\" hx-trigger=\"every 5s, activity-changed from:document\">\n<li>Nothing yet.</li>\n</ul>\n  </section>\n</main>\n\n<dialog id=\"new-issue\" aria-labelledby=\"new-issue-h\">\n  <h2 id=\"new-issue-h\">New issue</h2>\n  <form id=\"new-form\" aria-label=\"New issue\" hx-post=\"/demo/handrail/issues\" hx-swap=\"outerHTML\"\n        hx-handrail:tool=\"create_issue\" hx-handrail:description=\"File a new issue in this project. No two issues have the same title.\">\n    <p><label for=\"new-title\">Title</label>\n      <input id=\"new-title\" name=\"title\" value=\"\" required maxlength=\"80\" autocomplete=\"off\"></p>\n    \n    <p><label for=\"new-body\">Description</label>\n      <textarea id=\"new-body\" name=\"body\" rows=\"4\" maxlength=\"2000\">\n</textarea></p>\n    \n    <p><label for=\"new-label\">Label</label>\n      <select id=\"new-label\" name=\"label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n    <p class=\"actions\"><button>Create issue</button> <button type=\"button\" data-closes=\"new-issue\">Cancel</button></p>\n  </form>\n</dialog>\n\n<dialog id=\"confirm\" hx-handrail:hidden aria-labelledby=\"confirm-h\" aria-describedby=\"confirm-sentence\">\n  <h2 id=\"confirm-h\">An agent asks to do this</h2>\n  <p id=\"confirm-sentence\"></p>\n  <dl id=\"confirm-facts\"></dl>\n  <div id=\"confirm-sends\">\n    <h3 id=\"confirm-sends-h\">What will be sent</h3>\n    <table aria-labelledby=\"confirm-sends-h\">\n      <thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Value</th><th scope=\"col\">Set by the agent</th></tr></thead>\n      <tbody id=\"confirm-entries\"></tbody>\n    </table>\n  </div>\n  <p class=\"actions\">\n    <button type=\"button\" id=\"confirm-no\" autofocus>Decline</button>\n    <button type=\"button\" id=\"confirm-yes\">Approve</button>\n  </p>\n</dialog>\n</body>\n</html>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        }
+      },
+      "writes": [
+        {
+          "next": 1,
+          "request": {
+            "body": "title=Example%3A+filed+by+the+scripted+agent&body=Filed+by+the+demo+script.&label=docs",
+            "headers": {
+              "HX-Current-URL": "/demo/handrail/demo",
+              "HX-Handrail": "agent",
+              "HX-Request": "true",
+              "HX-Request-Type": "partial",
+              "HX-Source": "form#new-form",
+              "HX-Target": "form#new-form"
+            },
+            "method": "POST",
+            "target": "/demo/handrail/issues"
+          },
+          "response": {
+            "body": "<form id=\"new-form\" aria-label=\"New issue\" hx-post=\"/demo/handrail/issues\" hx-swap=\"outerHTML\"\n        hx-handrail:tool=\"create_issue\" hx-handrail:description=\"File a new issue in this project. No two issues have the same title.\">\n    <p><label for=\"new-title\">Title</label>\n      <input id=\"new-title\" name=\"title\" value=\"\" required maxlength=\"80\" autocomplete=\"off\"></p>\n    \n    <p><label for=\"new-body\">Description</label>\n      <textarea id=\"new-body\" name=\"body\" rows=\"4\" maxlength=\"2000\">\n</textarea></p>\n    \n    <p><label for=\"new-label\">Label</label>\n      <select id=\"new-label\" name=\"label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n    <p class=\"actions\"><button>Create issue</button> <button type=\"button\" data-closes=\"new-issue\">Cancel</button></p>\n  </form>\n<hx-partial hx-target=\"#issue-rows\">\n<tr id=\"issue-1\">\n  <td>#1</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/1\">Example: sign-in page shows a blank error</a></th>\n  <td><select id=\"issue-1-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/1/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-1-rename\"\n            hx-get=\"/demo/handrail/issues/1/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-1-state\"\n            hx-post=\"/demo/handrail/issues/1/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/1\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #1, “Example: sign-in page shows a blank error”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-2\">\n  <td>#2</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/2\">Example: explain how to export a report</a></th>\n  <td><select id=\"issue-2-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/2/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-2-rename\"\n            hx-get=\"/demo/handrail/issues/2/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-2-state\"\n            hx-post=\"/demo/handrail/issues/2/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/2\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #2, “Example: explain how to export a report”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-3\">\n  <td>#3</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/3\">Example: keyboard shortcut for search</a></th>\n  <td><select id=\"issue-3-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/3/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option selected>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-3-rename\"\n            hx-get=\"/demo/handrail/issues/3/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-3-state\"\n            hx-post=\"/demo/handrail/issues/3/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/3\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #3, “Example: keyboard shortcut for search”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-4\">\n  <td>#4</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/4\">Example: which time zone do reports use?</a></th>\n  <td><select id=\"issue-4-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/4/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option>feature</option><option selected>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-4-rename\"\n            hx-get=\"/demo/handrail/issues/4/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-4-state\"\n            hx-post=\"/demo/handrail/issues/4/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/4\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #4, “Example: which time zone do reports use?”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-5\">\n  <td>#5</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/5\">Example: report totals are off by one</a></th>\n  <td><select id=\"issue-5-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/5/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-5-rename\"\n            hx-get=\"/demo/handrail/issues/5/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-5-state\"\n            hx-post=\"/demo/handrail/issues/5/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/5\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #5, “Example: report totals are off by one”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-6\">\n  <td>#6</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/6\">Example: filed by the scripted agent</a></th>\n  <td><select id=\"issue-6-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/6/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-6-rename\"\n            hx-get=\"/demo/handrail/issues/6/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-6-state\"\n            hx-post=\"/demo/handrail/issues/6/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/6\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #6, “Example: filed by the scripted agent”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n</hx-partial>\n<hx-partial hx-target=\"#search\" hx-swap=\"outerHTML\"><input type=\"search\" id=\"search\" name=\"q\" value=\"\" aria-label=\"Search issues\" placeholder=\"Search issues\" autocomplete=\"off\"\n        hx-get=\"/demo/handrail/issues\" hx-trigger=\"input changed delay:300ms\" hx-sync=\"this:replace\" hx-target=\"#issue-rows\"></hx-partial>\n<hx-partial hx-target=\"#status\">Created #6: Example: filed by the scripted agent</hx-partial>\n",
+            "headers": {
+              "Content-Type": "text/html; charset=utf-8",
+              "HX-Trigger": "activity-changed, issue-created"
+            },
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "reads": {
+        "/demo/handrail/activity": {
+          "body": "\n<li>Created #6 <span class=\"tag\">request says: agent</span></li>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        },
+        "/demo/handrail/demo": {
+          "body": "<!doctype html>\n<html lang=\"en\" data-base=\"/demo/handrail\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Example project · example issues</title>\n<link rel=\"stylesheet\" href=\"/demo/handrail/app.css\">\n<script src=\"/demo/handrail/js/webmcp-polyfill.js\"></script>\n<script src=\"/demo/handrail/js/htmx.min.js\"></script>\n<script src=\"/demo/handrail/js/hx-handrail.js\"></script>\n<script src=\"/demo/handrail/js/app.js\"></script>\n<script src=\"/demo/handrail/js/demo-agent.js\"></script>\n</head>\n<body>\n\n<aside id=\"demo\" hx-handrail:hidden aria-labelledby=\"demo-h\">\n  <h2 id=\"demo-h\">Demo: a scripted agent, not a model</h2>\n  <p>The agent on this page is a fixed script in <code>demo-agent.js</code>. It runs the same steps every time and\n    decides nothing. The tools it calls are real: handrail registered them from this page with\n    <code>document.modelContext</code>, which here comes from <strong id=\"demo-api\">(checking…)</strong>.</p>\n  <p>The W3C WebMCP polyfill only lets a script in this page call the tools. It is not browser support, and no\n    browser's own agent can see them through it.</p>\n  <p>The script reads the page, files an issue and closes another with named tools, asks to delete the new issue,\n    which needs you to approve, and tries to transfer ownership, which this page's rule for WebMCP refuses.</p>\n  <p class=\"actions\"><button type=\"button\" id=\"demo-run\" disabled>Run the scripted agent</button></p>\n  <form method=\"post\" action=\"/demo/handrail/demo/reset\">\n    <p>Reset puts back the made-up issues, settings and owner, for everyone using this server.\n      <button>Reset the example</button></p>\n  </form>\n  <h3 id=\"demo-transcript-h\">Transcript</h3>\n  <ol id=\"demo-transcript\" aria-labelledby=\"demo-transcript-h\" aria-live=\"polite\"></ol>\n</aside>\n\n<main>\n  <h1 id=\"project-name\">Example project</h1>\n  <p id=\"status\" role=\"status\"></p>\n  <details>\n    <summary>About this example</summary>\n    <p>Every person and issue here is made up. Changes are kept in memory and are lost when the server restarts.</p>\n    <p>To watch a scripted agent use this page through WebMCP, open <a href=\"/demo/handrail/demo\">the demo</a>.</p>\n  </details>\n\n  <section aria-labelledby=\"issues-h\">\n    <h2 id=\"issues-h\">Issues</h2>\n    <div class=\"bar\">\n      <input type=\"search\" id=\"search\" name=\"q\" value=\"\" aria-label=\"Search issues\" placeholder=\"Search issues\" autocomplete=\"off\"\n        hx-get=\"/demo/handrail/issues\" hx-trigger=\"input changed delay:300ms\" hx-sync=\"this:replace\" hx-target=\"#issue-rows\">\n      <button type=\"button\" data-opens=\"new-issue\">New issue</button>\n    </div>\n    <table>\n      <thead><tr>\n        <th scope=\"col\">No.</th><th scope=\"col\">Title</th><th scope=\"col\">Label</th>\n        <th scope=\"col\">State</th><th scope=\"col\">Actions</th>\n      </tr></thead>\n      <tbody id=\"issue-rows\">\n<tr id=\"issue-1\">\n  <td>#1</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/1\">Example: sign-in page shows a blank error</a></th>\n  <td><select id=\"issue-1-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/1/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-1-rename\"\n            hx-get=\"/demo/handrail/issues/1/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-1-state\"\n            hx-post=\"/demo/handrail/issues/1/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/1\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #1, “Example: sign-in page shows a blank error”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-2\">\n  <td>#2</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/2\">Example: explain how to export a report</a></th>\n  <td><select id=\"issue-2-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/2/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-2-rename\"\n            hx-get=\"/demo/handrail/issues/2/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-2-state\"\n            hx-post=\"/demo/handrail/issues/2/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/2\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #2, “Example: explain how to export a report”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-3\">\n  <td>#3</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/3\">Example: keyboard shortcut for search</a></th>\n  <td><select id=\"issue-3-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/3/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option selected>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-3-rename\"\n            hx-get=\"/demo/handrail/issues/3/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-3-state\"\n            hx-post=\"/demo/handrail/issues/3/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/3\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #3, “Example: keyboard shortcut for search”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-4\">\n  <td>#4</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/4\">Example: which time zone do reports use?</a></th>\n  <td><select id=\"issue-4-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/4/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option>feature</option><option selected>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-4-rename\"\n            hx-get=\"/demo/handrail/issues/4/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-4-state\"\n            hx-post=\"/demo/handrail/issues/4/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/4\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #4, “Example: which time zone do reports use?”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-5\">\n  <td>#5</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/5\">Example: report totals are off by one</a></th>\n  <td><select id=\"issue-5-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/5/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-5-rename\"\n            hx-get=\"/demo/handrail/issues/5/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-5-state\"\n            hx-post=\"/demo/handrail/issues/5/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/5\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #5, “Example: report totals are off by one”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-6\">\n  <td>#6</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/6\">Example: filed by the scripted agent</a></th>\n  <td><select id=\"issue-6-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/6/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-6-rename\"\n            hx-get=\"/demo/handrail/issues/6/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-6-state\"\n            hx-post=\"/demo/handrail/issues/6/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/6\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #6, “Example: filed by the scripted agent”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n</tbody>\n    </table>\n  </section>\n\n  <section aria-labelledby=\"settings-h\">\n    <h2 id=\"settings-h\">Project settings</h2>\n    <form id=\"settings\" aria-label=\"Project settings\" hx-post=\"/demo/handrail/settings\" hx-swap=\"outerHTML\">\n      <p><label for=\"settings-name\">Project name</label>\n        <input id=\"settings-name\" name=\"name\" value=\"Example project\" required maxlength=\"60\" autocomplete=\"off\"></p>\n      \n      <p><label for=\"settings-label\">Label for new issues</label>\n        <select id=\"settings-label\" name=\"default_label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n      <fieldset><legend>Visibility</legend>\n        <label><input type=\"radio\" name=\"visibility\" value=\"private\" checked> Private</label>\n        <label><input type=\"radio\" name=\"visibility\" value=\"public\"> Public</label>\n      </fieldset>\n      <p><label><input type=\"checkbox\" name=\"weekly\"> Weekly summary</label></p>\n      <p><button id=\"settings-save\">Save settings</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"owner-h\">\n    <h2 id=\"owner-h\">Ownership</h2>\n    <form id=\"transfer\" aria-label=\"Transfer ownership\" hx-post=\"/demo/handrail/transfer\" hx-swap=\"outerHTML\">\n      <p>Owner: <strong>Alex Example</strong>. The server accepts a transfer only from a person.</p>\n      <p><label for=\"transfer-owner\">New owner</label>\n        <select id=\"transfer-owner\" name=\"owner\"><option selected>Alex Example</option><option>Kim Example</option><option>Sam Example</option></select></p>\n      \n      <p><button id=\"transfer-save\">Transfer ownership</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"activity-h\">\n    <h2 id=\"activity-h\">Recent activity</h2>\n    <ul id=\"activity\" hx-get=\"/demo/handrail/activity\" hx-trigger=\"every 5s, activity-changed from:document\">\n<li>Created #6 <span class=\"tag\">request says: agent</span></li>\n</ul>\n  </section>\n</main>\n\n<dialog id=\"new-issue\" aria-labelledby=\"new-issue-h\">\n  <h2 id=\"new-issue-h\">New issue</h2>\n  <form id=\"new-form\" aria-label=\"New issue\" hx-post=\"/demo/handrail/issues\" hx-swap=\"outerHTML\"\n        hx-handrail:tool=\"create_issue\" hx-handrail:description=\"File a new issue in this project. No two issues have the same title.\">\n    <p><label for=\"new-title\">Title</label>\n      <input id=\"new-title\" name=\"title\" value=\"\" required maxlength=\"80\" autocomplete=\"off\"></p>\n    \n    <p><label for=\"new-body\">Description</label>\n      <textarea id=\"new-body\" name=\"body\" rows=\"4\" maxlength=\"2000\">\n</textarea></p>\n    \n    <p><label for=\"new-label\">Label</label>\n      <select id=\"new-label\" name=\"label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n    <p class=\"actions\"><button>Create issue</button> <button type=\"button\" data-closes=\"new-issue\">Cancel</button></p>\n  </form>\n</dialog>\n\n<dialog id=\"confirm\" hx-handrail:hidden aria-labelledby=\"confirm-h\" aria-describedby=\"confirm-sentence\">\n  <h2 id=\"confirm-h\">An agent asks to do this</h2>\n  <p id=\"confirm-sentence\"></p>\n  <dl id=\"confirm-facts\"></dl>\n  <div id=\"confirm-sends\">\n    <h3 id=\"confirm-sends-h\">What will be sent</h3>\n    <table aria-labelledby=\"confirm-sends-h\">\n      <thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Value</th><th scope=\"col\">Set by the agent</th></tr></thead>\n      <tbody id=\"confirm-entries\"></tbody>\n    </table>\n  </div>\n  <p class=\"actions\">\n    <button type=\"button\" id=\"confirm-no\" autofocus>Decline</button>\n    <button type=\"button\" id=\"confirm-yes\">Approve</button>\n  </p>\n</dialog>\n</body>\n</html>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        }
+      },
+      "writes": [
+        {
+          "next": 2,
+          "request": {
+            "body": "",
+            "headers": {
+              "HX-Current-URL": "/demo/handrail/demo",
+              "HX-Handrail": "agent",
+              "HX-Request": "true",
+              "HX-Request-Type": "partial",
+              "HX-Source": "button#issue-3-state",
+              "HX-Target": "tr#issue-3"
+            },
+            "method": "POST",
+            "target": "/demo/handrail/issues/3/close"
+          },
+          "response": {
+            "body": "<tr id=\"issue-3\">\n  <td>#3</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/3\">Example: keyboard shortcut for search</a></th>\n  <td><select id=\"issue-3-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/3/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option selected>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-3-rename\"\n            hx-get=\"/demo/handrail/issues/3/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-3-state\"\n            hx-post=\"/demo/handrail/issues/3/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/3\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #3, “Example: keyboard shortcut for search”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<hx-partial hx-target=\"#status\">Closed #3.</hx-partial>\n",
+            "headers": {
+              "Content-Type": "text/html; charset=utf-8",
+              "HX-Trigger": "activity-changed"
+            },
+            "status": 200
+          }
+        }
+      ]
+    },
+    {
+      "reads": {
+        "/demo/handrail/activity": {
+          "body": "\n<li>Closed #3 <span class=\"tag\">request says: agent</span></li>\n<li>Created #6 <span class=\"tag\">request says: agent</span></li>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        },
+        "/demo/handrail/demo": {
+          "body": "<!doctype html>\n<html lang=\"en\" data-base=\"/demo/handrail\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Example project · example issues</title>\n<link rel=\"stylesheet\" href=\"/demo/handrail/app.css\">\n<script src=\"/demo/handrail/js/webmcp-polyfill.js\"></script>\n<script src=\"/demo/handrail/js/htmx.min.js\"></script>\n<script src=\"/demo/handrail/js/hx-handrail.js\"></script>\n<script src=\"/demo/handrail/js/app.js\"></script>\n<script src=\"/demo/handrail/js/demo-agent.js\"></script>\n</head>\n<body>\n\n<aside id=\"demo\" hx-handrail:hidden aria-labelledby=\"demo-h\">\n  <h2 id=\"demo-h\">Demo: a scripted agent, not a model</h2>\n  <p>The agent on this page is a fixed script in <code>demo-agent.js</code>. It runs the same steps every time and\n    decides nothing. The tools it calls are real: handrail registered them from this page with\n    <code>document.modelContext</code>, which here comes from <strong id=\"demo-api\">(checking…)</strong>.</p>\n  <p>The W3C WebMCP polyfill only lets a script in this page call the tools. It is not browser support, and no\n    browser's own agent can see them through it.</p>\n  <p>The script reads the page, files an issue and closes another with named tools, asks to delete the new issue,\n    which needs you to approve, and tries to transfer ownership, which this page's rule for WebMCP refuses.</p>\n  <p class=\"actions\"><button type=\"button\" id=\"demo-run\" disabled>Run the scripted agent</button></p>\n  <form method=\"post\" action=\"/demo/handrail/demo/reset\">\n    <p>Reset puts back the made-up issues, settings and owner, for everyone using this server.\n      <button>Reset the example</button></p>\n  </form>\n  <h3 id=\"demo-transcript-h\">Transcript</h3>\n  <ol id=\"demo-transcript\" aria-labelledby=\"demo-transcript-h\" aria-live=\"polite\"></ol>\n</aside>\n\n<main>\n  <h1 id=\"project-name\">Example project</h1>\n  <p id=\"status\" role=\"status\"></p>\n  <details>\n    <summary>About this example</summary>\n    <p>Every person and issue here is made up. Changes are kept in memory and are lost when the server restarts.</p>\n    <p>To watch a scripted agent use this page through WebMCP, open <a href=\"/demo/handrail/demo\">the demo</a>.</p>\n  </details>\n\n  <section aria-labelledby=\"issues-h\">\n    <h2 id=\"issues-h\">Issues</h2>\n    <div class=\"bar\">\n      <input type=\"search\" id=\"search\" name=\"q\" value=\"\" aria-label=\"Search issues\" placeholder=\"Search issues\" autocomplete=\"off\"\n        hx-get=\"/demo/handrail/issues\" hx-trigger=\"input changed delay:300ms\" hx-sync=\"this:replace\" hx-target=\"#issue-rows\">\n      <button type=\"button\" data-opens=\"new-issue\">New issue</button>\n    </div>\n    <table>\n      <thead><tr>\n        <th scope=\"col\">No.</th><th scope=\"col\">Title</th><th scope=\"col\">Label</th>\n        <th scope=\"col\">State</th><th scope=\"col\">Actions</th>\n      </tr></thead>\n      <tbody id=\"issue-rows\">\n<tr id=\"issue-1\">\n  <td>#1</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/1\">Example: sign-in page shows a blank error</a></th>\n  <td><select id=\"issue-1-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/1/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-1-rename\"\n            hx-get=\"/demo/handrail/issues/1/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-1-state\"\n            hx-post=\"/demo/handrail/issues/1/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/1\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #1, “Example: sign-in page shows a blank error”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-2\">\n  <td>#2</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/2\">Example: explain how to export a report</a></th>\n  <td><select id=\"issue-2-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/2/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-2-rename\"\n            hx-get=\"/demo/handrail/issues/2/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-2-state\"\n            hx-post=\"/demo/handrail/issues/2/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/2\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #2, “Example: explain how to export a report”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-3\">\n  <td>#3</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/3\">Example: keyboard shortcut for search</a></th>\n  <td><select id=\"issue-3-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/3/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option selected>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-3-rename\"\n            hx-get=\"/demo/handrail/issues/3/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-3-state\"\n            hx-post=\"/demo/handrail/issues/3/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/3\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #3, “Example: keyboard shortcut for search”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-4\">\n  <td>#4</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/4\">Example: which time zone do reports use?</a></th>\n  <td><select id=\"issue-4-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/4/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option>feature</option><option selected>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-4-rename\"\n            hx-get=\"/demo/handrail/issues/4/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-4-state\"\n            hx-post=\"/demo/handrail/issues/4/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/4\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #4, “Example: which time zone do reports use?”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-5\">\n  <td>#5</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/5\">Example: report totals are off by one</a></th>\n  <td><select id=\"issue-5-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/5/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-5-rename\"\n            hx-get=\"/demo/handrail/issues/5/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-5-state\"\n            hx-post=\"/demo/handrail/issues/5/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/5\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #5, “Example: report totals are off by one”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-6\">\n  <td>#6</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/6\">Example: filed by the scripted agent</a></th>\n  <td><select id=\"issue-6-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/6/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-6-rename\"\n            hx-get=\"/demo/handrail/issues/6/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-6-state\"\n            hx-post=\"/demo/handrail/issues/6/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/6\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #6, “Example: filed by the scripted agent”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n</tbody>\n    </table>\n  </section>\n\n  <section aria-labelledby=\"settings-h\">\n    <h2 id=\"settings-h\">Project settings</h2>\n    <form id=\"settings\" aria-label=\"Project settings\" hx-post=\"/demo/handrail/settings\" hx-swap=\"outerHTML\">\n      <p><label for=\"settings-name\">Project name</label>\n        <input id=\"settings-name\" name=\"name\" value=\"Example project\" required maxlength=\"60\" autocomplete=\"off\"></p>\n      \n      <p><label for=\"settings-label\">Label for new issues</label>\n        <select id=\"settings-label\" name=\"default_label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n      <fieldset><legend>Visibility</legend>\n        <label><input type=\"radio\" name=\"visibility\" value=\"private\" checked> Private</label>\n        <label><input type=\"radio\" name=\"visibility\" value=\"public\"> Public</label>\n      </fieldset>\n      <p><label><input type=\"checkbox\" name=\"weekly\"> Weekly summary</label></p>\n      <p><button id=\"settings-save\">Save settings</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"owner-h\">\n    <h2 id=\"owner-h\">Ownership</h2>\n    <form id=\"transfer\" aria-label=\"Transfer ownership\" hx-post=\"/demo/handrail/transfer\" hx-swap=\"outerHTML\">\n      <p>Owner: <strong>Alex Example</strong>. The server accepts a transfer only from a person.</p>\n      <p><label for=\"transfer-owner\">New owner</label>\n        <select id=\"transfer-owner\" name=\"owner\"><option selected>Alex Example</option><option>Kim Example</option><option>Sam Example</option></select></p>\n      \n      <p><button id=\"transfer-save\">Transfer ownership</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"activity-h\">\n    <h2 id=\"activity-h\">Recent activity</h2>\n    <ul id=\"activity\" hx-get=\"/demo/handrail/activity\" hx-trigger=\"every 5s, activity-changed from:document\">\n<li>Closed #3 <span class=\"tag\">request says: agent</span></li>\n<li>Created #6 <span class=\"tag\">request says: agent</span></li>\n</ul>\n  </section>\n</main>\n\n<dialog id=\"new-issue\" aria-labelledby=\"new-issue-h\">\n  <h2 id=\"new-issue-h\">New issue</h2>\n  <form id=\"new-form\" aria-label=\"New issue\" hx-post=\"/demo/handrail/issues\" hx-swap=\"outerHTML\"\n        hx-handrail:tool=\"create_issue\" hx-handrail:description=\"File a new issue in this project. No two issues have the same title.\">\n    <p><label for=\"new-title\">Title</label>\n      <input id=\"new-title\" name=\"title\" value=\"\" required maxlength=\"80\" autocomplete=\"off\"></p>\n    \n    <p><label for=\"new-body\">Description</label>\n      <textarea id=\"new-body\" name=\"body\" rows=\"4\" maxlength=\"2000\">\n</textarea></p>\n    \n    <p><label for=\"new-label\">Label</label>\n      <select id=\"new-label\" name=\"label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n    <p class=\"actions\"><button>Create issue</button> <button type=\"button\" data-closes=\"new-issue\">Cancel</button></p>\n  </form>\n</dialog>\n\n<dialog id=\"confirm\" hx-handrail:hidden aria-labelledby=\"confirm-h\" aria-describedby=\"confirm-sentence\">\n  <h2 id=\"confirm-h\">An agent asks to do this</h2>\n  <p id=\"confirm-sentence\"></p>\n  <dl id=\"confirm-facts\"></dl>\n  <div id=\"confirm-sends\">\n    <h3 id=\"confirm-sends-h\">What will be sent</h3>\n    <table aria-labelledby=\"confirm-sends-h\">\n      <thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Value</th><th scope=\"col\">Set by the agent</th></tr></thead>\n      <tbody id=\"confirm-entries\"></tbody>\n    </table>\n  </div>\n  <p class=\"actions\">\n    <button type=\"button\" id=\"confirm-no\" autofocus>Decline</button>\n    <button type=\"button\" id=\"confirm-yes\">Approve</button>\n  </p>\n</dialog>\n</body>\n</html>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        }
+      },
+      "writes": [
+        {
+          "next": 3,
+          "request": {
+            "body": "",
+            "headers": {
+              "HX-Current-URL": "/demo/handrail/demo",
+              "HX-Handrail": "agent",
+              "HX-Request": "true",
+              "HX-Request-Type": "partial",
+              "HX-Source": "button",
+              "HX-Target": "tr#issue-6"
+            },
+            "method": "DELETE",
+            "target": "/demo/handrail/issues/6"
+          },
+          "response": {
+            "body": "<hx-partial hx-target=\"#status\">Deleted #6: Example: filed by the scripted agent</hx-partial>\n",
+            "headers": {
+              "Content-Type": "text/html; charset=utf-8",
+              "HX-Trigger": "activity-changed"
+            },
+            "status": 200
+          }
+        },
+        {
+          "next": 0,
+          "request": {
+            "body": "",
+            "headers": {},
+            "method": "POST",
+            "target": "/demo/handrail/demo/reset"
+          },
+          "response": {
+            "body": "",
+            "headers": {
+              "Location": "/demo/handrail/demo"
+            },
+            "status": 303
+          }
+        }
+      ]
+    },
+    {
+      "reads": {
+        "/demo/handrail/activity": {
+          "body": "\n<li>Deleted #6 <span class=\"tag\">request says: agent</span></li>\n<li>Closed #3 <span class=\"tag\">request says: agent</span></li>\n<li>Created #6 <span class=\"tag\">request says: agent</span></li>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        },
+        "/demo/handrail/demo": {
+          "body": "<!doctype html>\n<html lang=\"en\" data-base=\"/demo/handrail\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Example project · example issues</title>\n<link rel=\"stylesheet\" href=\"/demo/handrail/app.css\">\n<script src=\"/demo/handrail/js/webmcp-polyfill.js\"></script>\n<script src=\"/demo/handrail/js/htmx.min.js\"></script>\n<script src=\"/demo/handrail/js/hx-handrail.js\"></script>\n<script src=\"/demo/handrail/js/app.js\"></script>\n<script src=\"/demo/handrail/js/demo-agent.js\"></script>\n</head>\n<body>\n\n<aside id=\"demo\" hx-handrail:hidden aria-labelledby=\"demo-h\">\n  <h2 id=\"demo-h\">Demo: a scripted agent, not a model</h2>\n  <p>The agent on this page is a fixed script in <code>demo-agent.js</code>. It runs the same steps every time and\n    decides nothing. The tools it calls are real: handrail registered them from this page with\n    <code>document.modelContext</code>, which here comes from <strong id=\"demo-api\">(checking…)</strong>.</p>\n  <p>The W3C WebMCP polyfill only lets a script in this page call the tools. It is not browser support, and no\n    browser's own agent can see them through it.</p>\n  <p>The script reads the page, files an issue and closes another with named tools, asks to delete the new issue,\n    which needs you to approve, and tries to transfer ownership, which this page's rule for WebMCP refuses.</p>\n  <p class=\"actions\"><button type=\"button\" id=\"demo-run\" disabled>Run the scripted agent</button></p>\n  <form method=\"post\" action=\"/demo/handrail/demo/reset\">\n    <p>Reset puts back the made-up issues, settings and owner, for everyone using this server.\n      <button>Reset the example</button></p>\n  </form>\n  <h3 id=\"demo-transcript-h\">Transcript</h3>\n  <ol id=\"demo-transcript\" aria-labelledby=\"demo-transcript-h\" aria-live=\"polite\"></ol>\n</aside>\n\n<main>\n  <h1 id=\"project-name\">Example project</h1>\n  <p id=\"status\" role=\"status\"></p>\n  <details>\n    <summary>About this example</summary>\n    <p>Every person and issue here is made up. Changes are kept in memory and are lost when the server restarts.</p>\n    <p>To watch a scripted agent use this page through WebMCP, open <a href=\"/demo/handrail/demo\">the demo</a>.</p>\n  </details>\n\n  <section aria-labelledby=\"issues-h\">\n    <h2 id=\"issues-h\">Issues</h2>\n    <div class=\"bar\">\n      <input type=\"search\" id=\"search\" name=\"q\" value=\"\" aria-label=\"Search issues\" placeholder=\"Search issues\" autocomplete=\"off\"\n        hx-get=\"/demo/handrail/issues\" hx-trigger=\"input changed delay:300ms\" hx-sync=\"this:replace\" hx-target=\"#issue-rows\">\n      <button type=\"button\" data-opens=\"new-issue\">New issue</button>\n    </div>\n    <table>\n      <thead><tr>\n        <th scope=\"col\">No.</th><th scope=\"col\">Title</th><th scope=\"col\">Label</th>\n        <th scope=\"col\">State</th><th scope=\"col\">Actions</th>\n      </tr></thead>\n      <tbody id=\"issue-rows\">\n<tr id=\"issue-1\">\n  <td>#1</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/1\">Example: sign-in page shows a blank error</a></th>\n  <td><select id=\"issue-1-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/1/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-1-rename\"\n            hx-get=\"/demo/handrail/issues/1/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-1-state\"\n            hx-post=\"/demo/handrail/issues/1/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/1\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #1, “Example: sign-in page shows a blank error”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-2\">\n  <td>#2</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/2\">Example: explain how to export a report</a></th>\n  <td><select id=\"issue-2-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/2/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option selected>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-2-rename\"\n            hx-get=\"/demo/handrail/issues/2/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-2-state\"\n            hx-post=\"/demo/handrail/issues/2/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/2\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #2, “Example: explain how to export a report”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-3\">\n  <td>#3</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/3\">Example: keyboard shortcut for search</a></th>\n  <td><select id=\"issue-3-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/3/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option selected>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-3-rename\"\n            hx-get=\"/demo/handrail/issues/3/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-3-state\"\n            hx-post=\"/demo/handrail/issues/3/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/3\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #3, “Example: keyboard shortcut for search”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-4\">\n  <td>#4</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/4\">Example: which time zone do reports use?</a></th>\n  <td><select id=\"issue-4-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/4/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option>bug</option><option>docs</option><option>feature</option><option selected>question</option></select></td>\n  <td>Open</td>\n  <td>\n    <button type=\"button\" id=\"issue-4-rename\"\n            hx-get=\"/demo/handrail/issues/4/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-4-state\"\n            hx-post=\"/demo/handrail/issues/4/close\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:tool=\"close_issue\" hx-handrail:description=\"Close an open issue, named by its title.\">Close</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/4\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #4, “Example: which time zone do reports use?”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n<tr id=\"issue-5\">\n  <td>#5</td>\n  <th scope=\"row\"><a href=\"/demo/handrail/issues/5\">Example: report totals are off by one</a></th>\n  <td><select id=\"issue-5-label\" name=\"label\" aria-label=\"Label\"\n              hx-post=\"/demo/handrail/issues/5/label\" hx-target=\"closest tr\" hx-swap=\"outerHTML\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></td>\n  <td>Closed</td>\n  <td>\n    <button type=\"button\" id=\"issue-5-rename\"\n            hx-get=\"/demo/handrail/issues/5/edit\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Rename</button>\n    <button type=\"button\" id=\"issue-5-state\"\n            hx-post=\"/demo/handrail/issues/5/reopen\" hx-target=\"closest tr\" hx-swap=\"outerHTML\">Reopen</button>\n    <button type=\"button\" hx-delete=\"/demo/handrail/issues/5\" hx-target=\"closest tr\" hx-swap=\"delete\"\n            hx-handrail:confirm=\"Deletes #5, “Example: report totals are off by one”. This can't be undone.\">Delete</button>\n  </td>\n</tr>\n</tbody>\n    </table>\n  </section>\n\n  <section aria-labelledby=\"settings-h\">\n    <h2 id=\"settings-h\">Project settings</h2>\n    <form id=\"settings\" aria-label=\"Project settings\" hx-post=\"/demo/handrail/settings\" hx-swap=\"outerHTML\">\n      <p><label for=\"settings-name\">Project name</label>\n        <input id=\"settings-name\" name=\"name\" value=\"Example project\" required maxlength=\"60\" autocomplete=\"off\"></p>\n      \n      <p><label for=\"settings-label\">Label for new issues</label>\n        <select id=\"settings-label\" name=\"default_label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n      <fieldset><legend>Visibility</legend>\n        <label><input type=\"radio\" name=\"visibility\" value=\"private\" checked> Private</label>\n        <label><input type=\"radio\" name=\"visibility\" value=\"public\"> Public</label>\n      </fieldset>\n      <p><label><input type=\"checkbox\" name=\"weekly\"> Weekly summary</label></p>\n      <p><button id=\"settings-save\">Save settings</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"owner-h\">\n    <h2 id=\"owner-h\">Ownership</h2>\n    <form id=\"transfer\" aria-label=\"Transfer ownership\" hx-post=\"/demo/handrail/transfer\" hx-swap=\"outerHTML\">\n      <p>Owner: <strong>Alex Example</strong>. The server accepts a transfer only from a person.</p>\n      <p><label for=\"transfer-owner\">New owner</label>\n        <select id=\"transfer-owner\" name=\"owner\"><option selected>Alex Example</option><option>Kim Example</option><option>Sam Example</option></select></p>\n      \n      <p><button id=\"transfer-save\">Transfer ownership</button></p>\n    </form>\n  </section>\n\n  <section aria-labelledby=\"activity-h\">\n    <h2 id=\"activity-h\">Recent activity</h2>\n    <ul id=\"activity\" hx-get=\"/demo/handrail/activity\" hx-trigger=\"every 5s, activity-changed from:document\">\n<li>Deleted #6 <span class=\"tag\">request says: agent</span></li>\n<li>Closed #3 <span class=\"tag\">request says: agent</span></li>\n<li>Created #6 <span class=\"tag\">request says: agent</span></li>\n</ul>\n  </section>\n</main>\n\n<dialog id=\"new-issue\" aria-labelledby=\"new-issue-h\">\n  <h2 id=\"new-issue-h\">New issue</h2>\n  <form id=\"new-form\" aria-label=\"New issue\" hx-post=\"/demo/handrail/issues\" hx-swap=\"outerHTML\"\n        hx-handrail:tool=\"create_issue\" hx-handrail:description=\"File a new issue in this project. No two issues have the same title.\">\n    <p><label for=\"new-title\">Title</label>\n      <input id=\"new-title\" name=\"title\" value=\"\" required maxlength=\"80\" autocomplete=\"off\"></p>\n    \n    <p><label for=\"new-body\">Description</label>\n      <textarea id=\"new-body\" name=\"body\" rows=\"4\" maxlength=\"2000\">\n</textarea></p>\n    \n    <p><label for=\"new-label\">Label</label>\n      <select id=\"new-label\" name=\"label\"><option selected>bug</option><option>docs</option><option>feature</option><option>question</option></select></p>\n    <p class=\"actions\"><button>Create issue</button> <button type=\"button\" data-closes=\"new-issue\">Cancel</button></p>\n  </form>\n</dialog>\n\n<dialog id=\"confirm\" hx-handrail:hidden aria-labelledby=\"confirm-h\" aria-describedby=\"confirm-sentence\">\n  <h2 id=\"confirm-h\">An agent asks to do this</h2>\n  <p id=\"confirm-sentence\"></p>\n  <dl id=\"confirm-facts\"></dl>\n  <div id=\"confirm-sends\">\n    <h3 id=\"confirm-sends-h\">What will be sent</h3>\n    <table aria-labelledby=\"confirm-sends-h\">\n      <thead><tr><th scope=\"col\">Field</th><th scope=\"col\">Value</th><th scope=\"col\">Set by the agent</th></tr></thead>\n      <tbody id=\"confirm-entries\"></tbody>\n    </table>\n  </div>\n  <p class=\"actions\">\n    <button type=\"button\" id=\"confirm-no\" autofocus>Decline</button>\n    <button type=\"button\" id=\"confirm-yes\">Approve</button>\n  </p>\n</dialog>\n</body>\n</html>\n",
+          "headers": {
+            "Content-Type": "text/html; charset=utf-8"
+          },
+          "status": 200
+        }
+      },
+      "writes": []
+    }
+  ],
+  "static": {
+    "/demo/handrail/app.css": "examples/issues/static/app.css",
+    "/demo/handrail/js/app.js": "examples/issues/static/app.js",
+    "/demo/handrail/js/demo-agent.js": "examples/issues/static/demo-agent.js",
+    "/demo/handrail/js/htmx.min.js": "examples/issues/static/vendor/htmx.min.js",
+    "/demo/handrail/js/hx-handrail.js": "client/hx-handrail.js",
+    "/demo/handrail/js/webmcp-polyfill.js": "examples/issues/static/vendor/webmcp-polyfill.js"
+  }
+}
