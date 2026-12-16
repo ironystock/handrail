@@ -4,10 +4,10 @@ This maps every requirement in [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md) 
 vibehyper session. `C §n` means a section of that contract. Written 2026-12-13.
 
 **What was checked.** The states of files in this repo were last checked on 2026-12-15, for the `v0.1.0` tag (branch
-`release/v0.1.0`, from `main` at `f233db7`), and §3's answers and §4.1 row 1 on 2026-12-16 (`build/recording`). They
-were first written from branch `build/bridge` at `ee8e16d`, on 2026-12-13. The private vibehyper repo was not opened.
-Everything about it comes from the contract, which describes commit `3cd83eb` plus one later change (the "coming soon"
-entry), so a vibehyper session must check first.
+`release/v0.1.0`, from `main` at `f233db7`), §3's answers and §4.1 row 1 on 2026-12-16 (`build/recording`), and §1's
+listing rows on 2026-12-16 against `v0.1.1` (`docs/listing`). They were first written from branch `build/bridge` at
+`ee8e16d`, on 2026-12-13. The private vibehyper repo was not opened. Everything about it comes from the contract, which
+describes commit `3cd83eb` plus one later change (the "coming soon" entry), so a vibehyper session must check first.
 
 **States.** *Exists*: in the tree on that branch, or recorded as done in this repo's docs. *In part*: some of it exists,
 as the row says. *Planned*: not started. *Blocked*: waits for something named in the row.
@@ -30,8 +30,8 @@ maintainer's decision. The contract itself doesn't require a tag, a release, npm
 | Real maintainer handle; htmx version | 1.1, 1.2 | Repo | `ironystock` and `4.0.2`, both stated in `README.md` | exists |
 | Name, in the badge's characters | 1.1 | Repo | `handrail` (ADR 0002) | exists |
 | Tagline, 120 characters or fewer | 1.1 | Repo | proposal (92), the first line of `README.md`: "An agent-first extension for htmx 4: lets agents read and drive the same page a person uses." | exists |
-| `lang` (16 or fewer), `language` | 1.1 | Repo | propose JavaScript and Go; VH checks how the two fields differ | planned |
-| Facts: short, true, checkable in the repo | 1.2 | Repo | drawn from `README.md` at the tag. Nothing unbuilt goes in, and no browser support beyond RESEARCH.md §2.5 | blocked: needs the tag |
+| `lang` (16 or fewer), `language` | 1.1 | Repo | [`docs/listing.md`](docs/listing.md): `JavaScript, Go` and `JavaScript and Go` [inf]; VH checks how the two fields differ | proposed; the maintainer confirms |
+| Facts: short, true, checkable in the repo | 1.2 | Repo | [`docs/listing.md`](docs/listing.md): seven, from `README.md` at `v0.1.1`, each with its source. Nothing unbuilt, and no browser support beyond RESEARCH.md §2.5 | proposed; the maintainer confirms |
 | First tagged release (the maintainer's gate) | 1.2 | Repo, once the maintainer agrees | `CHANGELOG.md`, an annotated tag and a GitHub release | done at `v0.1.0`: an annotated tag and a GitHub release, made once the maintainer agreed |
 | Badge snippet in the README | 1.2 | Repo | `README.md`; the snippet is printed by the hub generator | blocked: needs the listing |
 | Mark: safe square SVG, 16,384 bytes or fewer | 1.3 | Repo hosts the art, VH copies it | optional; not in the approved layout. With a plate, a mark also needs `favicon-32.png` and `apple-touch-180.png` | planned |
@@ -40,16 +40,16 @@ maintainer's decision. The contract itself doesn't require a tag, a release, npm
 
 | Requirement | C § | Who | Task | State |
 |---|---|---|---|---|
-| `slug`, `placeholder: false`, `no: "002"`, no `ex` | 1.1 | VH | convert the existing entry, because slug and symbol must be unique. Check that `next-no` is still 002 | blocked: needs the tag and the maintainer's yes |
+| `slug`, `placeholder: false`, `no: "002"`, no `ex` | 1.1 | VH | convert the existing entry, because slug and symbol must be unique. Check that `next-no` is still 002 | blocked: needs the maintainer's yes, then a vibehyper session |
 | `kind`, `class`, `crossFiled`, `accessioned` | 1.1 | VH | propose `extension` and `extensions`; the date is the listing day | blocked: as above |
 | `symbol`; `accent` equal to `--skin-accent` | 1.1, 1.3 | Maintainer, then VH | keep `Hr` and the example's green, or choose others | planned |
-| `repo`, `license`, `status`, `htmxVersion`, `maintainers`, `tagline`, `lang`, `language` | 1.1 | VH | enter the values from §1.1 above | blocked: as above |
+| `repo`, `license`, `status`, `htmxVersion`, `maintainers`, `tagline`, `lang`, `language` | 1.1 | VH | enter the values in [`docs/listing.md`](docs/listing.md), re-checked at the listed tag | blocked: as above |
 | `plate` not under `/examples/`; optional `poster`, `mark`, `facts`, `skinNotes`, `note` | 1.1 | VH | `plate` is `/handrail/` | blocked: as above |
 | No stars, downloads or commit dates on the hub | 1.1 | VH | leave them out | planned |
 | Generator exits 0 and its output is committed | 1.1 | VH | `node tools/site/gen.mjs`. It writes the badge, changes the hub counts and makes `/demo/status/handrail` refuse | blocked: as above |
 | Skin rules | 1.3 | VH | review `skin-handrail.css` against C §1.3 | planned |
 | Poster from the demo's real output | 1.3 | VH | the old poster is invented and can't be reused; the generator won't catch that | blocked: needs the demo |
-| Plate page | 1.4 | VH | `/handrail/`, "Plate 002", per C §1.4; see §2 below | blocked: needs the demo and the tag |
+| Plate page | 1.4 | VH | `/handrail/`, "Plate 002", per C §1.4; see §2 below | blocked: needs the demo on the hub and the maintainer's yes |
 | Featured slot | 1.5 | VH | optional; not proposed for the first listing | planned |
 
 ## 2. What the "coming soon" entry becomes
@@ -187,8 +187,8 @@ handrail's example is in Go, so it would need a port or WebAssembly, which the t
 2. [x] Repo: build publishing (spec Level 2), which the demo needs. (PR #2, and named tools in PR #3.)
 3. [x] Repo and maintainer: decide how the example's answers reach the hub (§3), then add that to `examples/issues/`. (A recording.)
 4. [x] Maintainer: settle the Proposed names. (2026-12-15.)
-5. [ ] Repo: rewrite `README.md` with the §4.2 headings, handle, htmx version and status; write the tagline and facts. Re-check RESEARCH.md §2.5 before any support claim.
-   (Prepared for 0.1.0 except the facts, which are drawn from the README at the tag.)
+5. [x] Repo: rewrite `README.md` with the §4.2 headings, handle, htmx version and status; write the tagline and facts. Re-check RESEARCH.md §2.5 before any support claim.
+   (README for 0.1.0; values and facts in `docs/listing.md`, from `v0.1.1`. They wait on the maintainer's yes, item 7.)
 6. [x] Maintainer: agree to the first tag. Repo: set versions, date `CHANGELOG.md`, tag and release. (`v0.1.0`, 2026-12-15.)
 7. [ ] Maintainer: confirm the listing, symbol, accent and skin.
 8. [ ] VH: check the "coming soon" entry, and search for the stale copy (§2).
