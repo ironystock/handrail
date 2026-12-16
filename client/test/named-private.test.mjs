@@ -74,9 +74,15 @@ test('§14.1, §14.2 inert, disabled and read-only fields, and a tool that htmx 
     <form ${tool('plain')}><button>Plain</button></form>
     <math><form ${tool('in_math')}>Math</form></math>`, { scripts });
   assert.deepEqual((await tools(page)).map(({ name, inputSchema }) => [name, Object.keys(inputSchema.properties)]), [['off_form', []], ['plain', []]]);
-  assert.deepEqual((await warned(page)).map(text => text.replace(/^handrail: the tool "\w+" /, '')), [
-    'isn\'t published: it requires a field that an agent can\'t fill.', 'isn\'t published: htmx hasn\'t initialized it.']);
+  assert.deepEqual(await warned(page), ['handrail: the tool "in_form" isn\'t published: it requires a field that an agent can\'t fill.']);
   for (const label of ['A', 'O']) assert.equal(codeOf(await act(page, { do: 'set', label, value: 'v' })), 'disabled/not-done', 'set refuses it too');
   assert.equal(codeOf(await call(page, 'off_form', {})), 'ok');
   assert.deepEqual(await settled(page), ['POST /off c=&r=x&a=&o=']);
+});
+
+test('§14.1 a look before htmx has started says nothing, and the tool is there once htmx has initialized it', async t => {
+  const early = 'window.early = htmx.handrail.tools.filter(({ name }) => !name.startsWith("handrail_")).length;';
+  const page = await open(t, `<button hx-post="/x" ${tool('early')}>Go</button><script src="/early.js"></script>`,
+    { scripts, routes: { '/early.js': { type: 'text/javascript', body: `${WARN} ${early}` } } });
+  assert.deepEqual([await page.evaluate(() => early), (await tools(page)).map(({ name }) => name), await warned(page)], [0, ['early'], []]);
 });

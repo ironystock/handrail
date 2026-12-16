@@ -188,8 +188,8 @@ Named tools:
 - **§14.1** `title` is left out when the label is empty, or when the elements of a tool in rows have different labels.
 - **§14.1** A warning names the tool and gives a fixed reason, once per element or name. A tool in a secret region
   or of a secret form isn't published, and its warning calls it "a tool". A hidden or unseen tool, one with a hidden
-  submitter, or one in `<math>` or SVG gets no warning. A tool with an htmx request attribute isn't published until
-  htmx has initialized it, so never under `hx-ignore`.
+  submitter, or one in `<math>` or SVG gets no warning. Nor does a tool with an htmx request attribute that htmx
+  hasn't initialized, as under `hx-ignore`: it isn't published.
 - **§14.2** A field the browser doesn't validate, being disabled or read-only, is left out and never stops a tool. So is
   one that `set` refuses, by `aria-disabled` or `aria-readonly`, though the browser still validates it: a call fails as
   `invalid` if it is required and empty.

@@ -4443,8 +4443,8 @@ function toolUse(el, page, byEl) {
   }
   const description = clean(markValue(el, 'description')) || namingAttribute(el, 'aria-description');
   if (!description) return warnOnce(el, `${who} isn't published: it has no hx-handrail:description or aria-description.`);
-  // Under [hx-ignore], htmx never sends it. A form without a request attribute is the browser's.
-  if (domOf(el).matches(requestSelector()) && !isLive(el)) return warnOnce(el, `${who} isn't published: htmx hasn't initialized it.`);
+  // Under [hx-ignore], htmx never sends it, and before htmx starts it isn't there yet. A form without one is the browser's.
+  if (domOf(el).matches(requestSelector()) && !isLive(el)) return null;
   const control = byEl.get(el);
   const verb = isForm ? 'submit' : control?.verbs.find(one => one === 'press' || one === 'follow');
   if (!verb) return warnOnce(el, `${who} isn't published: an agent can't press it.`);

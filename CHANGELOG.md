@@ -40,10 +40,10 @@ Fixes from a fourth review of WebMCP publishing and named tools, before any rele
 - `publish` waits for the named tools' registration, and a publish that fails or throws leaves nothing registered, so a
   later one works. Each rule of a WebMCP call gets its own options.
 - Only plain objects count as a call's input.
-- A named tool's input has the limits of `act`; a list with holes is `bad-call`, and a checkbox group doesn't count
-  against the limit on steps.
-- `handrail_snapshot` refuses input it doesn't take, and a `signal` that throws is `bad-call`.
-- The `hx-vals` and `hx-include` of a `js:` action or an `hx-ws:send` form are shown to the person and to `allow`.
+- A named tool's input has the limits of `act`, a list with holes is `bad-call`, and a checkbox group no longer trips
+  the limit on steps.
+- `handrail_snapshot` checks its input as §7.1 says, and a `signal` that throws is `bad-call`.
+- What a `js:` action or an `hx-ws:send` form adds with `hx-vals` is shown to the person and to `allow`.
 - A link that swaps or targets something doesn't count as only opening a page, so a form's mark covers it.
 - A tool in `<math>` or SVG no longer breaks `publish` or `tools`.
 - A named tool's hints come from every request it can make: a submitter's own, `hx-config`, ancestors and `from:`
