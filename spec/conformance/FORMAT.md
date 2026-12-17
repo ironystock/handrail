@@ -39,11 +39,11 @@ or `{ "repeat": N, "each": "<template name>" }`, which writes the template N tim
 `from + 1`, …. A page of 1,000 cards is `[{ "repeat": 1000, "template": "<div><h3>Card {n}</h3><button>Open {n}</button></div>" }]`.
 
 **Tagged numbers.** JSON can't hold `Infinity` or `NaN`, so a case writes `{ "$number": "Infinity" }`. In `config`,
-those members are left out of the meta tag, and the harness sets them on `htmx.config` once the client has loaded,
-before any step, as a page script would.
+those members are left out of the meta tag, and the harness, which loads after htmx and before the client, sets them
+on `htmx.config`, as a page script there would.
 
-The page is served at `/page`. Its head has the meta tag, `model-context.js` if named, htmx at `/htmx.js`, the client
-at `/hx-handrail.js`, the harness, then `wiring.js` if named. Paths under `/conformance/` are the runner's.
+The page is served at `/page`. Its head has the meta tag, `model-context.js` if named, htmx at `/htmx.js`, the
+harness, the client at `/hx-handrail.js`, then `wiring.js` if named. Paths under `/conformance/` are the runner's.
 
 ## Routes
 
@@ -87,7 +87,7 @@ Each step has exactly one of the kinds below. Steps marked "value" can also have
 | `{ "look": "server" }` | what reached the server: `{ method, path, query, body, handrail }`, `handrail` being the `HX-Handrail` header or `null`. The page, scripts and runner's requests are left out | the log |
 | `{ "look": "recorded" }` | what the harness recorded: `events` (`{ type, detail }`), `asked`, `withdrawn`, `rules` | the record |
 | `{ "look": "focus" }` | `document.activeElement` as `#id`, or its tag name | a string |
-| `{ "configure": {} }` | merges into `htmx.config`, tagged numbers included | none |
+| `{ "configure": {} }` | merges into `htmx.config`, tagged numbers included. §4.4 doesn't say when a client reads it, so a case that uses this after load assumes it reads it at each use [inf]; none does yet | none |
 | `{ "actions": [], "repeat": n }` | runs page actions in the page, n times, with `{n}` from 0 | none |
 
 ## Functions

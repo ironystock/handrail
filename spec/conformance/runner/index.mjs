@@ -40,8 +40,8 @@ export function pageOf(one) {
     meta ? `<meta name="htmx-config" content='${attribute(meta)}'>` : '',
     'model-context' in scripts ? script('/conformance/model-context.js', scripts['model-context']) : '',
     script('/htmx.js'),
-    script('/hx-handrail.js'),
     script('/conformance/harness.js', Object.keys(tagged).length ? { config: tagged } : undefined),
+    script('/hx-handrail.js'),
     'wiring' in scripts ? script('/conformance/wiring.js', scripts.wiring) : ''
   ].join('');
   return `<!DOCTYPE html><html lang="en"><head>${head}</head><body>${expand(one.page ?? '', one.templates)}</body></html>`;
@@ -78,7 +78,7 @@ export async function createRunner({ chromium, client, htmx, channel = 'msedge',
     await page.close();
     server.end();
     const tolerated = one.tolerate ? new RegExp(one.tolerate, 'u') : null;
-    const left = problems.filter(text => !tolerated?.test(text));
+    const left = problems.filter(text => /conformance:|^server:/u.test(text) || !tolerated?.test(text));
     if (!failure && left.length) failure = `the page had problems: ${left.join('; ')}`;
     return failure ? { status: 'failed', reason: failure } : { status: 'passed' };
   }

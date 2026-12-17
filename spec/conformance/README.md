@@ -21,7 +21,7 @@ client and publishing to WebMCP. Level 3, the server contract, has no cases yet.
 A case never holds code for the runner or the page to evaluate. Every piece of page behaviour comes from the shared
 scripts in [`scripts/`](scripts), loaded by name and configured by JSON in their tag's `data-setup`:
 
-- `harness.js`, on every page, after htmx and the client: it records the client's `htmx:handrail:*` events, gives the
+- `harness.js`, on every page, after htmx and before the client: it records the client's `htmx:handrail:*` events, gives the
   case the allow rules and confirm handlers it names (FORMAT.md, "Functions"), carries out page actions, and is how the
   runner reaches the page.
 - `wiring.js`: listeners that a page script would add, such as "on a click of `#go`, wait 30 ms, then trigger `boom`
@@ -31,7 +31,8 @@ scripts in [`scripts/`](scripts), loaded by name and configured by JSON in their
 
 Pages are served under the CSP `script-src 'self'`, with only external scripts, as the spec requires of the client
 (§4.2). A case fails if, by its end, the page broke that policy, threw, or logged an error, unless the case's
-`tolerate` pattern matches the problem.
+`tolerate` pattern matches the problem. Problems that the runner's own scripts report, which start with
+`conformance:` or `server:`, are never tolerated.
 
 ## Running it
 
