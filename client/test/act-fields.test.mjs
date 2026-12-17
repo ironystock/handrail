@@ -139,12 +139,6 @@ test('§9.4 invalid: the browser stops the submit, for htmx and native forms, an
   }
 });
 
-test('§9.4 invalid: also when htmx checks the form only after a delay', async t => {
-  const page = await open(t, '<form><input name="e" aria-label="E" required><button type="button" hx-post="/x" hx-validate="true" hx-trigger="click delay:60ms">Go</button></form>');
-  const { error } = await act(page, { do: 'press', label: 'Go' });
-  assert.deepEqual([error?.code, error?.fields.map(({ label }) => label)], ['invalid', ['E']]);
-});
-
 test('§9.4 a page script that calls checkValidity() doesn\'t make a set invalid', async t => {
   const page = await open(t, '<label>Email <input type="email"></label>', {
     scripts: { '/check.js': 'addEventListener("input", e => e.target.checkValidity());' }

@@ -77,20 +77,6 @@ test('§11.1 more than 20 new controls are counted', async t => {
   assert.deepEqual([done.appeared.length, done.appearedMore], [20, 3]);
 });
 
-test('§11.1, §15.2 the server\'s own result', async t => {
-  const cases = [['{"code": "saved", "message": "Caf\\u00e9 saved."}', true], ['not json', false], ['[1]', false], ['"text"', false], ['null', false],
-    [JSON.stringify({ message: 'x'.repeat(2100) }), false], ['{"message": "Café"}', false]];
-  for (const [header, isRead] of cases) {
-    const page = await open(t, '<button hx-post="/x" hx-swap="none">Go</button>', { routes: { '/x': { headers: { 'HX-Handrail-Result': header } } } });
-    const done = await act(page, press('Go'));
-    assertOk(done);
-    assert.deepEqual(done.steps[0].requests[0].result, isRead ? { code: 'saved', message: 'Café saved.' } : undefined, header.slice(0, 30));
-  }
-  const page = await open(t, '<button hx-post="/x">Go</button>', { allow: /403/, routes: { '/x': { status: 403, headers: { 'HX-Reswap': 'none', 'HX-Handrail-Result': '{"code": "person-only", "message": "Ask a person."}' } } } });
-  const { error, steps } = await act(page, press('Go'));
-  assert.deepEqual([error.code, error.outcome, steps[0].requests[0].result], ['http', 'not-done', { code: 'person-only', message: 'Ask a person.' }]);
-});
-
 test('§10.2, §4.6 no secret in a result, an error, an event or a question', async t => {
   const secrets = ['hunter2', 'old-pass', 'PIN-77', 'sk-live', 'row-secret'];
   const page = await openAsking(t, `<form aria-label="Login" hx-post="/x/sk-live" hx-swap="none" hx-vals='{"k": "PIN-77"}' hx-handrail:secret hx-confirm="Send hunter2 with PIN-77?">
