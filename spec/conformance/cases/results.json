@@ -1,0 +1,46 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "the server's own result is read only when it is printable ASCII JSON with a message, of at most 2048 bytes",
+      "sections": ["§15.2", "§11.1"],
+      "requires": ["level-1", "latin1-headers"],
+      "page": [{ "repeat": 7, "from": 1, "template": "<button hx-post=\"/r{n}\" hx-swap=\"none\">Go {n}</button>" }],
+      "routes": {
+        "/r1": { "headers": { "HX-Handrail-Result": "{\"code\": \"saved\", \"message\": \"Caf\\u00e9 saved.\"}" } },
+        "/r2": { "headers": { "HX-Handrail-Result": "not json" } },
+        "/r3": { "headers": { "HX-Handrail-Result": "[1]" } },
+        "/r4": { "headers": { "HX-Handrail-Result": "\"text\"" } },
+        "/r5": { "headers": { "HX-Handrail-Result": "null" } },
+        "/r6": { "headers": { "HX-Handrail-Result": ["{\"message\":\"", { "repeat": 2100, "template": "x" }, "\"}"] } },
+        "/r7": { "headers": { "HX-Handrail-Result": { "$latin1": "{\"message\": \"Café\"}" } } }
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 1" }] }], "expect": { "ok": true }, "expectAt": { "steps.0.requests.0.result": { "code": "saved", "message": "Café saved." } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 2" }] }], "expect": { "ok": true }, "expectAt": { "steps.0.requests.0.result": { "$absent": true } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 3" }] }], "expect": { "ok": true }, "expectAt": { "steps.0.requests.0.result": { "$absent": true } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 4" }] }], "expect": { "ok": true }, "expectAt": { "steps.0.requests.0.result": { "$absent": true } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 5" }] }], "expect": { "ok": true }, "expectAt": { "steps.0.requests.0.result": { "$absent": true } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 6" }] }], "expect": { "ok": true }, "expectAt": { "steps.0.requests.0.result": { "$absent": true } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 7" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/r7", "status": 200, "result": { "$absent": true } }] }] }
+        }
+      ]
+    },
+    {
+      "name": "a refusal's own result is read, and the step fails as http",
+      "sections": ["§15.2", "§11.1", "§9.4"],
+      "requires": ["level-1"],
+      "tolerate": "403",
+      "page": "<button hx-post=\"/x\">Go</button>",
+      "routes": { "/x": { "status": 403, "headers": { "HX-Reswap": "none", "HX-Handrail-Result": "{\"code\": \"person-only\", \"message\": \"Ask a person.\"}" } } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "code": "http", "outcome": "not-done" }, "steps": [{ "requests": [{ "status": 403, "result": { "code": "person-only", "message": "Ask a person." } }] }] }
+        }
+      ]
+    }
+  ]
+}

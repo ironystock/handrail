@@ -1,0 +1,76 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "in two open follow-up windows, the WebMCP call's settings win",
+      "sections": ["§9.1", "§13.3"],
+      "requires": ["level-2"],
+      "config": { "handrail": { "timeout": 150 } },
+      "page": "<button hx-post=\"/a\" hx-target=\"#o\">A</button><button hx-post=\"/b\" hx-target=\"#o\">B</button><p id=\"o\"></p><p id=\"d\" hx-post=\"/d\" hx-swap=\"none\" hx-trigger=\"boom\"></p>",
+      "routes": {
+        "/a": { "gate": "never", "hold": "body" },
+        "/b": { "gate": "never", "hold": "body" }
+      },
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "page", "only": "requests" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published", "only": "requests" } }], "expect": { "supported": true } },
+        {
+          "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "A" }] },
+          "expect": { "ok": false, "error": { "code": "timeout" }, "steps": [{ "requests": [{ "path": "/a", "status": 200 }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "B" }] }],
+          "expect": { "ok": false, "error": { "code": "timeout" }, "steps": [{ "requests": [{ "path": "/b", "status": 200 }] }] }
+        },
+        { "trigger": "boom", "at": "#d" },
+        { "waitFor": "htmx:handrail:late" },
+        {
+          "look": "recorded",
+          "expect": { "rules": {
+            "page": [
+              { "via": "webmcp", "request": { "method": "POST", "path": "/a" } },
+              { "via": "page", "request": { "method": "POST", "path": "/b" } },
+              { "via": "webmcp", "request": { "method": "POST", "path": "/d" } }
+            ],
+            "published": [
+              { "via": "webmcp", "request": { "method": "POST", "path": "/a" } },
+              { "via": "webmcp", "request": { "method": "POST", "path": "/d" } }
+            ]
+          } }
+        },
+        {
+          "look": "server",
+          "expect": [{ "path": "/a", "handrail": "agent" }, { "path": "/b", "handrail": "agent" }, { "path": "/d", "handrail": "agent" }]
+        }
+      ]
+    },
+    {
+      "name": "when two recent steps could be behind a marked request, the WebMCP call's settings win",
+      "sections": ["§9.1", "§13.3"],
+      "requires": ["level-2"],
+      "page": "<button type=\"button\">A</button><button type=\"button\">B</button><p id=\"d\" hx-post=\"/d\" hx-swap=\"none\" hx-trigger=\"boom\" hx-confirm=\"Sure?\"></p>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "page", "only": "requests" }, "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published", "only": "requests" } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "A" }] }, "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "B" }] }], "expect": { "ok": true } },
+        { "trigger": "boom", "at": "#d" },
+        { "waitFor": "htmx:handrail:late" },
+        {
+          "look": "recorded",
+          "expect": {
+            "rules": {
+              "page": [{ "via": "webmcp", "request": { "method": "POST", "path": "/d" } }],
+              "published": [{ "via": "webmcp", "request": { "method": "POST", "path": "/d" } }]
+            },
+            "asked": [{ "$any": true }]
+          }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

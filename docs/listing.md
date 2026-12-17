@@ -86,9 +86,9 @@ Notes on what the facts don't say:
 - **Fact 2** follows the README's "Status" wording. The README's "Security" section adds the exceptions: without a
   confirm handler agents are refused a marked control, and a page may opt in to let its own rule approve for its own
   agents, never through WebMCP (lines 77-79).
-- **Left out:** conformance fixtures (planned, `spec/spec.md` §20), browser version numbers (they are in
-  `client/README.md`, not the README), the size of the minified file, and any count of stars or downloads, which the hub
-  never shows.
+- **Left out:** conformance fixtures (only the cases for its MUST list exist, `spec/spec.md` §20), browser version
+  numbers (they are in `client/README.md`, not the README), the size of the minified file, and any count of stars or
+  downloads, which the hub never shows.
 - No length limit for a fact is known here; each is under 115 characters.
 
 ## Fields the maintainer or vibehyper sets
