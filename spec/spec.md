@@ -52,7 +52,7 @@ Source references are to pinned files. They were read; §21.1 says which behavio
 17. [Accessibility and human parity](#17-accessibility-and-human-parity)
 18. [Writing agent-ready pages](#18-writing-agent-ready-pages)
 19. [Worked example](#19-worked-example)
-20. [Conformance fixtures (planned)](#20-conformance-fixtures-planned)
+20. [Conformance fixtures](#20-conformance-fixtures)
 21. [Open issues](#21-open-issues)
 
 ## 1. Conventions
@@ -1805,16 +1805,17 @@ be:
 }
 ```
 
-## 20. Conformance fixtures (planned)
+## 20. Conformance fixtures
 
-No fixtures exist yet. The client has browser tests of its own in [`client/test/`](../client/test), which only it can
-run. The plan is `spec/conformance/`, with cases in JSON: an HTML page, scripted server responses, a call, and the
-expected result and requests. They need a real browser, because the rules depend on event order, visibility and
-modality. They will cover labels, rows and exact names; refs across swaps; each verb and refusal; every row of §9.4;
-late requests; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with `'approve'` from
-each kind of caller; `busy`; publication against a stand-in `document.modelContext`; and the header on every method.
+[`spec/conformance/`](conformance/README.md) holds cases in the format `handrail-conformance/1`, and a runner that
+checks any client file against them. A case is data: a page, the server's answers, an ordered list of steps that use
+only the public API (§4.5, §4.6) and a person's input, and what each step must give. Page behaviour comes from shared
+scripts that the case names, never from code in the case. The runner needs a real browser, because the rules depend on
+event order, visibility and modality. It reports a case it can't meet as skipped, never as passed. The client also has
+browser tests of its own in [`client/test/`](../client/test), which only it can run.
 
-The review of the first client found rules without a test. Whatever tests this document MUST include them:
+The cases cover Levels 1 and 2. Whatever tests this document MUST include these, which the review of the first client
+found without a test, and each has a case:
 
 - a return from the back/forward cache drops a held late request (§9.6);
 - validation that fails after a `delay` (§9.4), and an owner noted when the request is configured (§9.1);
@@ -1824,6 +1825,15 @@ The review of the first client found rules without a test. Whatever tests this d
 - pressing doesn't move focus (§17);
 - refs on a page of 2,000 rows with three controls each, and a label that changes 10,000 times (§5.5);
 - sections on a page of 1,000 cards (§5.4).
+
+A bound on work, such as how many refs a client keeps or how often it compares document positions, is a test of the
+client, not a fixture: the public API doesn't show it, and another client may meet the rule another way. The cases for
+§5.4 and §5.5 check only what the API shows, that refs stay valid and that each control gets its own section.
+
+Still planned: cases for labels, rows and exact names; refs across swaps; each verb and refusal; every row of §9.4;
+late requests; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with `'approve'` from
+each kind of caller; `busy`; publication against the stand-in `document.modelContext`; the header on every method;
+and Level 3, the server contract.
 
 ## 21. Open issues
 
