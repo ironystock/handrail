@@ -87,7 +87,8 @@ in the queue is worked out when it begins, so it meets the page as it is then: a
 
 ## What isn't
 
-The conformance fixtures of spec §20, and a package on npm.
+Most of the conformance fixtures of spec §20: the cases so far cover its MUST list, and none covers Level 3. And a
+package on npm.
 
 ## Limits to know
 
@@ -152,6 +153,11 @@ npm run build   # joins src/*.js into hx-handrail.js, and minifies that into hx-
 npm run check   # fails if either file is stale
 npm test
 ```
+
+`npm test` also runs the conformance cases of spec §20 against this client, from
+`test/conformance-*.test.mjs`. To run them alone, or against another client file, see
+[`spec/conformance/README.md`](../spec/conformance/README.md#running-it):
+`node ../spec/conformance/runner/cli.mjs --client hx-handrail.js --htmx node_modules/htmx.org/dist/htmx.js`.
 
 Edit [`src/`](src/README.md), never the two built files, and commit all of them. The tests run in a real browser, because the
 rules depend on rendering. By default that is an installed Microsoft Edge. For the Chromium that Playwright installs:
