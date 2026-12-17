@@ -178,7 +178,9 @@ under `script-src 'self'`, and a test fails if the page breaks that policy, thro
 tests passed against each of the two files, in Edge 158.0.4370.61 and in Playwright's Chromium headless shell
 160.0.8195.19. No other browser has been tried.
 
-The tests of `publish` use a stand-in `document.modelContext` ([`test/webmcp.mjs`](test/webmcp.mjs)).
+The tests of `publish` use a stand-in `document.modelContext`, the one the conformance cases use
+([`spec/conformance/scripts/model-context.js`](../spec/conformance/scripts/model-context.js), loaded by
+[`test/webmcp.mjs`](test/webmcp.mjs)).
 `publish-flagged.test.mjs` also launches the browser with `--enable-blink-features=WebMCP`, and is skipped where that
 gives no `document.modelContext`. On 2026-12-14 both Edge 158 and the Chromium headless shell 160 had one with the flag;
 only the Chromium one had `waitForToolsUntil`. `example-demo.test.mjs` runs the example's demo page, which publishes over the
