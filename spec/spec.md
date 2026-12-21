@@ -1830,10 +1830,13 @@ A bound on work, such as how many refs a client keeps or how often it compares d
 client, not a fixture: the public API doesn't show it, and another client may meet the rule another way. The cases for
 §5.4 and §5.5 check only what the API shows, that refs stay valid and that each control gets its own section.
 
-Still planned: cases for labels, rows and exact names; refs across swaps; each verb and refusal; every row of §9.4;
-late requests; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with `'approve'` from
-each kind of caller; `busy`; publication against the stand-in `document.modelContext`; the header on every method;
-and Level 3, the server contract.
+There are also cases for what a control is and which are listed (§5.1, §5.2); labels, rows, sections and descriptions
+(§5.3, §5.4, §5.6); naming a control (§6); `busy` (§10.5); and the header on every method (§12).
+
+Still planned: cases for refs across swaps; the page tools; each verb and refusal; every row of §9.4; late requests;
+hidden and secret marks; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with
+`'approve'` from each kind of caller; the rest of the order in §10.5; publication and named tools against the stand-in
+`document.modelContext`; and Level 3, the server contract.
 
 ## 21. Open issues
 
@@ -1877,7 +1880,7 @@ both registered the three tools unchanged, ran `handrail_act` through `executeTo
 aborted, which §14.4 relies on, and both rejected a registration with an `AbortError` when its signal was aborted before
 it settled. A stand-in or a flagged build is not browser support. Where the client still differs from this document, its
 README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
-The conformance cases of §20 passed against the client in both browsers on 2026-12-17.
+The conformance cases of §20 passed against the client in both browsers on 2026-12-21.
 
 Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with
 several modal dialogs open, a top one that can't be hit, such as one with `pointer-events: none`, can be mistaken for

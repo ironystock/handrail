@@ -59,6 +59,7 @@
         { "person": "click", "at": "#mine" },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
         { "actions": [{ "own": "dropRequest" }] },
+        { "call": "snapshot", "expect": { "waitingFor": null } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true } },
         { "settle": true },
         { "look": "server", "expect": [{ "path": "/mine", "handrail": null }, { "path": "/y", "handrail": "agent" }, { "path": "/y", "handrail": "agent" }] }

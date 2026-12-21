@@ -12,8 +12,10 @@ client and publishing to WebMCP. Level 3, the server contract, has no cases yet.
 | Path | What it is |
 |---|---|
 | [`FORMAT.md`](FORMAT.md) | the case format: schema, routes, steps, matching |
+| [`FUNCTIONS.md`](FUNCTIONS.md) | the rest of the format: tags, allow rules, confirm handlers, page actions, the stand-in |
+| [`CHECKED.md`](CHECKED.md) | how each case was shown to fail when its rule is broken |
 | [`cases/`](cases) | the cases, one JSON file per area; each case names the sections it checks |
-| [`scripts/`](scripts) | the page's side, served to every case page: `harness.js`, `wiring.js`, `model-context.js` |
+| [`scripts/`](scripts) | the page's side, served to the case pages: `functions.js`, `actions.js`, `harness.js`, `wiring.js`, `model-context.js` |
 | [`runner/`](runner) | a runner in Node 22 or later with `playwright-core`: `cli.mjs`, and `node-test.mjs` for a test suite |
 
 ## Fixtures are data
@@ -21,11 +23,11 @@ client and publishing to WebMCP. Level 3, the server contract, has no cases yet.
 A case never holds code for the runner or the page to evaluate. Every piece of page behaviour comes from the shared
 scripts in [`scripts/`](scripts), loaded by name and configured by JSON in their tag's `data-setup`:
 
-- `harness.js`, on every page, after htmx and before the client: it records the client's `htmx:handrail:*` events, gives the
-  case the allow rules and confirm handlers it names (FORMAT.md, "Functions"), carries out page actions, and is how the
-  runner reaches the page.
+- `functions.js`, `actions.js` and `harness.js`, on every page, after htmx and before the client. The first gives the case
+  the allow rules and confirm handlers it names, and the second carries out page actions (both in FUNCTIONS.md). The third
+  records the client's `htmx:handrail:*` events, and is how the runner reaches the page.
 - `wiring.js`: listeners that a page script would add, such as "on a click of `#go`, wait 30 ms, then trigger `boom`
-  on `#d`". Its vocabulary is the page actions in FORMAT.md.
+  on `#d`". Its vocabulary is the page actions in FUNCTIONS.md.
 - `model-context.js`: a stand-in for WebMCP's `document.modelContext`, loaded before htmx. It is not a browser's, and
   passing with it says nothing about what a browser supports. The client's own tests load the same file.
 
@@ -45,6 +47,7 @@ node spec/conformance/runner/cli.mjs --client client/hx-handrail.js --htmx clien
 - `--channel` is a Playwright channel: `msedge` (the default), `chrome`, or `chromium` for the browser that
   `npx playwright-core install chromium` installs.
 - `--level` is the highest level the client claims (default `2`). A case that requires a higher one is skipped.
+- `--skip-slow` skips the cases that have to wait for seconds.
 - Case files can be named after the options; without any, every file in `cases/` runs.
 - `playwright-core` is looked up from the current directory, then from the htmx file's.
 
@@ -71,6 +74,8 @@ counts it as passed. This runner knows:
 | `level-2` | the case checks Level 2, through the stand-in | `--level 2` |
 | `trusted-input` | a `person` step needs input that the browser marks as trusted | always, through Playwright |
 | `latin1-headers` | a route sends header bytes above 0x7F (FORMAT.md, "Header bytes") | always |
+| `slow` | the case has to wait for seconds, such as for a poll | unless `--skip-slow` |
+| `navigation-source` | the browser says which element started a navigation (`NavigateEvent.sourceElement`) | the browser has it |
 
 Any other requirement is unmet. Anything else the runner doesn't know, such as an unknown member or step, is an error
 in the case file, so that a typo fails instead of passing.
@@ -85,26 +90,5 @@ forgotten") and `client/test/labels.test.mjs` ("on a page of 1,000 cards…").
 
 ## How the cases were checked
 
-On 2026-12-17 every case passed against `client/hx-handrail.js` and `hx-handrail.min.js` (0.1.1), in Edge
-158.0.4370.61 and in Playwright's Chromium headless shell 160.0.8195.19. A passing case proves nothing about itself, so
-each case for a MUST of §20 was also run against a copy of the client with that one rule broken, and failed at the
-expectation meant to catch it. The copies were made outside the repo and aren't kept. The change in each, in
-`hx-handrail.js`:
-
-| Case (file) | Rule broken |
-|---|---|
-| back/forward cache drops a waiting late request (`waiting`) | `startAfresh` no longer drops held requests |
-| validation that fails after a delay (`waiting`) | `invalid` events after the dispatch are no longer recorded |
-| the owner noted when the request is configured (`waiting`) | `link.owner` reads `ctx.sourceElement` live |
-| close and toggle on a removed element (`waiting`) | the late-event listener goes on `window`, not the element |
-| WebMCP's settings win, two open windows (`webmcp`) | `openWindow` takes the newest link |
-| WebMCP's settings win, two recent steps (`webmcp`) | rule 5 takes the newest step |
-| a result that isn't ASCII (`results`) | the printable-ASCII test is gone |
-| `Infinity` (`config`) | `configured` no longer tests `Number.isFinite` |
-| `NaN` (`config`) | `configured` takes any number not `<= 0` |
-| pressing keeps the focus (`waiting`) | `press` calls `focus()` before `click()` |
-| refs on 2,000 rows; a label changed 10,000 times (`registry`) | refs are forgotten whether or not they match a control |
-| sections on 1,000 cards (`registry`) | the heading search starts one heading too early |
-
-With `Infinity`, only `limit` showed the break: the client caps timers at 2^31 - 1 ms, so a `timeout` of `Infinity`
-behaves as no timeout, and telling that from the default would take a request held for more than 30 seconds.
+Each case was also run against a copy of the client with the rule it checks broken, and failed. What was broken for
+each, and in which browsers the cases passed, is in [CHECKED.md](CHECKED.md).

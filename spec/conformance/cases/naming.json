@@ -54,10 +54,11 @@
       "name": "a name with no letters or digits matches only itself, trimmed",
       "sections": ["§6.2"],
       "requires": ["level-1"],
-      "page": "<button>+</button><button>÷</button>",
+      "page": "<button>+</button><button>÷</button><button>−</button>",
       "steps": [
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": " + " }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "+" } }] } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "÷" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "÷" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "−" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "−" } }] } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "-" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } }
       ]
     },

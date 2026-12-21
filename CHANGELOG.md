@@ -7,6 +7,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- 76 conformance cases (spec §20), so there are 101: what a control is and which are listed (§5.1, §5.2); labels, rows,
+  sections and descriptions (§5.3, §5.4, §5.6); naming a control (§6); `busy` (§10.5); and the header on every method
+  (§12). Each was also run against a copy of the client with its rule broken, and failed.
+  `spec/conformance/CHECKED.md` says what was broken.
+- The format `handrail-conformance/1` grew, by addition only: a call that must reject, the registered tools,
+  `unpublish`, registrations that stay pending, listeners that cancel or change an htmx event, allow rules that decide by
+  request, wait, throw or never settle, generated input, `$lacks`, and the requirements `slow` and
+  `navigation-source`. `FORMAT.md` says how it may grow, and `FUNCTIONS.md` is new.
+
+### Changed
+
+- The conformance runner checks every step, tag and action when it loads a case, and has `--skip-slow`.
+
+### Fixed
+
+- The conformance runner no longer hangs when the browser is missing or a page is stuck in a navigation. Both are errors.
+
+### Removed
+
+- 32 client tests that a case now covers whole, in `act-order`, `act-results`, `describe`, `kinds`, `labels`,
+  `resolve` and `visible`.
+
 ## [0.1.2] - 2026-12-21
 
 ### Added
