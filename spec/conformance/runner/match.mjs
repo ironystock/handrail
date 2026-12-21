@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 /** §5.5: `h`, a number, a hyphen and four characters. The four are random, so a ref is never written in a case. */
 export const REF = /^h[0-9]+-.{4}$/u;
 
-const TAGS = ['$ref', '$captured', '$absent', '$any', '$match', '$unordered', '$length'];
+const TAGS = ['$ref', '$captured', '$absent', '$any', '$match', '$unordered', '$length', '$lacks'];
 const tagOf = value => value !== null && typeof value === 'object' && !Array.isArray(value)
   ? TAGS.find(tag => tag in value) : undefined;
 
@@ -29,6 +29,18 @@ const show = value => {
   const text = JSON.stringify(value);
   return text === undefined ? 'nothing' : text.length > 200 ? `${text.slice(0, 200)}…` : text;
 };
+
+/** Where `text` is in a value: in a string, a number, a boolean or a member's name, at any depth. Null if nowhere. */
+function placeOf(value, text, where) {
+  if (value === null || typeof value !== 'object') return String(value).includes(text) ? where : null;
+  for (const [key, one] of Object.entries(value)) {
+    const at = Array.isArray(value) ? `${where}[${key}]` : `${where}.${key}`;
+    if (!Array.isArray(value) && key.includes(text)) return at;
+    const found = placeOf(one, text, at);
+    if (found) return found;
+  }
+  return null;
+}
 
 /**
  * The first difference between `actual` and `expected`, as a sentence, or null. Objects match as a subset, because a
@@ -61,6 +73,13 @@ export function differs(actual, expected, captured, where = 'the value') {
   if (tag === '$length') {
     return Array.isArray(actual) && actual.length === expected.$length ? null
       : `${where} should have ${expected.$length} entries, and is ${Array.isArray(actual) ? `${actual.length} long` : show(actual)}`;
+  }
+  if (tag === '$lacks') {
+    for (const text of [expected.$lacks].flat()) {
+      const place = placeOf(actual, text, where);
+      if (place) return `${place} has ${show(text)}, which should be nowhere in ${where}`;
+    }
+    return null;
   }
   if (tag === '$unordered') return unordered(actual, expected.$unordered, captured, where);
   if (Array.isArray(expected)) {
