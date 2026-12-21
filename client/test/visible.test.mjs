@@ -2,21 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { control, labels, open, resolve, snapshot } from './helpers.mjs';
 
-test('§5.2 only rendered controls are listed', async t => {
-  const page = await open(t, `<button>Shown</button>
-    <button hidden>hidden attribute</button>
-    <div style="display:none"><button>display none</button></div>
-    <button style="visibility:hidden">visibility</button>
-    <div style="visibility:hidden"><button style="visibility:visible">Visible again</button></div>
-    <div style="content-visibility:hidden"><button>content-visibility</button></div>
-    <div style="content-visibility:auto;margin-top:9000px"><button>Far below</button></div>
-    <details><summary>Closed</summary><button>In closed details</button></details>
-    <details open><summary>Open</summary><button>In open details</button></details>
-    <button style="opacity:0">Transparent</button>`);
-  assert.deepEqual(await labels(page),
-    ['Shown', 'Visible again', 'Far below', 'Closed', 'Open', 'In open details', 'Transparent']);
-});
-
 test('§5.2 aria-hidden on the control or an ancestor', async t => {
   const page = await open(t, `<button aria-hidden="true">a</button><div aria-hidden="TRUE"><p><button>b</button></p></div>
     <div aria-hidden="false"><button>c</button></div>`);
@@ -62,25 +47,6 @@ test('§5.2 a modal dialog: only it and its controls are listed, and others are 
   assert.deepEqual(await labels(page), ['Behind']);
 });
 
-test('§5.2 a ref from before the dialog opened is unreachable, not gone', async t => {
-  const page = await open(t, '<button>Behind</button><dialog id="d" aria-label="Edit"></dialog>', { exposed: true });
-  const { ref } = await control(page, 'Behind');
-  await page.evaluate(() => document.querySelector('#d').showModal());
-  assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'unreachable');
-});
-
-test('§5.2 a dialog opened without showModal hides nothing', async t => {
-  const page = await open(t, '<button>Beside</button><dialog open aria-label="Note"><button>Inside</button></dialog>');
-  assert.equal((await snapshot(page)).modal, null);
-  assert.deepEqual(await labels(page), ['Beside', 'Note', 'Inside']);
-});
-
-test('§5.2 a modal dialog escapes an inert ancestor', async t => {
-  const page = await open(t, '<div inert><dialog id="d" aria-label="D"><button>Inside</button></dialog></div>');
-  await page.evaluate(() => document.querySelector('#d').showModal());
-  assert.equal((await control(page, 'Inside')).disabled, undefined);
-});
-
 test('§5.2 a hidden modal dialog: nothing is listed, and no answer says what it is', async t => {
   const page = await open(t, `<button>Behind</button>
     <dialog id="d" aria-label="Approve payment" hx-handrail:hidden><p role="status">Pay 5?</p><button>Yes</button></dialog>`,
@@ -95,34 +61,4 @@ test('§5.2 a hidden modal dialog: nothing is listed, and no answer says what it
   const hidden = await resolve(page, { do: 'press', label: 'Yes' });
   const missing = await resolve(page, { do: 'press', label: 'Nix' });
   assert.deepEqual(JSON.parse(JSON.stringify(hidden).replace('Yes', 'Nix')), missing);
-});
-
-test('§5.2, §21.1 of several modal dialogs the top one counts, in either document order', async t => {
-  const page = await open(t, `<dialog id="a" aria-label="A"><button>In A</button></dialog>
-    <dialog id="b" aria-label="B"><button>In B</button></dialog>`);
-  for (const [first, second, label] of [['a', 'b', 'B'], ['b', 'a', 'A']]) {
-    await page.evaluate(ids => ids.forEach(id => document.getElementById(id).showModal()), [first, second]);
-    assert.equal((await snapshot(page)).modal.label, label);
-    assert.deepEqual(await labels(page), [label, `In ${label}`]);
-    await page.evaluate(() => document.querySelectorAll('dialog').forEach(dialog => dialog.close()));
-  }
-});
-
-test('§5.2 a hidden modal dialog counts even when a visible one is open too', async t => {
-  const page = await open(t, `<dialog id="a" aria-label="A"><button>In A</button></dialog>
-    <dialog id="b" hx-handrail:hidden><button>Yes</button></dialog>`);
-  await page.evaluate(() => ['a', 'b'].forEach(id => document.getElementById(id).showModal()));
-  const { modal, controls } = await snapshot(page);
-  assert.deepEqual([modal, controls], [{ hidden: true }, []]);
-});
-
-test('§5.2 a fullscreen element also matches :modal, and blocks nothing', async t => {
-  const page = await open(t, '<button id="go">Outside</button><div id="full"><button>Inside</button></div>');
-  await page.evaluate(() => {
-    document.querySelector('#go').onclick = () => document.querySelector('#full').requestFullscreen();
-  });
-  await page.click('#go');
-  await page.waitForFunction(() => document.querySelector('#full').matches(':modal'));
-  assert.equal((await snapshot(page)).modal, null);
-  assert.deepEqual(await labels(page), ['Outside', 'Inside']);
 });

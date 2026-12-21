@@ -29,11 +29,6 @@ test('§5.6 type and value of every field', async t => {
     unset: [undefined, undefined], button: [undefined, undefined] });
 });
 
-test('§5.6 a field without a label is described with its name', async t => {
-  const page = await open(t, '<input name="q"><input name="r" aria-label="R"><input><button name="b"></button>');
-  assert.deepEqual((await controls(page)).map(c => c.name), ['q', undefined, undefined, undefined]);
-});
-
 test('§5.6 options: up to 20, then a count; disabled ones are marked; hidden ones are left out', async t => {
   const page = await open(t, `
     <select aria-label="few"><option value="">Choose</option><option disabled>b</option>

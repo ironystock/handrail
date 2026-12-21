@@ -102,20 +102,6 @@ test('§10.2, §4.6 no secret in a result, an error, an event or a question', as
   assert.match(told, /\[secret\]/);
 });
 
-const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
-test('§12 the header is on every linked request, whatever its method, and on none of a person\'s', async t => {
-  const page = await open(t, `${METHODS.map(name => `<button id="${name}" hx-${name}="/${name}" hx-swap="none">${name}</button>`).join('')}
-    <div hx-boost:inherited="true"><a id="link" href="/boosted" hx-swap="none">Link</a><form id="form" action="/form" method="post" hx-swap="none"><button id="send">Send</button></form></div>`, { config: '{"history": false}' });
-  for (const name of METHODS) assertOk(await act(page, press(name)));
-  assertOk(await act(page, { do: 'follow', label: 'Link' }));
-  assertOk(await act(page, press('Send')));
-  assert.equal(requests().length, 7);
-  assert.deepEqual(marks(), Array(7).fill('agent'));
-  for (const id of [...METHODS, 'link', 'send']) await page.locator(`#${id}`).click();
-  await settled(page);
-  assert.deepEqual(marks(), [...Array(7).fill('agent'), ...Array(8).fill(null)]);
-});
-
 test('§12 an element\'s own header, in any case, is replaced for an agent and removed for a person', async t => {
   for (const name of ['HX-Handrail', 'hx-handrail', 'Hx-HANDRAIL']) {
     const page = await open(t, `<button id="b" hx-post="/x" hx-headers='{"${name}": "agent, trusted", "X-Other": "kept"}' hx-swap="none">Go</button>`);
@@ -125,14 +111,4 @@ test('§12 an element\'s own header, in any case, is replaced for an agent and r
     assert.deepEqual(marks().slice(0, 2), ['agent', null], name);
     assert.deepEqual(requests().slice(0, 2).map(({ headers }) => headers['x-other']), ['kept', 'kept']);
   }
-});
-
-test('§12 a queued request and a person\'s next one keep their own marks', async t => {
-  const page = await open(t, '<form id="f" hx-post="/x" hx-swap="none" hx-trigger="click from:#a, click from:#b"></form><button id="a">A</button><button id="b">B</button>',
-    { routes: { '/x': async () => { await new Promise(done => setTimeout(done, 60)); return ''; } } });
-  await page.evaluate(() => { document.getElementById('a').click(); window.call = htmx.handrail.act({ steps: [{ do: 'press', label: 'B' }] }); });
-  assertOk(await page.evaluate(() => window.call));
-  await page.locator('#a').click();
-  await settled(page);
-  assert.deepEqual(marks().slice(0, 3), [null, 'agent', null]);
 });

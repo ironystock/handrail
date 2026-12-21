@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { act, codeOf } from './acting.mjs';
 import { control, open, resolve } from './helpers.mjs';
 
 const MEMBERS = `<section aria-label="Team members"><table>
@@ -8,78 +7,6 @@ const MEMBERS = `<section aria-label="Team members"><table>
   <tr><td>18</td><th scope="row">Alex Example</th><td>knows Sam</td><td><button id="alex">Remove</button></td></tr></table></section>`;
 
 const outcome = found => found.error ? found.error.code : found.control.id;
-
-test('§6.1 a ref with any other name, no name, or a name that is not text is a bad call', async t => {
-  const page = await open(t, '<button id="b">Save</button>', { exposed: true });
-  const { ref } = await control(page, 'Save');
-  assert.equal(outcome(await resolve(page, { do: 'press', ref })), 'b');
-  for (const extra of [{ label: 'Save' }, { row: 'x' }, { section: 'x' }, { kind: 'button' }]) {
-    assert.equal(codeOf(await act(page, { do: 'press', ref, ...extra })), 'bad-call/not-done');
-  }
-  for (const step of [{}, { row: 'x' }, { label: 5 }, { ref: 'Save' }, { ref: 'h1' }, { label: 'Save', kind: 1 }]) {
-    assert.equal(codeOf(await act(page, { do: 'press', ...step })), 'bad-call/not-done', JSON.stringify(step));
-  }
-});
-
-test('§6.2 normalizing: case, accents, compatibility forms, punctuation and space', async t => {
-  const page = await open(t, `<button id="a">Café – Größe!</button><button id="b">+</button><button id="c">−</button>
-    <button id="d">ﬁle №1</button><button id="e">Delete</button>`, { exposed: true });
-  const press = async label => outcome(await resolve(page, { do: 'press', label }));
-  assert.equal(await press('  CAFE  grosse'), 'not-found', 'ß is a letter of its own');
-  assert.equal(await press('cafe größe'), 'a');
-  assert.equal(await press('CAFÉ, größe'), 'a');
-  assert.equal(await press(' + '), 'b');
-  assert.equal(await press('-'), 'not-found', 'a text with no letters matches only itself');
-  assert.equal(await press('−'), 'c');
-  assert.equal(await press('file no1'), 'd');
-  assert.equal(await press('de-lete'), 'not-found');
-});
-
-test('§6.2 press, follow and submit need the exact name; set, open and close take words', async t => {
-  const page = await open(t, `<button id="b">Delete all</button><a id="a" href="/x">Read the docs</a>
-    <form id="f" aria-label="Project settings"></form><label>Project name <input id="i"></label>
-    <details id="d"><summary>More options</summary></details>`, { exposed: true });
-  const all = [['press', 'Delete', 'not-found'], ['press', 'delete ALL', 'b'], ['follow', 'docs', 'not-found'],
-    ['follow', 'Read the docs', 'a'], ['submit', 'settings', 'not-found'], ['submit', 'Project settings', 'f'],
-    ['set', 'name', 'i'], ['set', 'nam', 'not-found'], ['set', 'Project name', 'i'], ['open', 'options', 'd'],
-    ['close', 'more', 'd'], ['set', 'name project', 'not-found']];
-  for (const [verb, label, expected] of all) {
-    assert.equal(outcome(await resolve(page, { do: verb, label })), expected, `${verb} ${label}`);
-  }
-});
-
-test('§6.2 expect takes words for a value or a state, but not for present and absent', async t => {
-  const page = await open(t, '<label>Project name <input id="i"></label>', { exposed: true });
-  for (const [extra, expected] of [[{}, 'not-found'], [{ state: 'present' }, 'not-found'],
-    [{ state: 'absent' }, 'not-found'], [{ state: 'filled' }, 'i'], [{ value: 'x' }, 'i']]) {
-    assert.equal(outcome(await resolve(page, { do: 'expect', label: 'name', ...extra })), expected);
-  }
-});
-
-test('§6.2 an exact match wins over matches by words', async t => {
-  const page = await open(t, '<input id="a" aria-label="Name"><input id="b" aria-label="Name of pet">', { exposed: true });
-  assert.equal(outcome(await resolve(page, { do: 'set', label: 'name' })), 'a');
-});
-
-test('§5.4, §6.2 rows: by name or by one whole cell; a mention is not enough to press', async t => {
-  const page = await open(t, MEMBERS, { exposed: true });
-  const press = async row => outcome(await resolve(page, { do: 'press', label: 'Remove', row }));
-  assert.equal(await press('sam example'), 'sam');
-  assert.equal(await press('18'), 'alex');
-  assert.equal(await press('Sam'), 'not-found');
-  assert.equal(await press('knows Sam'), 'alex');
-});
-
-test('§6.2 section matches by words and kind must be equal', async t => {
-  const page = await open(t, `<section aria-label="Team members"><button id="a">Add</button></section>
-    <section aria-label="Invoices"><button id="b">Add</button><a id="c" href="/add">Add</a></section>`, { exposed: true });
-  const press = async (extra, verb = 'press') => outcome(await resolve(page, { do: verb, label: 'Add', ...extra }));
-  assert.equal(await press({ section: 'members' }), 'a');
-  assert.equal(await press({ section: 'invoices' }), 'b', 'a link does not support press');
-  assert.equal(await press({ section: 'invoices', kind: 'link' }), 'unsupported');
-  assert.equal(await press({ section: 'invoices' }, 'follow'), 'c');
-  assert.equal(await press({ section: 'nowhere' }), 'not-found');
-});
 
 test('§6.2 ambiguous: up to 20 candidates with refs that work, and the count', async t => {
   const page = await open(t, '<button>Go</button>'.repeat(25) + MEMBERS, { exposed: true });

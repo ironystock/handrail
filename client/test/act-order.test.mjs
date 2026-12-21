@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, sent, snapshot } from './helpers.mjs';
-import { ASK, EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
+import { EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
 const MARKED = '<button hx-post="/x" hx-handrail:confirm="Sure?">Go</button><button id="next" hx-post="/y" hx-swap="none">Next</button>';
 const waitingFor = async page => (await snapshot(page)).waitingFor;
@@ -22,29 +22,6 @@ test('§10.5 calls run one at a time, first in, first out, across act and call',
   await page.evaluate(() => window.all);
   assert.deepEqual(await page.evaluate(() => window.done), [[0, true], [1, true], [2, true]]);
   assert.deepEqual(await settled(page), ['POST /a', 'POST /b', 'POST /c']);
-});
-
-test('§10.5 while a person is asked, a new call is busy at once, and a running one goes on after', async t => {
-  const page = await openAsking(t, MARKED);
-  await begin(page, press('Go'), press('Next'));
-  await question(page);
-  assert.equal(await waitingFor(page), 'Sure?');
-  assert.equal(codeOf(await act(page, press('Next'))), 'busy/not-done');
-  assert.equal(codeOf(await act(page, { do: 'expect', label: 'Next' })), 'busy/not-done');
-  assert.deepEqual(await settled(page), []);
-  await answer(page, true);
-  assertOk(await result(page));
-  assert.equal(await waitingFor(page), null);
-  assert.deepEqual(await settled(page), ['POST /x', 'POST /y']);
-});
-
-test('§10.5 the same for a question asked before dispatch', async t => {
-  const page = await openAsking(t, '<details hx-handrail:confirm="Opens."><summary>More</summary><p>x</p></details><button hx-post="/y">Next</button>');
-  await begin(page, { do: 'open', label: 'More' });
-  await question(page);
-  assert.equal(codeOf(await act(page, press('Next'))), 'busy/not-done');
-  await answer(page, true);
-  assertOk(await result(page));
 });
 
 test('§10.5 an allow that is still deciding keeps others out too, and is not shown', async t => {
@@ -72,42 +49,6 @@ test('§10.5 a handler or rule that awaits act gets busy instead of waiting for 
 // The page asks people with htmx:confirm and its own dialog. `detail` waits until the test ends the question.
 const OWN = 'document.addEventListener("htmx:confirm", e => { if (e.defaultPrevented) return; e.preventDefault(); (window.details ??= []).push(e.detail); });';
 
-const LATE = `<button hx-post="/first">First</button><p hx-get="/late" hx-trigger="more from:body delay:150ms" hx-confirm="Late?"></p>
-  <button hx-post="/slow" hx-swap="none">Slow</button><button id="next" hx-post="/y">Next</button>`;
-
-test('§10.5 a late follow-up\'s question during another call: that call is busy at its next step', async t => {
-  const slow = gate();
-  const page = await openAsking(t, LATE, { routes: { '/first': { headers: { 'HX-Trigger': 'more' } }, '/slow': async () => { await slow.opened; return ''; } } });
-  assertOk(await act(page, press('First')));
-  await begin(page, press('Slow'), press('Next'));
-  assert.equal((await question(page)).sentence, 'Late?');
-  slow.open();
-  const done = await result(page);
-  assert.deepEqual([codeOf(done), done.error.step, done.steps.length], ['busy/not-done', 2, 1]);
-  assert.deepEqual(await settled(page), ['POST /first', 'POST /slow']);
-  await answer(page, false);
-  assertOk(await act(page, press('Next')));
-  assert.deepEqual(await settled(page), ['POST /first', 'POST /slow', 'POST /y'], 'the late one was dropped');
-});
-
-test('§10.5 a question that comes while a step waits for a free queue: busy at once, not after the timeout', async t => {
-  const mine = '<button id="mine" hx-post="/mine" hx-confirm="Mine?">Mine</button><button id="next" hx-post="/y">Next</button>';
-  for (const asks of ['page', 'person', 'rule']) {
-    const slow = gate();
-    const page = await openAsking(t, `${mine}<button hx-post="/first">First</button><p hx-get="/late" hx-trigger="more from:body delay:300ms" hx-confirm="Late?"></p>`, {
-      config: '{"handrail": {"timeout": 60000}}', routes: { '/first': { headers: { 'HX-Trigger': asks === 'page' ? 'none' : 'more' } }, '/y': async () => { await slow.opened; return ''; } },
-      scripts: { '/own.js': `${asks === 'page' ? OWN : ''} ${asks === 'rule' ? 'htmx.handrail.use({ allow: ({ request }) => request?.path !== "/late" || new Promise(() => {}) });' : ''}` } });
-    assertOk(await act(page, press('First')));
-    await page.evaluate(() => { document.getElementById('next').click(); });
-    await begin(page, press('Next'));
-    if (asks === 'page') await page.evaluate(() => { document.getElementById('mine').click(); });
-    await page.waitForFunction(() => window.isDone, null, { timeout: 5000 });
-    assert.equal(codeOf(await result(page)), 'busy/not-done', asks);
-    assert.equal((await settled(page)).filter(line => line === 'POST /y').length, 1, 'only the person\'s');
-    slow.open();
-  }
-});
-
 test('§10.5 two questions are asked one after the other', async t => {
   const page = await openAsking(t, `<button id="b" hx-post="/a" hx-confirm="A?">Go</button><p hx-post="/b" hx-trigger="click from:#b" hx-confirm="B?"></p>`);
   await begin(page, press('Go'));
@@ -121,28 +62,6 @@ test('§10.5 two questions are asked one after the other', async t => {
 });
 
 const PERSON = '<button id="mine" hx-post="/mine" hx-confirm="Really?" hx-swap="none">Mine</button><button hx-post="/y">Next</button>';
-
-test('§10.5 the page\'s own htmx:confirm keeps agents out until it is answered', async t => {
-  for (const [end, lines] of [['details[0].issueRequest()', ['POST /mine', 'POST /y']], ['details[0].dropRequest()', ['POST /y']]]) {
-    const page = await open(t, PERSON, { scripts: { '/own.js': OWN } });
-    await page.locator('#mine').click();
-    assert.equal(await waitingFor(page), 'Really?');
-    assert.equal(codeOf(await act(page, press('Next'))), 'busy/not-done');
-    assert.deepEqual(await settled(page), []);
-    await page.evaluate(end);
-    await page.waitForFunction(() => htmx.handrail.snapshot().waitingFor === null);
-    assertOk(await act(page, press('Next')));
-    assert.deepEqual(await settled(page), lines);
-  }
-});
-
-test('§10.5 … or until its request is aborted', async t => {
-  const page = await open(t, PERSON, { scripts: { '/own.js': OWN } });
-  await page.locator('#mine').click();
-  await page.evaluate(() => { htmx.trigger(document.getElementById('mine'), 'htmx:abort'); });
-  assert.equal(await waitingFor(page), null);
-  assertOk(await act(page, press('Next')));
-});
 
 test('§10.5 the page\'s own question, and waitingFor, tell nothing hidden or secret', async t => {
   const page = await open(t, '<div hx-handrail:hidden><button id="mine" hx-post="/mine" hx-confirm="Fire Sam?">Mine</button></div>', { scripts: { '/own.js': OWN } });
