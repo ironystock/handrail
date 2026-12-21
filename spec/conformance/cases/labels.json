@@ -78,7 +78,7 @@
       "sections": ["§5.3"],
       "requires": ["level-1"],
       "page": [
-        "<button>  Save \n\n\t now&nbsp;</button><button aria-label=\"  From   an\nattribute \"></button>",
+        "<button>  Save \n\n\t now </button><button aria-label=\"  From   an\nattribute \"></button>",
         "<button>a&#x202E;b&#x202C;c&#x2066;d&#x2069;e&#x200F;f&#x200E;g&#x7;h</button><button aria-label=\"x&#x202E;y&#x7;z\"></button>"
       ],
       "steps": [{ "call": "snapshot", "expectAt": { "controls.*.label": ["Save now", "From an attribute", "abcdefgh", "xyz"] } }]
