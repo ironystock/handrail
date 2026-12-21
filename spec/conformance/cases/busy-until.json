@@ -1,0 +1,84 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "20 calls can wait in the queue, and the one after them is busy at once",
+      "sections": ["§10.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/slow\" hx-swap=\"none\">Slow</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "routes": { "/slow": { "gate": "slow" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Slow" }] }], "async": true, "as": "running" },
+        { "look": "server", "until": true, "expect": [{ "path": "/slow" }] },
+        { "actions": [{ "api": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }] }], "repeat": 20 },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "look": "calls", "expect": { "running": "pending" } },
+        { "release": "slow" },
+        { "await": "running", "expect": { "ok": true } },
+        { "look": "server", "until": true, "expect": { "$length": 21 }, "within": 10000 },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Next" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": { "$length": 21 } }
+      ]
+    },
+    {
+      "name": "an allow that is still deciding keeps other calls out, about a step and about its request",
+      "sections": ["§10.5", "§10.4"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "gate": "request" }], "gate": "step" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "deciding" },
+        { "look": "recorded", "until": true, "expect": { "rules": { "allow": [{ "do": "press", "request": { "$absent": true } }] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "release": "step" },
+        { "look": "recorded", "until": true, "expect": { "rules": { "allow": [{ "do": "press" }, { "request": { "path": "/x" } }] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "release": "request" },
+        { "await": "deciding", "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the page's own htmx:confirm keeps agents out until the page lets the request go, or drops it",
+      "sections": ["§10.5", "§7.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"mine\" hx-post=\"/mine\" hx-swap=\"none\" hx-confirm=\"Really?\">Mine</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "scripts": { "wiring": [{ "at": "#mine", "on": "htmx:confirm", "do": [{ "cancel": true }] }] },
+      "steps": [
+        { "person": "click", "at": "#mine" },
+        { "call": "snapshot", "expect": { "waitingFor": "Really?" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "actions": [{ "own": "issueRequest" }] },
+        { "look": "server", "until": true, "expect": [{ "path": "/mine", "handrail": null }] },
+        { "call": "snapshot", "expect": { "waitingFor": null } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true } },
+        { "person": "click", "at": "#mine" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "actions": [{ "own": "dropRequest" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/mine", "handrail": null }, { "path": "/y", "handrail": "agent" }, { "path": "/y", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the page's own htmx:confirm keeps agents out until its request is aborted",
+      "sections": ["§10.5", "§7.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"mine\" hx-post=\"/mine\" hx-swap=\"none\" hx-confirm=\"Really?\">Mine</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "scripts": { "wiring": [{ "at": "#mine", "on": "htmx:confirm", "do": [{ "cancel": true }] }] },
+      "steps": [
+        { "person": "click", "at": "#mine" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "trigger": "htmx:abort", "at": "#mine" },
+        { "call": "snapshot", "expect": { "waitingFor": null } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/y", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}

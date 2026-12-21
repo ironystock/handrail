@@ -1,0 +1,131 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "while a person is asked about a held request, a new call is busy at once, and the call that asked goes on after",
+      "sections": ["§10.5", "§7.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Next" }] }], "async": true, "as": "asking" },
+        { "question": 1 },
+        { "call": "snapshot", "expect": { "waitingFor": "Sure?" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "answer": true },
+        { "await": "asking", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x" }] }, { "requests": [{ "path": "/y" }] }] } },
+        { "call": "snapshot", "expect": { "waitingFor": null } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/y", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "while a person is asked before a dispatch, a new call is busy at once, and the call that asked goes on after",
+      "sections": ["§10.5", "§10.3"],
+      "requires": ["level-1"],
+      "page": "<details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "async": true, "as": "asking" },
+        { "question": 1 },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "answer": true },
+        { "await": "asking", "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "when a late request's question opens, the running call is busy at its next step, and so is a call in the queue",
+      "sections": ["§10.5", "§9.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<button hx-post=\"/first\" hx-swap=\"none\">First</button><p hx-get=\"/late\" hx-trigger=\"more from:body delay:300ms\" hx-confirm=\"Late?\"></p>",
+        "<button hx-post=\"/slow\" hx-swap=\"none\">Slow</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>"
+      ],
+      "routes": { "/first": { "headers": { "HX-Trigger": "more" } }, "/slow": { "gate": "slow" } },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "First" }] }], "async": true, "as": "first" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Slow" }, { "do": "press", "label": "Next" }] }], "async": true, "as": "running" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "async": true, "as": "queued" },
+        { "await": "first", "expect": { "ok": true } },
+        { "question": 1, "expect": { "sentence": "Late?" } },
+        { "look": "server", "until": true, "expect": [{ "path": "/first" }, { "path": "/slow" }] },
+        { "release": "slow" },
+        { "await": "running", "expect": { "ok": false, "error": { "code": "busy", "step": 2, "outcome": "not-done" }, "steps": [{ "requests": [{ "path": "/slow" }] }] }, "within": 5000 },
+        { "await": "queued", "expect": { "ok": false, "error": { "code": "busy", "step": 1, "outcome": "not-done" }, "steps": [] }, "within": 5000 },
+        { "answer": false },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/first" }, { "path": "/slow" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "path": "/first" }, { "path": "/slow" }, { "path": "/y" }] }
+      ]
+    },
+    {
+      "name": "a step that waits for a queue is busy as soon as the page asks a question of its own",
+      "sections": ["§10.5"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"next\" hx-post=\"/y\" hx-swap=\"none\">Next</button><button id=\"mine\" hx-post=\"/mine\" hx-swap=\"none\" hx-confirm=\"Mine?\">Mine</button>",
+      "routes": { "/y": { "gate": "never" } },
+      "scripts": { "wiring": [{ "at": "#mine", "on": "htmx:confirm", "do": [{ "cancel": true }] }] },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "person": "click", "at": "#next" },
+        { "look": "server", "until": true, "expect": [{ "path": "/y", "handrail": null }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "async": true, "as": "waiting" },
+        { "look": "recorded", "until": true, "expect": { "rules": { "allow": [{ "do": "press" }] } } },
+        { "look": "calls", "expect": { "waiting": "pending" } },
+        { "person": "click", "at": "#mine" },
+        { "await": "waiting", "expect": { "ok": false, "error": { "code": "busy", "step": 1, "outcome": "not-done" } }, "within": 5000 },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/y", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a step that waits for a queue is busy as soon as a person is asked about a late request",
+      "sections": ["§10.5", "§9.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"next\" hx-post=\"/y\" hx-swap=\"none\">Next</button><button hx-post=\"/first\" hx-swap=\"none\">First</button>",
+        "<p hx-get=\"/late\" hx-trigger=\"more from:body delay:300ms\" hx-confirm=\"Late?\"></p>"
+      ],
+      "routes": { "/first": { "headers": { "HX-Trigger": "more" } }, "/y": { "gate": "never" } },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "person": "click", "at": "#next" },
+        { "look": "server", "until": true, "expect": [{ "path": "/y", "handrail": null }] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "First" }, { "do": "press", "label": "Next" }] }],
+          "expect": { "ok": false, "error": { "code": "busy", "step": 2, "outcome": "not-done" } }, "within": 5000
+        },
+        { "look": "recorded", "expect": { "asked": [{ "sentence": "Late?" }], "withdrawn": 0 } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/y", "handrail": null }, { "path": "/first", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a step that waits for a queue is busy as soon as an allow has to decide about a late request",
+      "sections": ["§10.5", "§10.4"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"next\" hx-post=\"/y\" hx-swap=\"none\">Next</button><button hx-post=\"/first\" hx-swap=\"none\">First</button>",
+        "<p hx-get=\"/late\" hx-trigger=\"more from:body delay:300ms\"></p>"
+      ],
+      "routes": { "/first": { "headers": { "HX-Trigger": "more" } }, "/y": { "gate": "never" } },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "request": { "path": "/late" } }, "gate": "undecided" }] } }] },
+        { "person": "click", "at": "#next" },
+        { "look": "server", "until": true, "expect": [{ "path": "/y", "handrail": null }] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "First" }, { "do": "press", "label": "Next" }] }],
+          "expect": { "ok": false, "error": { "code": "busy", "step": 2, "outcome": "not-done" } }, "within": 5000
+        },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/y", "handrail": null }, { "path": "/first", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}
