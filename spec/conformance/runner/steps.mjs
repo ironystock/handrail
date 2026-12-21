@@ -27,9 +27,10 @@ const KINDS = {
     return page.evaluate(n => window.handrailConformance.record().asked[n - 1], step.question);
   },
   answer: async ({ page, step }) => { await until(page, yes => window.handrailConformance.answer(yes), step.answer); },
-  async release({ page, server, step }) {
-    // The page first: what the server lets go could replace it.
-    await page.evaluate(name => window.handrailConformance?.release(name), step.release);
+  async release({ page, server, step, ruleGates }) {
+    // The page first, because what the server lets go could replace it. But only for a gate of a rule: a page that waits
+    // for the server's answer to a navigation can't be asked anything until that answer goes.
+    if (ruleGates.has(step.release)) await page.evaluate(name => window.handrailConformance.release(name), step.release);
     server.release(step.release);
   },
   unpublish: ({ page }) => page.evaluate(() => window.handrailConformance.unpublish()),

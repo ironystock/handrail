@@ -23,6 +23,9 @@ const REQUIREMENTS = {
   'navigation-source': ({ hasNavigationSource }) => hasNavigationSource
 };
 
+/** How long a page may take to say what went wrong in it, in milliseconds. */
+const LAST_LOOK = 5000;
+
 const attribute = text => text.replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
 const script = (src, setup) =>
   `<script src="${src}"${setup === undefined ? '' : ` data-setup='${attribute(JSON.stringify(setup))}'`}></script>`;
@@ -52,9 +55,30 @@ export function pageOf(one) {
   return `<!DOCTYPE html><html lang="en"><head>${head}</head><body>${expand(one.page ?? '', one.templates)}</body></html>`;
 }
 
+/** The gates that the case's rules wait for, in the page. The others are the server's. */
+export function ruleGatesOf(value, inFunction = false) {
+  if (value === null || typeof value !== 'object') return new Set();
+  const isFunction = inFunction || '$fn' in value;
+  const own = isFunction && typeof value.gate === 'string' ? [value.gate] : [];
+  return new Set([...own, ...Object.values(value).flatMap(part => [...ruleGatesOf(part, isFunction)])]);
+}
+
+/** What went wrong in the page. One that is stuck, such as in a navigation nobody answers, is a problem too. */
+async function problemsIn(page) {
+  let timer;
+  const stuck = new Promise(done => {
+    timer = setTimeout(() => done(['conformance: the page didn\'t answer at the end of the case']), LAST_LOOK);
+  });
+  const said = page.evaluate(() => [...window.cspViolations ?? [], ...window.handrailConformance?.unheard() ?? []]).catch(() => []);
+  const problems = await Promise.race([said, stuck]);
+  clearTimeout(timer);
+  return problems;
+}
+
 export async function createRunner({ chromium, client, htmx, channel = 'msedge', level = 2, slow = true }) {
-  const server = await startServer({ client, htmx });
+  // The browser first: a server left listening by a failed launch would keep the process from ending.
   const browser = await chromium.launch(channel === 'chromium' ? {} : { channel });
+  const server = await startServer({ client, htmx }).catch(async error => { await browser.close(); throw error; });
   const blank = await browser.newPage();
   const hasNavigationSource = await blank.evaluate(() => typeof NavigateEvent === 'function' && 'sourceElement' in NavigateEvent.prototype);
   await blank.close();
@@ -76,14 +100,15 @@ export async function createRunner({ chromium, client, htmx, channel = 'msedge',
       });
     });
     const captured = new Map();
+    const ruleGates = ruleGatesOf(one);
     let failure = null;
     try {
       await page.goto(server.origin + PAGE);
-      for (const [i, step] of one.steps.entries()) await runStep({ page, server, now, step, captured }, i + 1);
+      for (const [i, step] of one.steps.entries()) await runStep({ page, server, now, step, captured, ruleGates }, i + 1);
     } catch (error) {
       failure = error.message;
     }
-    problems.push(...await page.evaluate(() => [...window.cspViolations ?? [], ...window.handrailConformance?.unheard() ?? []]).catch(() => []));
+    problems.push(...await problemsIn(page));
     await page.close();
     server.end();
     const tolerated = one.tolerate ? new RegExp(one.tolerate, 'u') : null;

@@ -60,7 +60,8 @@ listeners added when the body is there. `at` can also be `"document"` or `"windo
 when the action runs. `on` is one of:
 
 - the browser's `animationend`, `animationstart`, `beforeinput`, `beforetoggle`, `blur`, `cancel`, `change`, `click`, `close`,
-  `copy`, `cut`, `dblclick`, `dragover`, `dragstart`, `drop`, `focus`, `focusin`, `focusout`, `formdata`, `hashchange`, `input`,
+  `copy`, `cut`, `dblclick`, `dragover`, `dragstart`, `drop`, `focus`, `focusin`, `focusout`, `formdata`,
+  `fullscreenchange`, `hashchange`, `input`,
   `invalid`, `keydown`, `keyup`, `mousedown`, `mousemove`, `mouseover`, `mouseup`, `paste`, `pointerdown`, `pointermove`,
   `pointerup`, `popstate`, `reset`, `scroll`, `scrollend`, `submit`, `toggle`, `transitionend` and `wheel`;
 - `page:event`, the one name for an event of the page's own, sent by an `HX-Trigger` header or a `trigger`;

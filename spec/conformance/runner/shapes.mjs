@@ -84,7 +84,7 @@ export const NEEDS_EVENT = ['cancel', 'stop', 'edit'];
 
 /** What a listener of `wiring` can listen for. */
 export const EVENTS = ['animationend', 'animationstart', 'beforeinput', 'beforetoggle', 'blur', 'cancel', 'change', 'click', 'close', 'copy',
-  'cut', 'dblclick', 'dragover', 'dragstart', 'drop', 'focus', 'focusin', 'focusout', 'formdata', 'hashchange', 'input', 'invalid', 'keydown',
+  'cut', 'dblclick', 'dragover', 'dragstart', 'drop', 'focus', 'focusin', 'focusout', 'formdata', 'fullscreenchange', 'hashchange', 'input', 'invalid', 'keydown',
   'keyup', 'mousedown', 'mousemove', 'mouseover', 'mouseup', 'paste', 'pointerdown', 'pointermove', 'pointerup', 'popstate', 'reset', 'scroll',
   'scrollend', 'submit', 'toggle', 'transitionend', 'wheel', 'page:event',
   ...['abort', 'after:process', 'after:request', 'after:settle', 'after:swap', 'before:request', 'before:response', 'before:swap',
