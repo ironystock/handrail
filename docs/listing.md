@@ -2,7 +2,7 @@
 
 **Listed.** handrail is project No. 002, added 2026-12-18 from `v0.1.1`: https://vibehyper.media/handrail/. The register uses the
 tagline and the seven facts below; its `lang` is `JS + Go`, not the value proposed here. The rest of this page is as
-written before the listing.
+written before the listing. At `v0.1.2` the values still hold, except that fact 4 becomes "Experimental 0.1.2".
 
 **2026-12-16.** These values are drawn from the tag `v0.1.1` (on `368ff3b`). Whatever tag is listed, re-check every
 value and every source below against that tag first. This repo never edits vibehyper: a vibehyper session, held with

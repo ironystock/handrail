@@ -18,7 +18,8 @@ maintainer's request, with these docs as its first commit. Everything pushed to 
 working draft to build from. The skeleton, the MIT [`LICENSE`](LICENSE) and the bridge (snapshot, query, act, approvals)
 are built and merged to `main` (PR #1, 2026-12-14), and so are WebMCP publishing (PR #2) and named tools (PR #3,
 2026-12-15). Version 0.1.0, the first release, is tagged `v0.1.0` (2026-12-15), and 0.1.1, which adds the demo's recording
-(PR #10), is tagged `v0.1.1` (2026-12-16); nothing is on npm.
+(PR #10), is tagged `v0.1.1` (2026-12-16), and 0.1.2, which adds the first conformance fixtures (PR #14), is tagged
+`v0.1.2` (2026-12-21); nothing is on npm.
 Names in §4 are the original proposals, kept as history; ADR 0002 and the spec win where they differ.
 
 ---

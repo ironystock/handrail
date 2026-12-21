@@ -4,7 +4,7 @@ handrail is an agent-first extension for htmx 4: the hypermedia take on Vercel's
 project No. 002 on [vibehyper.media](https://vibehyper.media/handrail/), after hyperplot, with docs at
 [handrail.vibehyper.media](https://handrail.vibehyper.media/).
 
-**Status (2026-12-15): building.** The concept, main names, repo shape and licence are decided
+**Status (2026-12-21): building.** The concept, main names, repo shape and licence are decided
 ([`docs/adr/`](docs/adr/0001-concept.md)). The maintainer approved [`spec/spec.md`](spec/spec.md) as a **working
 draft** to build from, and the repo layout in [`HANDOFF.md` §5](HANDOFF.md#5-work-plan). Its riskiest assumptions were
 tested in a browser ([`htmx-live-tests.md`](research/notes/htmx-live-tests.md)). Work happens on a branch. The first
@@ -12,8 +12,9 @@ milestone, a working bridge (snapshot, query, act, approvals) with the example s
 so are WebMCP publishing (spec §13, PR #2) and named tools (spec §14, PR #3), tested against a stand-in, flagged
 builds and the W3C WebMCP polyfill only. Version 0.1.0, the first release, is tagged `v0.1.0` (2026-12-15). Version
 0.1.1 (`v0.1.1`, 2026-12-16) adds `-base` to the example and, in `examples/issues/recording/`, a recorded real run of
-the demo under `/demo/handrail` with a reference player, both checked in CI (PR #10). The first conformance fixtures are in
-[`spec/conformance/`](spec/conformance/README.md) (PR #14, not in a release yet). Nothing is on npm. The client's README lists
+the demo under `/demo/handrail` with a reference player, both checked in CI (PR #10). Version
+0.1.2 (`v0.1.2`, 2026-12-21) adds the first conformance fixtures, in [`spec/conformance/`](spec/conformance/README.md)
+(PR #14). Nothing is on npm. The client's README lists
 [where it differs from the spec](client/README.md#departures-from-the-spec).
 
 ## Start here

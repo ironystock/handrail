@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
 ### Added
 
 - `spec/conformance/`, the first conformance fixtures (spec §20): cases in the format `handrail-conformance/1` for
@@ -114,6 +116,7 @@ Fixes from a fourth review of WebMCP publishing and named tools, made before thi
 - Documented: a page script that changes a tool without htmx leaves its registration stale until the next htmx response,
   and a form that polls itself can send an agent's value before a delayed question opens.
 
-[Unreleased]: https://github.com/ironystock/handrail/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ironystock/handrail/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ironystock/handrail/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ironystock/handrail/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ironystock/handrail/releases/tag/v0.1.0

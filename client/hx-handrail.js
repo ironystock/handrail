@@ -1,4 +1,4 @@
-/*! hx-handrail 0.1.1 | MIT */
+/*! hx-handrail 0.1.2 | MIT */
 // Built from client/src by client/build.mjs. Edit the sources, not this file.
 (() => {
   'use strict';
@@ -6,7 +6,7 @@
 // 10-state: what every fragment shares. Nothing here touches the page.
 
 const SPEC = 1;
-const VERSION = '0.1.1'; // written by build.mjs from package.json
+const VERSION = '0.1.2'; // written by build.mjs from package.json
 
 /** htmx's internal API, handed over when htmx accepts the registration (99-register.js). */
 let api = null;

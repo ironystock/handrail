@@ -1,6 +1,6 @@
 # Using handrail on an htmx page
 
-This guide is for version 0.1.1, which isn't on npm. It covers the client (`snapshot`, `query`, `act`, marks,
+This guide is for version 0.1.2, which isn't on npm. It covers the client (`snapshot`, `query`, `act`, marks,
 confirm, `allow`), publishing to WebMCP, named tools, the Go helpers in `hx/`, and the example in `examples/issues`
 with its scripted demo at `/demo`. Publishing and named tools were tested against a stand-in, in builds with a WebMCP
 flag, and over the W3C WebMCP polyfill only, which is not browser support. The client's
