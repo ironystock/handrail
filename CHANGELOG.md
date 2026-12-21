@@ -17,9 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   reports a case it can't meet as skipped. Each MUST case was also run against a copy of the client with that rule
   broken, and failed.
 - `npm test` in `client/` runs every case, one test each, from `client/test/conformance-*.test.mjs`.
+- `client/package.json` names the htmx it needs as an optional peer dependency, `htmx.org` `>=4.0.2 <5`, the range spec
+  §4.2 gives. The package is still private and not on npm.
+- The README has the vibehyper badge.
 
 ### Changed
 
+- The README says handrail is listed on [vibehyper.media](https://vibehyper.media/handrail/) as project No. 002.
 - Spec §20 describes the fixtures that exist, and says that a bound on work, such as how many refs a client keeps, is
   a client test, not a fixture.
 - The client's publishing tests load the stand-in `document.modelContext` from `spec/conformance/scripts/`, so there

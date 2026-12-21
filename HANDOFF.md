@@ -66,6 +66,9 @@ says `navigator.modelContext`, which Chrome removed in 152 (RESEARCH.md §2.1).
 soon" entry, with concept-neutral copy and a status panel in place of the demo. The Ex. 01 page, demo and invented
 copy described here and in VIBEHYPER-CONTRACT.md §1.4 are superseded; their line refs are valid only at `3cd83eb`.
 
+**Listed:** handrail is No. 002 on the hub, from tag `v0.1.1`, added 2026-12-18 (https://vibehyper.media/handrail/). Its docs
+site, https://handrail.vibehyper.media/, was live when checked on 2026-12-21.
+
 ---
 
 ## 2. Decided and open
@@ -126,7 +129,7 @@ package `htmx-ext-handrail` (not published) and the in-page API `htmx.handrail`;
 esbuild as a dev dependency.
 
 **Open: for the maintainer**
-- The tag and GitHub release for 0.1.0, and the listing on vibehyper.media (Q10), which they confirm first.
+- Nothing from this list. The 0.1.0 release and the listing (Q10) are both done.
 
 ---
 
