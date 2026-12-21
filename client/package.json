@@ -1,6 +1,6 @@
 {
   "name": "htmx-ext-handrail",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "handrail: lets agents read and drive an htmx 4 page. Not published to npm.",
   "license": "MIT",
