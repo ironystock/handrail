@@ -102,18 +102,6 @@ test('§5.5 nor to one that was seen while the ref\'s own was still in the docum
   assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'gone');
 });
 
-test('§5.5 no ref is forgotten while its control is on the page, however many there are', async t => {
-  const rows = people => people.map(n => `<tr><th scope="row">P${n}</th>${['a', 'b', 'c'].map(to =>
-    `<td><button hx-post="/${to}/${n}">${to}</button></td>`).join('')}</tr>`).join('');
-  const people = Array.from({ length: 2000 }, (_, n) => n);
-  const page = await open(t, `<table><tbody id="t">${rows(people)}</tbody></table>`,
-    { exposed: true, config: '{"handrail": {"limit": 10000}}', routes: { '/rows': rows([9999, ...people]) } });
-  const before = (await controls(page)).map(c => c.ref);
-  await swap(page, '/rows', '#t', 'innerHTML');
-  assert.equal((await resolve(page, { do: 'press', ref: before[0] })).control?.row, 'P0');
-  assert.deepEqual((await controls(page)).slice(3).map(c => c.ref), before);
-});
-
 test('§5.5 refs that nothing on the page matches are forgotten', async t => {
   const page = await open(t, '<button>Keep</button><button id="b"></button>', { exposed: true });
   const { ref } = await control(page, 'Keep');

@@ -7,6 +7,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `spec/conformance/`, the first conformance fixtures (spec §20): cases in the format `handrail-conformance/1` for
+  Levels 1 and 2, one for each rule on §20's MUST list, and more for the same sections. A case is data: a page, the
+  server's answers, steps that use only the public API and a person's input, and what each must give. Page behaviour
+  comes from shared scripts in `spec/conformance/scripts/`, among them a stand-in `document.modelContext`. A runner
+  in `spec/conformance/runner/`, on Node 22 and `playwright-core`, takes the path of any client file and of htmx, and
+  reports a case it can't meet as skipped. Each MUST case was also run against a copy of the client with that rule
+  broken, and failed.
+- `npm test` in `client/` runs every case, one test each, from `client/test/conformance-*.test.mjs`.
+
+### Changed
+
+- Spec §20 describes the fixtures that exist, and says that a bound on work, such as how many refs a client keeps, is
+  a client test, not a fixture.
+- The client's publishing tests load the stand-in `document.modelContext` from `spec/conformance/scripts/`, so there
+  is one copy.
+
+### Removed
+
+- Client tests that a case now covers whole: in `act-causes`, the back/forward cache, `close` and `toggle` on a
+  removed element, the WebMCP call winning, settings that aren't finite, and pressing keeping the focus; the delayed
+  validation in `act-fields`; the server's own result in `act-results`; `limit` in `api`; a `pageshow` that isn't
+  persisted in `act-navigation`; and refs on 2,000 rows in `refs`. The bounds on refs kept and on comparisons stay.
+
 ## [0.1.1] - 2026-12-16
 
 ### Added

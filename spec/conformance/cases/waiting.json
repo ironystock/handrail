@@ -1,0 +1,106 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a return from the back/forward cache drops a late request that waits for a person",
+      "sections": ["§9.6", "§9.1"],
+      "requires": ["level-1"],
+      "page": "<button type=\"button\" id=\"go\">Go</button><p id=\"d\" hx-post=\"/x\" hx-trigger=\"boom\" hx-confirm=\"Sure?\">d</p>",
+      "scripts": {
+        "wiring": [{ "at": "#go", "on": "click", "do": [{ "after": 30 }, { "trigger": "boom", "at": "#d" }] }]
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "question": 1 },
+        { "pageshow": { "persisted": true } },
+        { "answer": true },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "look": "recorded", "expect": { "withdrawn": 1 } }
+      ]
+    },
+    {
+      "name": "a pageshow that isn't persisted drops nothing",
+      "sections": ["§9.6"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
+        { "question": 1 },
+        { "pageshow": { "persisted": false } },
+        { "answer": true },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "approvedBy": "person" }] }] } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "validation that fails after a delay makes the step invalid",
+      "sections": ["§9.4"],
+      "requires": ["level-1"],
+      "page": "<form><input name=\"e\" aria-label=\"E\" required><button type=\"button\" hx-post=\"/x\" hx-validate=\"true\" hx-trigger=\"click delay:60ms\">Go</button></form>",
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "code": "invalid", "fields": [{ "label": "E" }] } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "the owner is the element noted when the request was configured, even after the swap removed it",
+      "sections": ["§9.1", "§9.4"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 300 } },
+      "tolerate": ".",
+      "page": "<div id=\"box\"><button hx-post=\"/x\" hx-target=\"#box\">Go</button></div>",
+      "routes": { "/x": { "headers": { "HX-Trigger": "{a:{{" }, "body": "<p>Done</p>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "code": "timeout", "outcome": "done" }, "steps": [{ "requests": [{ "path": "/x", "status": 200 }] }] }
+        },
+        { "ajax": { "method": "POST", "path": "/later", "swap": "none" } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/later", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "close and toggle are the step's when the element has been removed by then",
+      "sections": ["§9.1"],
+      "requires": ["level-1"],
+      "page": "<button type=\"button\" id=\"go\">Go</button><dialog id=\"d\" open>x</dialog><details id=\"e\">y</details>",
+      "scripts": {
+        "wiring": [
+          { "at": "#d", "on": "close", "do": [{ "ajax": { "method": "POST", "path": "/d", "swap": "none" } }] },
+          { "at": "#e", "on": "toggle", "do": [{ "ajax": { "method": "POST", "path": "/e", "swap": "none" } }] },
+          { "at": "#go", "on": "click", "do": [{ "call": "close", "at": "#d" }, { "remove": "#d" }, { "set": "open", "at": "#e", "value": true }, { "remove": "#e" }] }
+        ]
+      },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": { "$unordered": [{ "method": "POST", "path": "/d" }, { "method": "POST", "path": "/e" }] } }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": { "$unordered": [{ "path": "/d", "handrail": "agent" }, { "path": "/e", "handrail": "agent" }] } }
+      ]
+    },
+    {
+      "name": "pressing doesn't move the focus",
+      "sections": ["§17", "§8.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<input id=\"i\" aria-label=\"Name\"><button>Plain</button><button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "person": "focus", "at": "#i" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Plain" }] }], "expect": { "ok": true } },
+        { "look": "focus", "expect": "#i" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "look": "focus", "expect": "#i" },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/x", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}

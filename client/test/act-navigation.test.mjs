@@ -102,15 +102,6 @@ test('§9.6 pageshow with persisted: a request already sent stays linked, as a l
   assert.equal(await page.evaluate(() => window.heard.find(([name]) => name === 'late')[1].ok), true);
 });
 
-test('§9.6 a pageshow that isn\'t persisted changes nothing', async t => {
-  const page = await openAsking(t, '<button hx-post="/x" hx-confirm="Sure?">Go</button>');
-  await begin(page, press('Go'));
-  await question(page);
-  await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })); });
-  await answer(page, true);
-  assertOk(await result(page));
-});
-
 test('§9.6 the browser\'s own back/forward cache, where it can be turned on', async t => {
   // Playwright turns the cache off, so this needs a browser of its own.
   const wanted = process.env.HANDRAIL_BROWSER || 'msedge';

@@ -87,7 +87,8 @@ in the queue is worked out when it begins, so it meets the page as it is then: a
 
 ## What isn't
 
-The conformance fixtures of spec §20, and a package on npm.
+Most of the conformance fixtures of spec §20: the cases so far cover its MUST list, and none covers Level 3. And a
+package on npm.
 
 ## Limits to know
 
@@ -153,6 +154,11 @@ npm run check   # fails if either file is stale
 npm test
 ```
 
+`npm test` also runs the conformance cases of spec §20 against this client, from
+`test/conformance-*.test.mjs`. To run them alone, or against another client file, see
+[`spec/conformance/README.md`](../spec/conformance/README.md#running-it):
+`node ../spec/conformance/runner/cli.mjs --client hx-handrail.js --htmx node_modules/htmx.org/dist/htmx.js`.
+
 Edit [`src/`](src/README.md), never the two built files, and commit all of them. The tests run in a real browser, because the
 rules depend on rendering. By default that is an installed Microsoft Edge. For the Chromium that Playwright installs:
 
@@ -172,7 +178,9 @@ under `script-src 'self'`, and a test fails if the page breaks that policy, thro
 tests passed against each of the two files, in Edge 158.0.4370.61 and in Playwright's Chromium headless shell
 160.0.8195.19. No other browser has been tried.
 
-The tests of `publish` use a stand-in `document.modelContext` ([`test/webmcp.mjs`](test/webmcp.mjs)).
+The tests of `publish` use a stand-in `document.modelContext`, the one the conformance cases use
+([`spec/conformance/scripts/model-context.js`](../spec/conformance/scripts/model-context.js), loaded by
+[`test/webmcp.mjs`](test/webmcp.mjs)).
 `publish-flagged.test.mjs` also launches the browser with `--enable-blink-features=WebMCP`, and is skipped where that
 gives no `document.modelContext`. On 2026-12-14 both Edge 158 and the Chromium headless shell 160 had one with the flag;
 only the Chromium one had `waitForToolsUntil`. `example-demo.test.mjs` runs the example's demo page, which publishes over the

@@ -94,17 +94,6 @@ test('§4.2 without htmx it warns and does not throw', async t => {
   assert.equal(await page.evaluate(() => typeof window.htmx), 'undefined');
 });
 
-test('§4.4 limit: snapshot lists that many and counts the rest; a bad value counts as the default', async t => {
-  const body = Array.from({ length: 103 }, (_, i) => `<button>B${i}</button>`).join('');
-  for (const [config, count] of [['{"handrail": {"limit": 5}}', 5], ['handrail.limit:7', 7], ['{}', 100],
-    ['{"handrail": {"limit": 0}}', 100], ['{"handrail": {"limit": -3}}', 100], ['{"handrail": {"limit": "x"}}', 100]]) {
-    const page = await open(t, body, { config });
-    const { controls, more } = await snapshot(page);
-    assert.deepEqual([controls.length, more], [count, 103 - count], config);
-    assert.deepEqual(controls.slice(0, 3).map(c => c.label), ['B0', 'B1', 'B2']);
-  }
-});
-
 test('§4.5 only members that are built exist, and the API object is frozen', async t => {
   const page = await open(t, '');
   assert.deepEqual(await page.evaluate(() => Object.keys(htmx.handrail).sort()),

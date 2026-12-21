@@ -1,0 +1,67 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "on a page of 2,000 rows with three controls each, no ref is forgotten while its control is there",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "limit": 10000 } },
+      "templates": {
+        "row": "<tr><th scope=\"row\">P{n}</th><td><button hx-post=\"/a/{n}\">a</button></td><td><button hx-post=\"/b/{n}\">b</button></td><td><button hx-post=\"/c/{n}\">c</button></td></tr>"
+      },
+      "page": ["<table><tbody id=\"t\">", { "repeat": 2000, "each": "row" }, "</tbody></table>"],
+      "routes": { "/rows": { "body": [{ "repeat": 1, "from": 9999, "each": "row" }, { "repeat": 2000, "each": "row" }] } },
+      "steps": [
+        {
+          "call": "snapshot",
+          "expectAt": { "controls": { "$length": 6000 }, "controls.0": { "ref": { "$ref": "first" }, "label": "a", "row": "P0" } },
+          "capture": { "before": "controls.*.ref" }
+        },
+        { "ajax": { "method": "GET", "path": "/rows", "target": "#t", "swap": "innerHTML" } },
+        {
+          "call": "snapshot",
+          "expectAt": { "controls": { "$length": 6003 }, "controls.0.row": "P9999", "controls.3:.*.ref": { "$captured": "before" } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "first" } }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "ref": { "$ref": "first" }, "label": "a", "row": "P0" }, "requests": [{ "method": "POST", "path": "/a/0" }] }] }
+        }
+      ]
+    },
+    {
+      "name": "a ref outlives a neighbour whose label changes 10,000 times",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/keep\" hx-swap=\"none\">Keep</button><button id=\"b\">Seen</button>",
+      "steps": [
+        { "call": "snapshot", "expectAt": { "controls.0": { "label": "Keep", "ref": { "$ref": "keep" } } } },
+        { "actions": [{ "set": "textContent", "at": "#b", "value": "Seen {n}" }, { "api": "snapshot" }], "repeat": 10000, "within": 60000 },
+        { "call": "snapshot", "expectAt": { "controls": [{ "label": "Keep", "ref": { "$ref": "keep" } }, { "label": "Seen 9999" }] } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "keep" } }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/keep" }] }] }
+        }
+      ]
+    },
+    {
+      "name": "on a page of 1,000 cards, each control's section is its own card's heading",
+      "sections": ["§5.4"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "limit": 1000 } },
+      "page": [{ "repeat": 1000, "template": "<div><h3>Card {n}</h3><button>Open {n}</button></div>" }],
+      "steps": [
+        { "call": "query", "args": [{ "section": "Card 998" }], "expectAt": { "controls.*.label": ["Open 998"] } },
+        {
+          "call": "snapshot",
+          "expectAt": {
+            "controls": { "$length": 1000 },
+            "controls.0": { "label": "Open 0", "section": "Card 0" },
+            "controls.1": { "label": "Open 1", "section": "Card 1" },
+            "controls.500": { "label": "Open 500", "section": "Card 500" },
+            "controls.999": { "label": "Open 999", "section": "Card 999" }
+          }
+        }
+      ]
+    }
+  ]
+}
