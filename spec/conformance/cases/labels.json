@@ -1,0 +1,177 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "each source of a label wins over the next, and one that is empty is passed over",
+      "sections": ["§5.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<p id=\"l1\">By</p><p id=\"l2\">reference</p><button aria-labelledby=\"l1 l2\" aria-label=\"no\">no</button>",
+        "<label for=\"f1\">no</label><button id=\"f1\" aria-labelledby=\"missing\" aria-label=\"By aria-label\" title=\"no\">no</button>",
+        "<label for=\"f2\">By label</label><button id=\"f2\" aria-label=\" \" title=\"no\">no</button>",
+        "<label>Wrapping <input title=\"no\" placeholder=\"no\"></label><label for=\"f3\">Two</label><label for=\"f3\">labels</label><input id=\"f3\">",
+        "<fieldset aria-label=\"Before legend\"><legend>no</legend><input type=\"radio\" name=\"a\" aria-label=\"no\"></fieldset>",
+        "<fieldset title=\"no\"><legend>By legend</legend><input type=\"radio\" name=\"b\" aria-label=\"no\"></fieldset>",
+        "<label for=\"f4\">Before alt</label><input id=\"f4\" type=\"image\" alt=\"no\"><input type=\"image\" alt=\"By alt\" title=\"no\">",
+        "<button title=\"no\">Own text</button><input type=\"button\" value=\"Own value\" title=\"no\"><button title=\"By title\"></button>",
+        "<input title=\"Field title\" placeholder=\"no\"><input placeholder=\"By placeholder\"><button></button>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expectAt": { "controls.*.label": [
+            "By reference", "By aria-label", "By label", "Wrapping", "Two labels", "Before legend", "By legend", "Before alt", "By alt",
+            "Own text", "Own value", "By title", "Field title", "By placeholder", null
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a submit or reset input without a value is called Submit or Reset, and no other input is",
+      "sections": ["§5.3"],
+      "requires": ["level-1"],
+      "page": "<input type=\"submit\" title=\"no\"><input type=\"reset\" title=\"no\"><input type=\"button\" title=\"Plain\"><input type=\"submit\" value=\"Send\">",
+      "steps": [{ "call": "snapshot", "expectAt": { "controls.*.label": ["Submit", "Reset", "Plain", "Send"] } }]
+    },
+    {
+      "name": "a form or dialog isn't named by the text in it, and a details is named by its summary",
+      "sections": ["§5.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form><p>Long text</p><button>Go</button></form><form title=\"Titled\"><p>Long text</p></form><dialog open><p>Dialog text</p></dialog>",
+        "<details open><summary>More</summary><p>Body</p></details>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "kind": "form", "label": null }, { "kind": "button", "label": "Go" }, { "kind": "form", "label": "Titled" },
+            { "kind": "dialog", "label": null }, { "kind": "details", "label": "More" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "hidden, secret and aria-hidden text is left out of every label, row and section",
+      "sections": ["§5.3", "§5.4"],
+      "requires": ["level-1"],
+      "templates": { "out": "<b hx-handrail:hidden>HIDDEN</b><b hx-handrail:secret>SECRET</b><b aria-hidden=\"true\">ARIA</b>" },
+      "page": [
+        "<main><h2>Keys ", { "repeat": 1, "each": "out" }, "</h2><button>Save ", { "repeat": 1, "each": "out" }, "</button></main>",
+        "<p id=\"x\" hx-handrail:hidden>HIDDEN</p><button aria-labelledby=\"x\">Own text</button>",
+        "<fieldset><legend>Access ", { "repeat": 1, "each": "out" }, "</legend><button>a</button></fieldset>",
+        "<table><tr><th scope=\"row\">Sam ", { "repeat": 1, "each": "out" }, "</th><td><button>b</button></td></tr>",
+        "<tr><td hx-handrail:hidden>HIDDEN</td><td hx-handrail:secret>SECRET</td><td aria-hidden=\"true\">ARIA</td><td>Alex</td><td><button>c</button></td></tr></table>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "Save", "section": "Keys" }, { "label": "Own text" }, { "label": "a", "section": "Access" },
+            { "label": "b", "row": "Sam" }, { "label": "c", "row": "Alex" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "whitespace is collapsed, and control and direction characters are removed",
+      "sections": ["§5.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<button>  Save \n\n\t now&nbsp;</button><button aria-label=\"  From   an\nattribute \"></button>",
+        "<button>a&#x202E;b&#x202C;c&#x2066;d&#x2069;e&#x200F;f&#x200E;g&#x7;h</button><button aria-label=\"x&#x202E;y&#x7;z\"></button>"
+      ],
+      "steps": [{ "call": "snapshot", "expectAt": { "controls.*.label": ["Save now", "From an attribute", "abcdefgh", "xyz"] } }]
+    },
+    {
+      "name": "a label is cut at 120 characters and a row's name at 80",
+      "sections": ["§5.3", "§5.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<button>", { "repeat": 120, "template": "x" }, "</button><button>", { "repeat": 121, "template": "y" }, "</button>",
+        "<table><tr><th scope=\"row\">", { "repeat": 81, "template": "z" }, "</th><td><button>c</button></td></tr></table>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [{ "label": { "$match": "^x{120}$" } }, { "label": { "$match": "^y{120}$" } }, { "label": "c", "row": { "$match": "^z{80}$" } }] }
+        }
+      ]
+    },
+    {
+      "name": "a row is called what its th scope=\"row\" says, else its first cell without a control, where a link is allowed",
+      "sections": ["§5.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr><td>7</td><th scope=\"row\">Sam Example</th><td><button>a</button></td></tr>",
+        "<tr><td><input type=\"checkbox\" aria-label=\"b\"></td><td>Move <button>c</button></td><td></td><td>Alex Example</td><td>editor</td></tr>",
+        "<tr><td><button>d</button></td><td><a href=\"/4\">Issue 4</a></td><td>open</td></tr></table>",
+        "<div role=\"row\"><div role=\"cell\"><button>e</button></div><div role=\"cell\">Jo</div><div role=\"cell\">viewer</div></div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "a", "row": "Sam Example" }, { "label": "b", "row": "Alex Example" }, { "label": "c", "row": "Alex Example" },
+            { "label": "d", "row": "Issue 4" }, { "label": "Issue 4", "row": "Issue 4" }, { "label": "e", "row": "Jo" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a row without such a cell is called what it says without its controls, and the nearest row counts",
+      "sections": ["§5.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<ul><li>Milk <button>a</button> 2 litres</li></ul><article><h3>Post</h3><button>b</button></article>",
+        "<table><tr><td>Outer</td><td><ul><li>Inner <button>c</button></li></ul></td><td><button>d</button></td></tr></table><button>e</button>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "a", "row": "Milk 2 litres" }, { "label": "b", "row": "Post" }, { "label": "c", "row": "Inner" },
+            { "label": "d", "row": "Outer" }, { "label": "e", "row": { "$absent": true } }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a section is the nearest labelled section, fieldset, dialog or region, before any heading",
+      "sections": ["§5.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<section aria-labelledby=\"h\"><h2 id=\"h\">Members</h2><button>a</button><fieldset><legend>Access</legend><button>b</button></fieldset>",
+        "<section><h3>Unlabelled</h3><button>c</button></section></section><div role=\"region\" aria-label=\"Side\"><h2>Heading</h2><button>d</button></div>",
+        "<dialog open aria-label=\"Edit\"><h2>Heading</h2><button>e</button></dialog>"
+      ],
+      "steps": [
+        {
+          "call": "query", "args": [{ "kind": "button" }],
+          "expect": { "controls": [
+            { "label": "a", "section": "Members" }, { "label": "b", "section": "Access" }, { "label": "c", "section": "Members" },
+            { "label": "d", "section": "Side" }, { "label": "e", "section": "Edit" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "without a labelled region, the section is the closest heading before the control whose parent contains it",
+      "sections": ["§5.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<button>a</button><main><h1>Settings</h1><button>b</button><h2>Billing</h2><div><div><button>c</button></div></div>",
+        "<div><h3>Card</h3><p>x</p></div><button>d</button><h2>After</h2></main><div><button>e</button></div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "a", "section": { "$absent": true } }, { "label": "b", "section": "Settings" }, { "label": "c", "section": "Billing" },
+            { "label": "d", "section": "Billing" }, { "label": "e", "section": { "$absent": true } }
+          ] }
+        }
+      ]
+    }
+  ]
+}

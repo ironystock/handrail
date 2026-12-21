@@ -1,0 +1,168 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "the example of a control description",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<section aria-labelledby=\"h\"><h2 id=\"h\">Members</h2><table><tr id=\"member-2\"><th scope=\"row\">Sam Example</th><td>",
+        "<button hx-delete=\"/projects/example/members/2\" hx-handrail:confirm=\"Removes Sam Example from the project.\">Remove</button></td></tr></table></section>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [{
+            "ref": { "$ref": true }, "kind": "button", "label": "Remove", "row": "Sam Example", "section": "Members", "do": ["press"],
+            "request": "DELETE /projects/example/members/2", "confirm": "Removes Sam Example from the project.",
+            "name": { "$absent": true }, "type": { "$absent": true }, "value": { "$absent": true }, "options": { "$absent": true },
+            "optionCount": { "$absent": true }, "open": { "$absent": true }, "disabled": { "$absent": true }, "required": { "$absent": true },
+            "readonly": { "$absent": true }, "invalid": { "$absent": true }, "problem": { "$absent": true }, "busy": { "$absent": true }, "secret": { "$absent": true }
+          }] }
+        }
+      ]
+    },
+    {
+      "name": "a field without a label is described with its name, and nothing else is",
+      "sections": ["§5.3", "§5.6"],
+      "requires": ["level-1"],
+      "page": "<input name=\"q\"><input name=\"r\" aria-label=\"R\"><input><button name=\"b\"></button>",
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": null, "name": "q" }, { "label": "R", "name": { "$absent": true } },
+            { "label": null, "name": { "$absent": true } }, { "label": null, "kind": "button", "name": { "$absent": true } }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a text field has its type, and a field its value: text, a list for a multiple select, true or false for a toggle",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<input aria-label=\"text\" value=\"a\"><input type=\"date\" aria-label=\"date\" value=\"2026-12-13\"><textarea aria-label=\"area\">one\ntwo</textarea>",
+        "<input type=\"checkbox\" aria-label=\"on\" checked><input type=\"checkbox\" aria-label=\"off\">",
+        "<select aria-label=\"one\"><option value=\"v1\">First</option><option value=\"v2\" selected>Second</option></select>",
+        "<select aria-label=\"many\" multiple><option selected>a</option><option>b</option><option selected>c</option></select>",
+        "<fieldset><legend>chosen</legend><input type=\"radio\" name=\"r\" value=\"1\"><input type=\"radio\" name=\"r\" value=\"2\" checked></fieldset>",
+        "<fieldset><legend>not chosen</legend><input type=\"radio\" name=\"q\" value=\"1\"></fieldset><button value=\"x\">button</button>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "text", "type": "text", "value": "a" }, { "label": "date", "type": "date", "value": "2026-12-13" },
+            { "label": "area", "type": "textarea", "value": "one\ntwo" },
+            { "label": "on", "type": { "$absent": true }, "value": true }, { "label": "off", "type": { "$absent": true }, "value": false },
+            { "label": "one", "type": { "$absent": true }, "value": "v2" }, { "label": "many", "type": { "$absent": true }, "value": ["a", "c"] },
+            { "label": "chosen", "type": { "$absent": true }, "value": "2" }, { "label": "not chosen", "value": { "$absent": true } },
+            { "label": "button", "type": { "$absent": true }, "value": { "$absent": true } }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a choice lists its options, and marks the disabled ones",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<select aria-label=\"select\"><option value=\"\">Choose</option><option disabled>b</option><optgroup label=\"G\" disabled><option value=\"3\">c</option></optgroup></select>",
+        "<fieldset><legend>radios</legend><label><input type=\"radio\" name=\"r\" value=\"1\">One</label>",
+        "<label><input type=\"radio\" name=\"r\" value=\"2\" disabled>Two</label></fieldset>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "select", "options": [
+              { "label": "Choose", "value": "", "disabled": { "$absent": true } }, { "label": "b", "value": "b", "disabled": true },
+              { "label": "c", "value": "3", "disabled": true }
+            ] },
+            { "label": "radios", "options": [{ "label": "One", "value": "1", "disabled": { "$absent": true } }, { "label": "Two", "value": "2", "disabled": true }] }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "of more than 20 options, 20 are listed and optionCount gives the total",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<select aria-label=\"20\">", { "repeat": 20, "template": "<option>o{n}</option>" }, "</select>",
+        "<select aria-label=\"21\">", { "repeat": 21, "template": "<option>o{n}</option>" }, "</select>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "20", "options": { "$length": 20 }, "optionCount": { "$absent": true } },
+            { "label": "21", "options": { "$length": 20 }, "optionCount": 21 }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "open, required and readonly are given for what is open, required or read-only",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<details open><summary>a</summary></details><details><summary>b</summary></details><dialog open aria-label=\"c\"></dialog>",
+        "<input aria-label=\"d\" required value=\"1\"><input aria-label=\"e\" readonly><input aria-label=\"f\">"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "a", "open": true }, { "label": "b", "open": false }, { "label": "c", "open": true },
+            { "label": "d", "open": { "$absent": true }, "required": true, "readonly": { "$absent": true } },
+            { "label": "e", "required": { "$absent": true }, "readonly": true },
+            { "label": "f", "required": { "$absent": true }, "readonly": { "$absent": true } }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a field is invalid if it fails constraint validation or has aria-invalid=\"true\"",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<input aria-label=\"empty\" required><input aria-label=\"too much\" type=\"number\" max=\"5\" value=\"9\">",
+        "<input aria-label=\"by ARIA\" aria-invalid=\"true\" value=\"ok\"><input aria-label=\"ARIA false\" aria-invalid=\"false\" value=\"ok\">",
+        "<input aria-label=\"filled\" required value=\"ok\" aria-describedby=\"hint\"><p id=\"hint\">A hint</p>",
+        "<input aria-label=\"disabled\" type=\"number\" max=\"5\" value=\"9\" disabled>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "empty", "invalid": true }, { "label": "too much", "invalid": true }, { "label": "by ARIA", "invalid": true },
+            { "label": "ARIA false", "invalid": { "$absent": true }, "problem": { "$absent": true } },
+            { "label": "filled", "invalid": { "$absent": true }, "problem": { "$absent": true } },
+            { "label": "disabled", "invalid": { "$absent": true }, "problem": { "$absent": true } }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "problem is what aria-errormessage points to, else aria-describedby, else what the browser says, cut at 200",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<input aria-label=\"a\" required aria-errormessage=\"m1\" aria-describedby=\"m2\"><p id=\"m1\">From errormessage</p><p id=\"m2\">From describedby</p>",
+        "<input aria-label=\"b\" required aria-errormessage=\"none\" aria-describedby=\"m2\"><input aria-label=\"c\" required>",
+        "<input aria-label=\"d\" aria-invalid=\"true\" aria-errormessage=\"m3\"><p id=\"m3\">", { "repeat": 201, "template": "p" }, "</p>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "a", "problem": "From errormessage" }, { "label": "b", "problem": "From describedby" },
+            { "label": "c", "problem": { "$match": "." } }, { "label": "d", "problem": { "$match": "^p{200}$" } }
+          ] }
+        }
+      ]
+    }
+  ]
+}

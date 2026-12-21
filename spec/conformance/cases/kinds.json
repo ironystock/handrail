@@ -1,0 +1,188 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "every native control has its kind and its verbs, in document order",
+      "sections": ["§5.1", "§7.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<a href=\"/a\">link</a><button>button</button><input type=\"submit\" value=\"submit\"><input type=\"button\" value=\"plain\">",
+        "<input type=\"reset\" value=\"reset\"><input type=\"image\" alt=\"image\">",
+        "<input type=\"text\" aria-label=\"text\"><input type=\"email\" aria-label=\"email\"><input type=\"search\" aria-label=\"search\">",
+        "<input type=\"tel\" aria-label=\"tel\"><input type=\"url\" aria-label=\"url\"><input type=\"password\" aria-label=\"password\">",
+        "<input type=\"date\" aria-label=\"date\"><input type=\"time\" aria-label=\"time\"><input type=\"datetime-local\" aria-label=\"datetime\">",
+        "<input type=\"month\" aria-label=\"month\"><input type=\"week\" aria-label=\"week\"><input type=\"number\" aria-label=\"number\">",
+        "<input type=\"range\" aria-label=\"range\"><input type=\"color\" aria-label=\"color\"><input type=\"nonsense\" aria-label=\"unknown type\">",
+        "<textarea aria-label=\"textarea\"></textarea><input type=\"file\" aria-label=\"file\"><input type=\"checkbox\" aria-label=\"checkbox\">",
+        "<fieldset><legend>radios</legend><input type=\"radio\" name=\"r\" value=\"1\"><input type=\"radio\" name=\"r\" value=\"2\"></fieldset>",
+        "<select aria-label=\"select\"><option>1</option></select><details><summary>details</summary>inside</details>",
+        "<dialog open aria-label=\"dialog\">Hi</dialog><form aria-label=\"form\">x</form>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "more": 0, "controls": [
+            { "label": "link", "kind": "link", "do": ["follow"] },
+            { "label": "button", "kind": "button", "do": ["press"] }, { "label": "submit", "kind": "button", "do": ["press"] },
+            { "label": "plain", "kind": "button", "do": ["press"] }, { "label": "reset", "kind": "button", "do": ["press"] },
+            { "label": "image", "kind": "button", "do": ["press"] },
+            { "label": "text", "kind": "text", "do": ["set"] }, { "label": "email", "kind": "text", "do": ["set"] },
+            { "label": "search", "kind": "text", "do": ["set"] }, { "label": "tel", "kind": "text", "do": ["set"] },
+            { "label": "url", "kind": "text", "do": ["set"] }, { "label": "password", "kind": "text", "do": ["set"] },
+            { "label": "date", "kind": "text", "do": ["set"] }, { "label": "time", "kind": "text", "do": ["set"] },
+            { "label": "datetime", "kind": "text", "do": ["set"] }, { "label": "month", "kind": "text", "do": ["set"] },
+            { "label": "week", "kind": "text", "do": ["set"] }, { "label": "number", "kind": "text", "do": ["set"] },
+            { "label": "range", "kind": "text", "do": ["set"] }, { "label": "color", "kind": "text", "do": ["set"] },
+            { "label": "unknown type", "kind": "text", "do": ["set"] }, { "label": "textarea", "kind": "text", "do": ["set"] },
+            { "label": "file", "kind": "file", "do": [] },
+            { "label": "checkbox", "kind": "toggle", "do": ["set"] },
+            { "label": "radios", "kind": "choice", "do": ["set"] }, { "label": "select", "kind": "choice", "do": ["set"] },
+            { "label": "details", "kind": "details", "do": { "$unordered": ["open", "close"] } },
+            { "label": "dialog", "kind": "dialog", "do": ["close"] },
+            { "label": "form", "kind": "form", "do": ["submit"] }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "any other element is a control by its htmx request attribute or by one of ten roles, and no other",
+      "sections": ["§5.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<div hx-get=\"/x\">action</div><div role=\"button\">button</div><div role=\"link\">link</div><div role=\"tab\">tab</div>",
+        "<div role=\"menuitem\">menuitem</div><div role=\"menuitemcheckbox\">menuitemcheckbox</div>",
+        "<div role=\"menuitemradio\">menuitemradio</div><div role=\"checkbox\">checkbox</div><div role=\"radio\">radio</div>",
+        "<div role=\"switch\">switch</div><div role=\"option\">option</div><a role=\"button\">link without href</a>",
+        "<div role=\"img\" aria-label=\"Chart\"></div><div role=\"treeitem\">treeitem</div><div role=\"textbox\">textbox</div><div>none</div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "action", "kind": "action", "do": ["press"] },
+            { "label": "button", "kind": "role-button", "do": ["press"] }, { "label": "link", "kind": "role-link", "do": ["press"] },
+            { "label": "tab", "kind": "role-tab", "do": ["press"] }, { "label": "menuitem", "kind": "role-menuitem", "do": ["press"] },
+            { "label": "menuitemcheckbox", "kind": "role-menuitemcheckbox", "do": ["press"] },
+            { "label": "menuitemradio", "kind": "role-menuitemradio", "do": ["press"] },
+            { "label": "checkbox", "kind": "role-checkbox", "do": ["press"] }, { "label": "radio", "kind": "role-radio", "do": ["press"] },
+            { "label": "switch", "kind": "role-switch", "do": ["press"] }, { "label": "option", "kind": "role-option", "do": ["press"] },
+            { "label": "link without href", "kind": "role-button", "do": ["press"] }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a hidden input, a link without href, a closed dialog and SVG elements aren't controls",
+      "sections": ["§5.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<input type=\"hidden\" name=\"csrf\" value=\"abc\" aria-label=\"Token\"><a>Nowhere</a><dialog aria-label=\"Closed\">Closed</dialog>",
+        "<svg><a href=\"/s\"><text y=\"10\">SVG link</text></a><g hx-get=\"/x\"><text y=\"30\">SVG with htmx</text></g></svg><button>Real</button>"
+      ],
+      "steps": [
+        { "call": "snapshot", "expect": { "controls": [{ "kind": "button", "label": "Real" }] } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Token", "value": "x" }] }],
+          "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } }
+        }
+      ]
+    },
+    {
+      "name": "controls in shadow roots and iframes aren't listed",
+      "sections": ["§2"],
+      "requires": ["level-1"],
+      "page": [
+        "<div><template shadowrootmode=\"open\"><button>Shadowed</button></template></div>",
+        "<iframe srcdoc=\"&lt;button&gt;Framed&lt;/button&gt;\"></iframe><button>Here</button>"
+      ],
+      "steps": [{ "call": "snapshot", "expect": { "controls": [{ "label": "Here" }] } }]
+    },
+    {
+      "name": "an htmx element is a control if its trigger includes click, and not if it requests only on other events",
+      "sections": ["§5.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<div hx-get=\"/x\">no trigger</div><div hx-get=\"/x\" hx-trigger=\"click\">click</div>",
+        "<div hx-get=\"/x\" hx-trigger=\"load delay:900s, click delay:1s\">load and click</div>",
+        "<div hx-post=\"/x\" hx-trigger=\"every 900s, click\">poll and click</div><span data-hx-delete=\"/x\">data prefix</span>",
+        "<div hx-get=\"/x\" hx-trigger=\"load delay:900s\">load</div><div hx-get=\"/x\" hx-trigger=\"revealed delay:900s\">revealed</div>",
+        "<div hx-get=\"/x\" hx-trigger=\"intersect delay:900s\">intersect</div><div hx-get=\"/x\" hx-trigger=\"every 900s\">every</div>",
+        "<div hx-get=\"/x\" hx-trigger=\"mouseenter\">hover</div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "kind": "action", "label": "no trigger" }, { "kind": "action", "label": "click" }, { "kind": "action", "label": "load and click" },
+            { "kind": "action", "label": "poll and click" }, { "kind": "action", "label": "data prefix" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "an element under hx-ignore, which htmx hasn't initialized, is a plain element",
+      "sections": ["§5.1", "§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<button hx-delete=\"/x\">Live</button><div hx-ignore><button type=\"button\" hx-delete=\"/x\">Ignored button</button>",
+        "<div hx-get=\"/x\">Ignored div</div><div role=\"button\" hx-get=\"/x\">Ignored role</div>",
+        "<form aria-label=\"Ignored form\" hx-post=\"/x\" action=\"/native\"></form></div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "kind": "button", "label": "Live", "request": "DELETE /x" },
+            { "kind": "button", "label": "Ignored button", "request": { "$absent": true } },
+            { "kind": "role-button", "label": "Ignored role", "request": { "$absent": true } },
+            { "kind": "form", "label": "Ignored form", "request": "GET /native" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "radio buttons are one choice by name and form owner",
+      "sections": ["§5.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<form id=\"one\"><fieldset><legend>One</legend><label><input type=\"radio\" name=\"plan\" value=\"a\">Free</label>",
+        "<label><input type=\"radio\" name=\"plan\" value=\"b\">Paid</label><label><input type=\"radio\" name=\"other\" value=\"c\">Other</label></fieldset></form>",
+        "<form><fieldset><legend>Two</legend><label><input type=\"radio\" name=\"plan\" value=\"d\">Small</label>",
+        "<label><input type=\"radio\" name=\"plan\" value=\"e\" form=\"one\">Elsewhere</label></fieldset></form>",
+        "<fieldset><legend>No form</legend><label><input type=\"radio\" name=\"plan\" value=\"f\">Loose</label></fieldset>"
+      ],
+      "steps": [
+        {
+          "call": "query", "args": [{ "kind": "choice" }],
+          "expect": { "controls": { "$unordered": [
+            { "options": [{ "label": "Free", "value": "a" }, { "label": "Paid", "value": "b" }, { "label": "Elsewhere", "value": "e" }] },
+            { "options": [{ "label": "Other", "value": "c" }] },
+            { "options": [{ "label": "Small", "value": "d" }] },
+            { "options": [{ "label": "Loose", "value": "f" }] }
+          ] } }
+        }
+      ]
+    },
+    {
+      "name": "a radio group has the label of the nearest box around all its buttons, and none without one",
+      "sections": ["§5.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<fieldset><legend>Outer</legend><fieldset><legend>Inner</legend><label><input type=\"radio\" name=\"a\" value=\"1\">One</label></fieldset>",
+        "<label><input type=\"radio\" name=\"a\" value=\"2\">Two</label></fieldset>",
+        "<fieldset><legend>Further</legend><div role=\"radiogroup\" aria-label=\"Nearest\"><label><input type=\"radio\" name=\"b\" value=\"3\">Three</label></div></fieldset>",
+        "<label><input type=\"radio\" name=\"c\" value=\"4\">Four</label>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "Outer", "options": [{ "label": "One", "value": "1" }, { "label": "Two", "value": "2" }] },
+            { "label": "Nearest", "options": [{ "label": "Three", "value": "3" }] },
+            { "label": null, "options": [{ "label": "Four", "value": "4" }] }
+          ] }
+        }
+      ]
+    }
+  ]
+}
