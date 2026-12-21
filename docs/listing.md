@@ -1,5 +1,9 @@
 # Listing handrail on vibehyper.media
 
+**Listed.** handrail is project No. 002, added 2026-12-18 from `v0.1.1`: https://vibehyper.media/handrail/. The register uses the
+tagline and the seven facts below; its `lang` is `JS + Go`, not the value proposed here. The rest of this page is as
+written before the listing.
+
 **2026-12-16.** These values are drawn from the tag `v0.1.1` (on `368ff3b`). Whatever tag is listed, re-check every
 value and every source below against that tag first. This repo never edits vibehyper: a vibehyper session, held with
 the maintainer, enters them. The rules for each field are in [`VIBEHYPER-CONTRACT.md`](../VIBEHYPER-CONTRACT.md) §1.1
@@ -118,5 +122,5 @@ facts today: a poster comes from the demo on the hub, and no mark or skin notes 
 
 ## After listing
 
-The hub's generator prints a README badge snippet. Pasting it into [`README.md`](../README.md) is this repo's last
-Level 1 step (contract §1.2).
+The badge in [`README.md`](../README.md) was this repo's last Level 1 step (contract §1.2). It sits above the title
+because vibehyper's docs generator accepts an image only before the first heading.

@@ -2,6 +2,8 @@
 
 This maps every requirement in [`VIBEHYPER-CONTRACT.md`](VIBEHYPER-CONTRACT.md) to a file here or to a task for a later
 vibehyper session. `C §n` means a section of that contract. Written 2026-12-13.
+**Done since:** listed as No. 002 (2026-12-18) and the docs site is up (https://handrail.vibehyper.media/); the tables below keep the
+states from before that, except the badge row. §6 is current.
 
 **What was checked.** The states of files in this repo were last checked on 2026-12-15, for the `v0.1.0` tag (branch
 `release/v0.1.0`, from `main` at `f233db7`), §3's answers and §4.1 row 1 on 2026-12-16 (`build/recording`), and §1's
@@ -33,7 +35,7 @@ maintainer's decision. The contract itself doesn't require a tag, a release, npm
 | `lang` (16 or fewer), `language` | 1.1 | Repo | [`docs/listing.md`](docs/listing.md): `JavaScript, Go` and `JavaScript and Go` [inf]; VH checks how the two fields differ | proposed; the maintainer confirms |
 | Facts: short, true, checkable in the repo | 1.2 | Repo | [`docs/listing.md`](docs/listing.md): seven, from `README.md` at `v0.1.1`, each with its source. Nothing unbuilt, and no browser support beyond RESEARCH.md §2.5 | proposed; the maintainer confirms |
 | First tagged release (the maintainer's gate) | 1.2 | Repo, once the maintainer agrees | `CHANGELOG.md`, an annotated tag and a GitHub release | done at `v0.1.0`: an annotated tag and a GitHub release, made once the maintainer agreed |
-| Badge snippet in the README | 1.2 | Repo | `README.md`; the snippet is printed by the hub generator | blocked: needs the listing |
+| Badge snippet in the README | 1.2 | Repo | `README.md`, above the title: the tenant's generator refuses an image after the first heading | exists |
 | Mark: safe square SVG, 16,384 bytes or fewer | 1.3 | Repo hosts the art, VH copies it | optional; not in the approved layout. With a plate, a mark also needs `favicon-32.png` and `apple-touch-180.png` | planned |
 
 ### 1.2 What a vibehyper session does
@@ -188,12 +190,12 @@ handrail's example is in Go, so it would need a port or WebAssembly, which the t
 3. [x] Repo and maintainer: decide how the example's answers reach the hub (§3), then add that to `examples/issues/`. (A recording.)
 4. [x] Maintainer: settle the Proposed names. (2026-12-15.)
 5. [x] Repo: rewrite `README.md` with the §4.2 headings, handle, htmx version and status; write the tagline and facts. Re-check RESEARCH.md §2.5 before any support claim.
-   (README for 0.1.0; values and facts in `docs/listing.md`, from `v0.1.1`. They wait on the maintainer's yes, item 7.)
+   (README for 0.1.0; values and facts in `docs/listing.md`, from `v0.1.1`.)
 6. [x] Maintainer: agree to the first tag. Repo: set versions, date `CHANGELOG.md`, tag and release. (`v0.1.0`, 2026-12-15.)
-7. [ ] Maintainer: confirm the listing, symbol, accent and skin.
-8. [ ] VH: check the "coming soon" entry, and search for the stale copy (§2).
-9. [ ] VH: copy in the tagged client and the polyfill; build the demo; test it under the hub's own CSP.
-10. [ ] VH: build the plate, poster and register entry; fix the redirect, canonical and cache rule; run the generator; commit.
-11. [ ] VH: push with the maintainer (pushing `master` deploys the hub). Repo: add the badge snippet to `README.md`.
-12. [ ] VH, later: generalise the tenant generator and measurers, then the recorder (§4.3).
-13. [ ] Maintainer, later: Pages project, domain and DNS; an origin trial if wanted.
+7. [x] Maintainer: confirm the listing, symbol, accent and skin. (Listed 2026-12-18.)
+8. [x] VH: convert the "coming soon" entry, copy in the tagged client and the polyfill, and build the demo and the plate.
+   (Reported in ironystock/vibehyper#1; the client, demo and polyfill files served equal the tag's, checked 2026-12-21.)
+9. [x] Repo: add the badge snippet to `README.md`.
+10. [x] VH and maintainer: the docs site, https://handrail.vibehyper.media/, at `v0.1.1`.
+11. [ ] VH, later: a frozen poster for the hub tile and a Featured fragment, from the real demo (vibehyper#1).
+12. [ ] Maintainer, later: an origin trial, if wanted.
