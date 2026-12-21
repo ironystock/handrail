@@ -1,0 +1,146 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "an ambiguous name lists at most 20 matches with refs that work, and the number of all of them",
+      "sections": ["§6.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": ["<table>", { "repeat": 25, "template": "<tr><th scope=\"row\">Item {n}</th><td><button hx-post=\"/go\" hx-swap=\"none\">Go</button></td></tr>" }, "</table>"],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "go" }] }],
+          "expect": { "ok": false, "error": { "code": "ambiguous", "outcome": "not-done", "count": 25, "candidates": { "$length": 20 } } },
+          "expectAt": { "error.candidates.0": { "ref": { "$ref": "first" }, "label": "Go" }, "error.candidates.19": { "ref": { "$ref": "last" }, "label": "Go" } },
+          "capture": { "firstRow": "error.candidates.0.row", "lastRow": "error.candidates.19.row" }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "last" } }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "ref": { "$captured": "last" }, "row": { "$captured": "lastRow" } } }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "first" } }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "ref": { "$captured": "first" }, "row": { "$captured": "firstRow" } } }] }
+        }
+      ]
+    },
+    {
+      "name": "the client never chooses between several matches, exact or by words, not even when only one is enabled",
+      "sections": ["§6.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr><th scope=\"row\">Sam</th><td><button hx-post=\"/remove\">Remove</button></td></tr><tr><th scope=\"row\">Alex</th><td><button hx-post=\"/remove\">Remove</button></td></tr></table>",
+        "<input aria-label=\"First name\"><input aria-label=\"Last name\"><button disabled>Save</button><button hx-post=\"/save\">Save</button>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove" }] }],
+          "expect": { "ok": false, "error": { "code": "ambiguous", "count": 2, "candidates": { "$unordered": [{ "label": "Remove", "row": "Sam" }, { "label": "Remove", "row": "Alex" }] } } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "name", "value": "x" }] }],
+          "expect": { "ok": false, "error": { "code": "ambiguous", "count": 2, "candidates": { "$unordered": [{ "label": "First name" }, { "label": "Last name" }] } } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save" }] }], "expect": { "ok": false, "error": { "code": "ambiguous", "count": 2, "candidates": { "$length": 2 } } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "First name", "state": "empty" }, { "do": "expect", "label": "Last name", "state": "empty" }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "a name that isn't found lists at most 10 near matches with refs that work, those by words first",
+      "sections": ["§6.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": ["<button>Copy of the final report</button>", { "repeat": 12, "template": "<button>Draft notes {n}</button>" }, "<button>Reviewed final copy</button>"],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "draft notes" }] }],
+          "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done", "near": { "$length": 10 } } },
+          "expectAt": { "error.near.9": { "ref": { "$ref": "near" }, "label": { "$match": "^Draft notes [0-9]+$" } } },
+          "capture": { "label": "error.near.9.label" }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "near" } }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "ref": { "$captured": "near" }, "label": { "$captured": "label" } } }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Final copy" }] }],
+          "expect": { "ok": false, "error": { "code": "not-found" } }, "expectAt": { "error.near.0.label": "Reviewed final copy" }
+        }
+      ]
+    },
+    {
+      "name": "a name that isn't found lists the closed details and unselected tabs, and opens none of them",
+      "sections": ["§6.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<details><summary>Advanced</summary><button>Reset keys</button></details><details open><summary>Basics</summary>x</details>",
+        "<button role=\"tab\" aria-selected=\"true\">General</button><button role=\"tab\" aria-selected=\"false\" hx-get=\"/billing\" hx-swap=\"none\">Billing</button>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Reset keys" }] }],
+          "expect": { "ok": false, "error": { "code": "not-found", "closed": { "$unordered": [{ "ref": { "$ref": true }, "label": "Advanced" }, { "ref": { "$ref": true }, "label": "Billing" }] } } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Advanced", "state": "closed" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "naming a hidden control gives the same error as naming it once it is gone",
+      "sections": ["§6.2", "§10.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr><th scope=\"row\">Kim</th><td><button>Remove</button></td></tr>",
+        "<tr><th scope=\"row\">Sam</th><td><span id=\"marked\" hx-handrail:hidden><button>Remove</button><button>Ban</button><button>Ban for a week</button></span></td></tr></table>",
+        "<details id=\"closed\" hx-handrail:hidden><summary>Audit</summary>x</details>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Ban" }] }], "expect": { "error": { "code": "not-found" } }, "capture": { "named": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Ban", "row": "Jo" }] }], "expect": { "error": { "code": "not-found" } }, "capture": { "wrongRow": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Ban", "section": "Staff" }] }], "expect": { "error": { "code": "not-found" } }, "capture": { "wrongSection": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Sam" }] }], "expect": { "error": { "code": "not-found" } }, "capture": { "otherRow": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Ban" }] }], "expect": { "error": { "code": "not-found" } }, "capture": { "otherVerb": "error" } },
+        { "actions": [{ "remove": "#marked" }, { "remove": "#closed" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Ban" }] }], "expectAt": { "error": { "$captured": "named" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Ban", "row": "Jo" }] }], "expectAt": { "error": { "$captured": "wrongRow" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Ban", "section": "Staff" }] }], "expectAt": { "error": { "$captured": "wrongSection" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Sam" }] }], "expectAt": { "error": { "$captured": "otherRow" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Ban" }] }], "expectAt": { "error": { "$captured": "otherVerb" } } }
+      ]
+    },
+    {
+      "name": "a hidden control doesn't make another control's name ambiguous",
+      "sections": ["§6.2", "§10.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/hidden\" hx-swap=\"none\" hx-handrail:hidden>Save</button><button hx-post=\"/shown\" hx-swap=\"none\">Save</button>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "path": "/shown" }] }
+      ]
+    },
+    {
+      "name": "a control that matches but doesn't take the verb is unsupported, by label or by ref, except to set a file",
+      "sections": ["§6.2", "§8.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<a href=\"/docs\" hx-get=\"/docs\">Docs</a><button hx-post=\"/save\">Save</button><input aria-label=\"Name\"><input type=\"file\" aria-label=\"Photo\">",
+        "<section aria-label=\"Invoices\"><button hx-post=\"/add\">Add</button><a href=\"/add\" hx-get=\"/add\">Add</a></section>"
+      ],
+      "steps": [
+        { "call": "query", "args": [{ "text": "Docs" }], "expect": { "controls": [{ "ref": { "$ref": "docs" }, "do": ["follow"] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Docs" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "docs" } }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Save" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "Name" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Add", "section": "invoices", "kind": "link" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Photo" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Photo", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

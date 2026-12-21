@@ -1,0 +1,145 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a ref together with a label, row, section or kind is a bad call, even when they agree",
+      "sections": ["§6.1", "§7.3", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<section aria-label=\"Team\"><table><tr><th scope=\"row\">Sam</th><td><button hx-post=\"/save\" hx-swap=\"none\">Save</button></td></tr></table></section>",
+      "steps": [
+        { "call": "snapshot", "expect": { "controls": [{ "ref": { "$ref": "save" }, "kind": "button", "label": "Save", "row": "Sam", "section": "Team" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" }, "label": "Save" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" }, "row": "Sam" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" }, "section": "Team" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" }, "kind": "button" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" } }] }], "expect": { "ok": true, "steps": [{ "control": { "ref": { "$ref": "save" } } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save", "row": "Sam", "section": "Team", "kind": "button" }] }], "expect": { "ok": true, "steps": [{ "control": { "ref": { "$ref": "save" } } }] } },
+        { "look": "server", "expect": [{ "path": "/save" }, { "path": "/save" }] }
+      ]
+    },
+    {
+      "name": "a step with no ref or label, a ref of another form, or a name that isn't text is a bad call",
+      "sections": ["§6.1", "§7.3", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<ul><li>Sam <button hx-post=\"/save\" hx-swap=\"none\">Save</button><button hx-post=\"/5\" hx-swap=\"none\">5</button></li></ul>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "row": "Sam" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": "Save" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": "h1" }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": 5 }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save", "kind": 1 }] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "case, combining marks, compatibility forms, punctuation and extra space make no difference to a name",
+      "sections": ["§6.2"],
+      "requires": ["level-1"],
+      "page": "<button>Crème – Größe!</button><button>ﬁle №1</button><button>first_name</button><button>Удалить всё</button><button>Delete</button>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "CRÈME,  größe" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Crème – Größe!" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "creme größe" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Crème – Größe!" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "file no1" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "ﬁle №1" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "First name" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "first_name" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "УДАЛИТЬ ВСЕ" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Удалить всё" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "creme grosse" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "de-lete" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } }
+      ]
+    },
+    {
+      "name": "a name with no letters or digits matches only itself, trimmed",
+      "sections": ["§6.2"],
+      "requires": ["level-1"],
+      "page": "<button>+</button><button>÷</button>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": " + " }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "+" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "÷" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "÷" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "-" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } }
+      ]
+    },
+    {
+      "name": "press, follow and submit need the exact name",
+      "sections": ["§6.2"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/delete\" hx-swap=\"none\">Delete all</button><a href=\"/docs\" hx-get=\"/docs\" hx-swap=\"none\">Read the docs</a><form aria-label=\"Project settings\" hx-post=\"/settings\" hx-swap=\"none\"></form>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Delete" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "docs" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "settings" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "delete ALL" }, { "do": "follow", "label": "read the docs" }, { "do": "submit", "label": "Project settings" }] }],
+          "expect": { "ok": true }, "expectAt": { "steps.*.control.label": ["Delete all", "Read the docs", "Project settings"] }
+        },
+        { "look": "server", "expect": [{ "path": "/delete" }, { "path": "/docs" }, { "path": "/settings" }] }
+      ]
+    },
+    {
+      "name": "set, open and close also take whole words, in order, of a label or a row, and an exact name wins",
+      "sections": ["§6.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<input aria-label=\"Name\"><input aria-label=\"Name of pet\"><input aria-label=\"Project title\"><details><summary>More options</summary>x</details><table>",
+        "<tr><th scope=\"row\">Sam Example</th><td><input aria-label=\"Role here\"></td></tr><tr><th scope=\"row\">Alex Example</th><td><input aria-label=\"Role here\"></td></tr></table>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "title", "value": "x" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Project title" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "options" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "More options" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "more" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "More options" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Role here", "row": "alex", "value": "x" }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "Alex Example" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "name", "value": "x" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Name" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "tit", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "title project", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } }
+      ]
+    },
+    {
+      "name": "expect takes words for a value or a state, but present and absent need the exact name",
+      "sections": ["§6.2", "§8.7"],
+      "requires": ["level-1"],
+      "page": "<input aria-label=\"Project name\" value=\"Kite\">",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "name", "value": "Kite" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Project name" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "name", "state": "filled" }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "Project name" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "name" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "name", "state": "present" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "name", "state": "absent" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "project name", "state": "present" }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "to press, a row is named by its name or by the whole text of one cell, not by a mention",
+      "sections": ["§5.4", "§6.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr><td>17</td><th scope=\"row\">Sam Example</th><td>owner of things</td><td><button hx-post=\"/sam\" hx-swap=\"none\">Remove</button></td></tr>",
+        "<tr><td>18</td><th scope=\"row\">Alex Example</th><td>knows Sam</td><td><button hx-post=\"/alex\" hx-swap=\"none\">Remove</button></td></tr></table>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Sam" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "sam example" }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "Sam Example" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "18" }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "Alex Example" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Knows Sam" }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "Alex Example" } }] } },
+        { "look": "server", "expect": [{ "path": "/sam" }, { "path": "/alex" }, { "path": "/alex" }] }
+      ]
+    },
+    {
+      "name": "a section matches by whole words, also to press, and a kind must be equal",
+      "sections": ["§6.2"],
+      "requires": ["level-1"],
+      "page": "<section aria-label=\"Team members\"><button>Add</button></section><section aria-label=\"Invoices\"><button>Add</button><a href=\"#add\">Add</a></section>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Add", "section": "members" }] }], "expect": { "ok": true, "steps": [{ "control": { "section": "Team members", "kind": "button" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Add", "section": "invoices" }] }], "expect": { "ok": true, "steps": [{ "control": { "section": "Invoices", "kind": "button" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Add", "section": "invoices" }] }], "expect": { "ok": true, "steps": [{ "control": { "section": "Invoices", "kind": "link" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Add", "section": "invoices", "kind": "link" }] }], "expect": { "ok": true, "steps": [{ "control": { "section": "Invoices", "kind": "link" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Add", "section": "member" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Add", "section": "members", "kind": "but" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } }
+      ]
+    }
+  ]
+}
