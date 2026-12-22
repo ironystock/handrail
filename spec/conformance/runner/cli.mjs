@@ -2,7 +2,7 @@
 // Runs conformance cases against any client file, outside a test framework.
 //
 //   node spec/conformance/runner/cli.mjs --client path/to/client.js --htmx path/to/htmx.js
-//     [--channel msedge|chromium|chrome] [--level 2] [case files…]
+//     [--channel msedge|chromium|chrome] [--level 2] [--skip-slow] [case files…]
 //
 // With no case files it runs every file in spec/conformance/cases/. playwright-core is looked up from the current
 // directory, then from the htmx file's, so it can come from the project under test. The exit code is 1 if any case
@@ -16,10 +16,11 @@ import { loadCases } from './load.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { client: { type: 'string' }, htmx: { type: 'string' }, channel: { type: 'string', default: 'msedge' }, level: { type: 'string', default: '2' } }
+  options: { client: { type: 'string' }, htmx: { type: 'string' }, channel: { type: 'string', default: 'msedge' }, level: { type: 'string', default: '2' },
+    'skip-slow': { type: 'boolean', default: false } }
 });
 if (!values.client || !values.htmx) {
-  console.error('Usage: cli.mjs --client <file> --htmx <file> [--channel msedge] [--level 2] [case files…]');
+  console.error('Usage: cli.mjs --client <file> --htmx <file> [--channel msedge] [--level 2] [--skip-slow] [case files…]');
   process.exit(2);
 }
 
@@ -44,7 +45,7 @@ try {
   process.exit(2);
 }
 const runner = await createRunner({ chromium: playwright().chromium, client: resolve(values.client), htmx: resolve(values.htmx),
-  channel: values.channel, level: Number(values.level) });
+  channel: values.channel, level: Number(values.level), slow: !values['skip-slow'] });
 const counts = { passed: 0, failed: 0, skipped: 0 };
 try {
   for (const one of cases) {

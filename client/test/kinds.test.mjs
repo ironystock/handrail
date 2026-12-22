@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { controls, labels, open, snapshot } from './helpers.mjs';
+import { controls, open, snapshot } from './helpers.mjs';
 
 test('§5.1 every kind, with its verbs, in document order', async t => {
   const types = ['text', 'email', 'search', 'tel', 'url', 'password', 'date', 'time', 'datetime-local', 'month', 'week',
@@ -40,25 +40,6 @@ test('§5.1 every kind, with its verbs, in document order', async t => {
   ]);
 });
 
-test('§5.1 not controls: hidden inputs, anchors without href, closed dialogs, other roles', async t => {
-  const page = await open(t, `<input type="hidden" name="csrf" value="abc"><a>Nowhere</a><dialog>Closed</dialog>
-    <div role="img" aria-label="Chart"></div><div>Text</div><svg><a href="/s"><text y="10">svg</text></a></svg>
-    <a role="button">Fake</a>`);
-  assert.deepEqual((await controls(page)).map(c => [c.kind, c.label]), [['role-button', 'Fake']]);
-});
-
-test('§5.1 radio buttons group by name and form owner', async t => {
-  const radio = (name, value, label) => `<label><input type="radio" name="${name}" value="${value}">${label}</label>`;
-  const page = await open(t, `
-    <form aria-label="One"><fieldset><legend>Plan</legend>${radio('plan', 'a', 'Free')}${radio('plan', 'b', 'Paid')}
-      </fieldset></form>
-    <form aria-label="Two"><div role="radiogroup" aria-label="Plan two">${radio('plan', 'c', 'Small')}</div></form>
-    <div role="radiogroup" aria-label="Loose">${radio('plan', 'd', 'Loose')}</div>`);
-  const groups = (await controls(page)).filter(c => c.kind === 'choice');
-  assert.deepEqual(groups.map(c => [c.label, c.options.map(o => `${o.label}=${o.value}`)]), [
-    ['Plan', ['Free=a', 'Paid=b']], ['Plan two', ['Small=c']], ['Loose', ['Loose=d']]]);
-});
-
 test('§5.1 an htmx element is an action only if its trigger includes a click that starts on it', async t => {
   const page = await open(t, `
     <div hx-get="/x">plain</div>
@@ -80,27 +61,8 @@ test('§5.1 an htmx element is an action only if its trigger includes a click th
     ['button', 'other']]);
 });
 
-test('§5.1 an element htmx has not initialized is plain', async t => {
-  const page = await open(t, `
-    <button id="b1" hx-delete="/x">Live</button>
-    <div hx-ignore><button hx-delete="/x">Ignored</button><div hx-get="/x">Ignored div</div>
-      <div role="button" hx-get="/x">Ignored role</div>
-      <form aria-label="Ignored form" hx-post="/x" action="/native"></form></div>`);
-  assert.deepEqual((await controls(page)).map(c => [c.kind, c.label, c.request]), [
-    ['button', 'Live', 'DELETE /x'], ['button', 'Ignored', undefined], ['role-button', 'Ignored role', undefined],
-    ['form', 'Ignored form', 'GET /native']]);
-});
-
 test('§5.1 asking whether htmx initialized an element does not create its _htmx property (§9.2)', async t => {
   const page = await open(t, '<button>Plain</button>');
   await snapshot(page);
   assert.equal(await page.evaluate(() => '_htmx' in document.querySelector('button')), false);
-});
-
-test('§2 controls in shadow roots and iframes are not listed', async t => {
-  const page = await open(t, '<div id="host"></div><iframe srcdoc="<button>Framed</button>"></iframe><button>Here</button>');
-  await page.evaluate(() => {
-    document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML = '<button>Shadowed</button>';
-  });
-  assert.deepEqual(await labels(page), ['Here']);
 });

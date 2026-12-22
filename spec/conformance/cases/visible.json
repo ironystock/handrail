@@ -1,0 +1,75 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "only rendered controls are listed, on screen or not",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<button>Shown</button><button hidden>Hidden attribute</button><div style=\"display:none\"><button>Display none</button></div>",
+        "<button style=\"visibility:hidden\">Invisible</button>",
+        "<div style=\"visibility:hidden\"><button style=\"visibility:visible\">Visible again</button></div>",
+        "<div style=\"content-visibility:hidden\"><button>Content skipped</button></div>",
+        "<div style=\"content-visibility:auto;margin-top:9000px\"><button>Far below</button></div>",
+        "<details><summary>Closed</summary><button>In closed details</button></details>",
+        "<details open><summary>Open</summary><button>In open details</button></details><button style=\"opacity:0\">Transparent</button>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expectAt": { "controls.*.label": ["Shown", "Visible again", "Far below", "Closed", "Open", "In open details", "Transparent"] }
+        }
+      ]
+    },
+    {
+      "name": "a control that has aria-hidden=\"true\", or an ancestor that has it, isn't listed",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": "<button aria-hidden=\"true\">Itself</button><div aria-hidden=\"true\"><p><button>Hidden</button></p></div><div aria-hidden=\"false\"><button>Shown</button></div>",
+      "steps": [{ "call": "snapshot", "expectAt": { "controls.*.label": ["Shown"] } }]
+    },
+    {
+      "name": "a control that is :disabled or aria-disabled is listed as disabled, and acting on it fails",
+      "sections": ["§5.2", "§8"],
+      "requires": ["level-1"],
+      "page": [
+        "<button disabled>Own</button><fieldset disabled><button>Fieldset</button></fieldset>",
+        "<button aria-disabled=\"true\" hx-post=\"/x\" hx-swap=\"none\">ARIA</button><button aria-disabled=\"false\">Enabled</button>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "Own", "disabled": true }, { "label": "Fieldset", "disabled": true },
+            { "label": "ARIA", "disabled": true }, { "label": "Enabled", "disabled": { "$absent": true } }
+          ] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "ARIA" }] }],
+          "expect": { "ok": false, "error": { "step": 1, "code": "disabled", "outcome": "not-done" } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "an inert control is listed as disabled, and acting on it fails as unreachable",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": "<div inert><button hx-post=\"/x\" hx-swap=\"none\">Inert</button></div><button>Free</button>",
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [{ "label": "Inert", "disabled": true }, { "label": "Free", "disabled": { "$absent": true } }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Inert" }] }],
+          "expect": { "ok": false, "error": { "code": "unreachable", "outcome": "not-done" } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Free" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

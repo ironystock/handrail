@@ -87,7 +87,7 @@ in the queue is worked out when it begins, so it meets the page as it is then: a
 
 ## What isn't
 
-Most of the conformance fixtures of spec §20: the cases so far cover its MUST list, and none covers Level 3. And a
+Many of the conformance fixtures of spec §20, which lists what is still planned. None covers Level 3. And a
 package on npm.
 
 ## Limits to know

@@ -1,0 +1,151 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "the header is on a step's request whatever its method, and not on a person's from the same control",
+      "sections": ["§12"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"get\" hx-get=\"/get\" hx-swap=\"none\">Get</button><button id=\"post\" hx-post=\"/post\" hx-swap=\"none\">Post</button><button id=\"put\" hx-put=\"/put\" hx-swap=\"none\">Put</button>",
+        "<button id=\"patch\" hx-patch=\"/patch\" hx-swap=\"none\">Patch</button><button id=\"delete\" hx-delete=\"/delete\" hx-swap=\"none\">Delete</button>"
+      ],
+      "steps": [
+        {
+          "call": "act",
+          "args": [{ "steps": [{ "do": "press", "label": "Get" }, { "do": "press", "label": "Post" }, { "do": "press", "label": "Put" }, { "do": "press", "label": "Patch" }, { "do": "press", "label": "Delete" }] }],
+          "expect": { "ok": true }
+        },
+        {
+          "look": "server",
+          "expect": [
+            { "method": "GET", "path": "/get", "handrail": "agent" },
+            { "method": "POST", "path": "/post", "handrail": "agent" },
+            { "method": "PUT", "path": "/put", "handrail": "agent" },
+            { "method": "PATCH", "path": "/patch", "handrail": "agent" },
+            { "method": "DELETE", "path": "/delete", "handrail": "agent" }
+          ]
+        },
+        { "person": "click", "at": "#get" },
+        { "person": "click", "at": "#post" },
+        { "person": "click", "at": "#put" },
+        { "person": "click", "at": "#patch" },
+        { "person": "click", "at": "#delete" },
+        { "settle": true },
+        {
+          "look": "server",
+          "expectAt": {
+            "5:": {
+              "$unordered": [
+                { "method": "GET", "path": "/get", "handrail": null },
+                { "method": "POST", "path": "/post", "handrail": null },
+                { "method": "PUT", "path": "/put", "handrail": null },
+                { "method": "PATCH", "path": "/patch", "handrail": null },
+                { "method": "DELETE", "path": "/delete", "handrail": null }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the header is on a boosted link's and form's request from a step, and not on a person's",
+      "sections": ["§12", "§9.6"],
+      "requires": ["level-1", "trusted-input"],
+      "config": { "history": false },
+      "page": "<div hx-boost:inherited=\"true\"><a id=\"link\" href=\"/link\" hx-swap=\"none\">Link</a><form action=\"/form\" method=\"post\" hx-swap=\"none\"><button id=\"send\">Send</button></form></div>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Link" }, { "do": "press", "label": "Send" }] }], "expect": { "ok": true, "navigating": { "$absent": true } } },
+        { "look": "server", "expect": [{ "method": "GET", "path": "/link", "handrail": "agent" }, { "method": "POST", "path": "/form", "handrail": "agent" }] },
+        { "person": "click", "at": "#link" },
+        { "person": "click", "at": "#send" },
+        { "settle": true },
+        { "look": "server", "expectAt": { "2:": { "$unordered": [{ "method": "GET", "path": "/link", "handrail": null }, { "method": "POST", "path": "/form", "handrail": null }] } } }
+      ]
+    },
+    {
+      "name": "a native link that a step follows is the browser's own request, without the header",
+      "sections": ["§12", "§9.6"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<a href=\"/next\">Next</a>",
+      "routes": { "/next": { "gate": "next", "body": "<!DOCTYPE html><title>Next</title><p id=\"arrived\">Arrived</p>" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Next" }] }], "expect": { "ok": true, "navigating": { "$match": "/next$" } } },
+        { "release": "next" },
+        { "person": "click", "at": "#arrived" },
+        { "look": "server", "expect": [{ "method": "GET", "path": "/next", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a native form that a step submits is the browser's own request, without the header",
+      "sections": ["§12", "§9.6"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<form action=\"/save\" method=\"post\"><input name=\"a\" value=\"1\" aria-label=\"A\"><button>Save</button></form>",
+      "routes": { "/save": { "gate": "save", "body": "<!DOCTYPE html><title>Saved</title><p id=\"arrived\">Saved</p>" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save" }] }], "expect": { "ok": true, "navigating": { "$match": "/save$" } } },
+        { "release": "save" },
+        { "person": "click", "at": "#arrived" },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/save", "body": "a=1", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "an element's own header, in any case, is replaced for an agent and removed for a person",
+      "sections": ["§12"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"a\" hx-post=\"/a\" hx-headers='{\"HX-Handrail\": \"page\"}' hx-swap=\"none\">A</button><button id=\"b\" hx-post=\"/b\" hx-headers='{\"hx-handrail\": \"page\"}' hx-swap=\"none\">B</button>",
+        "<button id=\"c\" hx-post=\"/c\" hx-headers='{\"Hx-HANDRAIL\": \"agent, trusted\"}' hx-swap=\"none\">C</button>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "A" }, { "do": "press", "label": "B" }, { "do": "press", "label": "C" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "path": "/a", "handrail": "agent" }, { "path": "/b", "handrail": "agent" }, { "path": "/c", "handrail": "agent" }] },
+        { "person": "click", "at": "#a" },
+        { "person": "click", "at": "#b" },
+        { "person": "click", "at": "#c" },
+        { "settle": true },
+        { "look": "server", "expectAt": { "3:": { "$unordered": [{ "path": "/a", "handrail": null }, { "path": "/b", "handrail": null }, { "path": "/c", "handrail": null }] } } }
+      ]
+    },
+    {
+      "name": "a step's request that waits behind a person's, and that person's next one, keep their own marks",
+      "sections": ["§12", "§9.2"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<form hx-post=\"/x\" hx-swap=\"none\" hx-trigger=\"click from:#a, click from:#b\"></form><button id=\"a\">A</button><button id=\"b\">B</button>",
+      "routes": { "/x": { "gate": "x" } },
+      "steps": [
+        { "person": "click", "at": "#a" },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": null }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "B" }] }], "async": true, "as": "pressed" },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": null }] },
+        { "release": "x" },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x" }] }] } },
+        { "look": "server", "expect": [{ "handrail": null }, { "handrail": "agent" }] },
+        { "person": "click", "at": "#a" },
+        { "settle": true },
+        { "look": "server", "expect": [{ "handrail": null }, { "handrail": "agent" }, { "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a person's request that waits in the queue behind a step's doesn't get the header",
+      "sections": ["§12", "§9.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<div id=\"box\"><button id=\"a\" hx-post=\"/person\" hx-swap=\"none\" hx-sync=\"#box:queue all\">A</button><button hx-post=\"/agent\" hx-swap=\"none\" hx-sync=\"#box:queue all\">B</button></div>",
+      "routes": { "/agent": { "gate": "agent" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "B" }] }], "async": true, "as": "pressed" },
+        { "waitFor": "htmx:handrail:before:step" },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/agent", "handrail": "agent" }] },
+        { "person": "click", "at": "#a" },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/agent" }] },
+        { "release": "agent" },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/agent" }] }] } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/agent", "handrail": "agent" }, { "path": "/person", "handrail": null }] }
+      ]
+    }
+  ]
+}

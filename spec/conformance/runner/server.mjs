@@ -2,7 +2,7 @@
 // what the page sent, except the page itself, those scripts and the runner's own requests.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { expand } from './load.mjs';
+import { expand } from './text.mjs';
 
 export const CSP = "script-src 'self'";
 export const PAGE = '/page';
@@ -27,7 +27,7 @@ export async function startServer({ client, htmx }) {
   const fixed = new Map([
     ['/htmx.js', readFileSync(htmx, 'utf8')],
     ['/hx-handrail.js', readFileSync(client, 'utf8')],
-    ...['harness', 'wiring', 'model-context'].map(name =>
+    ...['functions', 'actions', 'harness', 'wiring', 'model-context'].map(name =>
       [`/conformance/${name}.js`, readFileSync(new URL(`${name}.js`, SCRIPTS), 'utf8')])
   ]);
   let current = null; // { html, routes, templates, gates, log, over }

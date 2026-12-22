@@ -127,7 +127,7 @@ tool namespace, if two stages on one page register tools (C §3.2 item 5).
 | 6 | Size budget and repeatable build (negotiable) | the client's build script; a budget only if a Weight section is wanted | in part: `client/build.mjs` writes both files with LF from LF sources, and `--check` fails if either is stale; run on Windows only so far, and CI's Linux `--check` is the first test across platforms; no budget |
 | 7 | Tests that run offline (negotiable) | client and Go tests, run by `.github/workflows/ci.yml` | exists; npm downloads the test driver first |
 | 8 | Spec with `**Spec version N**` and `(Level N)` headings | `spec/spec.md` | exists |
-| 8 | Conformance fixtures | `spec/conformance/` | in part: cases for spec §20's MUST list, Levels 1 and 2, and a runner; the rest of §20 is planned. The client also has browser tests of its own |
+| 8 | Conformance fixtures | `spec/conformance/` | in part: a runner, and cases for part of Levels 1 and 2; spec §20 lists what is planned. The client also has browser tests of its own |
 | 9 | Example server: `-addr`, fixed seeds, ideally a byte-identical `-out DIR`; `-now`/`-utc` only if it tells time | `examples/issues/`. It shows no times, so the clock flags aren't needed [inf] | in part: `-addr` and the fixed seed exist, `-out` doesn't |
 | 10 | Rules that can be quoted, one sentence each | `spec/spec.md`, `docs/htmx.md`, `README.md`; don't reword them casually later | planned |
 | 11 | Agent surface: `llms.txt`, `.md` copies, Agent Skill | VH generates it. handrail's own skill comes after v0 (ADR 0001) | planned |

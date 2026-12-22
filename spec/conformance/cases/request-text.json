@@ -1,0 +1,90 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "request is the method and path of what a link or button sends, without the query, and another origin comes first",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<a href=\"/a?token=1#x\">native</a><a href=\"https://u:p@other.example/b?c=1\">foreign</a><a href=\"/page?x=1\">other query</a>",
+        "<a href=\"/native\" hx-get=\"/via-htmx?q=1\">htmx link</a><a href=\"/native\" hx-get=\"/no\" hx-trigger=\"mouseenter\">hover link</a>",
+        "<div hx-boost:inherited=\"true\"><a href=\"/boosted?q=1\">boosted</a></div><button hx-post=\"/save?q=1\">htmx button</button><div hx-put=\"/put\">action</div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "native", "request": "GET /a" }, { "label": "foreign", "request": "GET https://other.example/b" },
+            { "label": "other query", "request": "GET /page" }, { "label": "htmx link", "request": "GET /via-htmx" },
+            { "label": "hover link", "request": "GET /native" }, { "label": "boosted", "request": "GET /boosted" },
+            { "label": "htmx button", "request": "POST /save" }, { "label": "action", "request": "PUT /put" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a form and its submit buttons have the request that submitting makes",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<form method=\"post\" action=\"/form?t=1\" aria-label=\"native form\"><button>one</button><button formaction=\"/two\" formmethod=\"get\">two</button>",
+        "<button hx-put=\"/own\">own</button></form>",
+        "<form hx-patch=\"/hx-form\" action=\"/native\" aria-label=\"htmx form\"><button>three</button></form>",
+        "<form hx-post=\"/auto\" hx-trigger=\"change\" action=\"/plain\" aria-label=\"change form\"><button>four</button></form>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "native form", "request": "POST /form" }, { "label": "one", "request": "POST /form" },
+            { "label": "two", "request": "GET /two" }, { "label": "own", "request": "PUT /own" },
+            { "label": "htmx form", "request": "PATCH /hx-form" }, { "label": "three", "request": "PATCH /hx-form" },
+            { "label": "change form", "request": "GET /plain" }, { "label": "four", "request": "GET /plain" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a field, select or details that makes its own request has it too",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<input aria-label=\"search\" hx-get=\"/search?x=1\" hx-trigger=\"keyup\"><select aria-label=\"select\" hx-post=\"/pick\"><option>1</option></select>",
+        "<input type=\"checkbox\" aria-label=\"toggle\" hx-put=\"/toggle\"><details hx-get=\"/more\" hx-trigger=\"toggle\"><summary>details</summary></details>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "search", "request": "GET /search" }, { "label": "select", "request": "POST /pick" },
+            { "label": "toggle", "request": "PUT /toggle" }, { "label": "details", "request": "GET /more" }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a control that makes no request has none in its description",
+      "sections": ["§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<a href=\"#part\">fragment</a><a href=\"mailto:a@b.example\">mail</a><button type=\"button\">button</button>",
+        "<button type=\"button\" hx-post=\"js:go()\">page code</button><input aria-label=\"field\">",
+        "<form method=\"dialog\" aria-label=\"dialog form\"><button>close</button><button type=\"reset\">reset</button></form>",
+        "<form action=\"/f\" aria-label=\"form\"><input aria-label=\"field in a form\"><button type=\"reset\">reset</button></form>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "fragment", "request": { "$absent": true } }, { "label": "mail", "request": { "$absent": true } },
+            { "label": "button", "request": { "$absent": true } }, { "label": "page code", "request": { "$absent": true } },
+            { "label": "field", "request": { "$absent": true } }, { "label": "dialog form", "request": { "$absent": true } },
+            { "label": "close", "request": { "$absent": true } }, { "label": "reset", "request": { "$absent": true } },
+            { "label": "form", "request": "GET /f" }, { "label": "field in a form", "request": { "$absent": true } },
+            { "label": "reset", "request": { "$absent": true } }
+          ] }
+        }
+      ]
+    }
+  ]
+}

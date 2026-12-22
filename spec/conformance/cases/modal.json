@@ -1,0 +1,162 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "while a modal dialog is open, only it and its controls are listed, and anything else is unreachable",
+      "sections": ["§5.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button>Behind</button><dialog id=\"d\" aria-label=\"Edit name\"><button>Inside</button></dialog>",
+      "steps": [
+        { "call": "snapshot", "expect": { "modal": null, "controls": [{ "label": "Behind" }] }, "capture": { "behind": "controls.0.ref" } },
+        { "actions": [{ "call": "showModal", "at": "#d" }] },
+        {
+          "call": "snapshot",
+          "expect": {
+            "modal": { "ref": { "$ref": "dialog" }, "label": "Edit name" },
+            "controls": [{ "kind": "dialog", "label": "Edit name", "ref": { "$ref": "dialog" } }, { "kind": "button", "label": "Inside" }]
+          }
+        },
+        { "call": "query", "args": [{}], "expect": { "total": 2, "controls": [{ "label": "Edit name" }, { "label": "Inside" }] } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Behind" }] }],
+          "expect": { "ok": false, "error": { "code": "unreachable", "outcome": "not-done", "dialog": { "ref": { "$ref": "dialog" }, "label": "Edit name" } } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "behind" } }] }],
+          "expect": { "ok": false, "error": { "code": "unreachable", "outcome": "not-done" } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Nothing" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Inside" }] }], "expect": { "ok": true } },
+        { "actions": [{ "call": "close", "at": "#d" }] },
+        { "call": "snapshot", "expect": { "modal": null, "controls": [{ "label": "Behind" }] } }
+      ]
+    },
+    {
+      "name": "a dialog opened without showModal hides nothing",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": "<button>Beside</button><dialog id=\"d\" aria-label=\"Note\"><button>Inside</button></dialog>",
+      "steps": [
+        { "actions": [{ "call": "show", "at": "#d" }] },
+        { "call": "snapshot", "expect": { "modal": null, "controls": [{ "label": "Beside" }, { "label": "Note" }, { "label": "Inside" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Beside" }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "a control in a modal dialog isn't inert because of what the dialog stands in",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": "<div inert><dialog id=\"d\" aria-label=\"D\"><button>Inside</button></dialog></div>",
+      "steps": [
+        { "actions": [{ "call": "showModal", "at": "#d" }] },
+        { "call": "snapshot", "expect": { "controls": [{ "label": "D" }, { "label": "Inside", "disabled": { "$absent": true } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Inside" }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "of several modal dialogs the one on top counts, whichever comes first in the document",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": "<dialog id=\"a\" aria-label=\"A\"><button>In A</button></dialog><dialog id=\"b\" aria-label=\"B\"><button>In B</button></dialog>",
+      "steps": [
+        { "actions": [{ "call": "showModal", "at": "#a" }, { "call": "showModal", "at": "#b" }] },
+        { "call": "snapshot", "expect": { "modal": { "label": "B" }, "controls": [{ "label": "B" }, { "label": "In B" }] } },
+        { "actions": [{ "call": "close", "at": "#a" }, { "call": "showModal", "at": "#a" }] },
+        { "call": "snapshot", "expect": { "modal": { "label": "A" }, "controls": [{ "label": "A" }, { "label": "In A" }] } }
+      ]
+    },
+    {
+      "name": "while a hidden modal dialog is open, nothing is listed and no answer says what it is",
+      "sections": ["§5.2", "§10.1", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<button>Behind</button><dialog id=\"d\" aria-label=\"Approve payment\" hx-handrail:hidden>",
+        "<p role=\"status\">Pay 5?</p><button>Yes</button></dialog>"
+      ],
+      "steps": [
+        { "actions": [{ "call": "showModal", "at": "#d" }] },
+        {
+          "call": "snapshot",
+          "expect": {
+            "modal": { "hidden": true, "ref": { "$absent": true }, "label": { "$absent": true } },
+            "controls": [], "more": 0, "messages": []
+          }
+        },
+        { "call": "query", "args": [{}], "expect": { "controls": [], "total": 0, "next": null } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Behind" }] }],
+          "expect": {
+            "ok": false, "messages": [],
+            "error": { "code": "unreachable", "outcome": "not-done", "dialog": { "$absent": true }, "message": { "$match": "^(?!.*(Approve|Pay))" } }
+          }
+        }
+      ]
+    },
+    {
+      "name": "naming a control in a hidden modal dialog gives the same error as a name that isn't there",
+      "sections": ["§5.2", "§10.1"],
+      "requires": ["level-1"],
+      "page": "<button>Behind</button><dialog id=\"d\" hx-handrail:hidden><button id=\"yes\" aria-label=\"Yes\">Yes</button></dialog>",
+      "steps": [
+        { "actions": [{ "call": "showModal", "at": "#d" }] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Yes" }] }],
+          "expect": { "ok": false }, "capture": { "hidden": "error" }
+        },
+        { "actions": [{ "set": "ariaLabel", "at": "#yes", "value": "Other" }, { "set": "textContent", "at": "#yes", "value": "Other" }] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Yes" }] }],
+          "expect": { "ok": false, "error": { "$captured": "hidden" } }
+        }
+      ]
+    },
+    {
+      "name": "a hidden modal dialog counts wherever it is among several",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<dialog id=\"a\" aria-label=\"A\"><button>In A</button></dialog>",
+        "<dialog id=\"b\" aria-label=\"B\" hx-handrail:hidden><button>Yes</button></dialog>"
+      ],
+      "steps": [
+        { "actions": [{ "call": "showModal", "at": "#a" }, { "call": "showModal", "at": "#b" }] },
+        { "call": "snapshot", "expect": { "modal": { "hidden": true, "label": { "$absent": true } }, "controls": [] } },
+        { "actions": [{ "call": "close", "at": "#a" }, { "call": "showModal", "at": "#a" }] },
+        { "call": "snapshot", "expect": { "modal": { "hidden": true, "label": { "$absent": true } }, "controls": [] } },
+        { "actions": [{ "call": "close", "at": "#b" }] },
+        { "call": "snapshot", "expect": { "modal": { "label": "A" }, "controls": [{ "label": "A" }, { "label": "In A" }] } }
+      ]
+    },
+    {
+      "name": "a modal dialog that isn't rendered counts as a hidden one",
+      "sections": ["§5.2"],
+      "requires": ["level-1"],
+      "page": "<button>Behind</button><dialog id=\"d\" aria-label=\"Unseen\" style=\"display:none\"><button>Inside</button></dialog>",
+      "steps": [
+        { "actions": [{ "call": "showModal", "at": "#d" }] },
+        { "call": "snapshot", "expect": { "modal": { "hidden": true, "ref": { "$absent": true }, "label": { "$absent": true } }, "controls": [] } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Behind" }] }],
+          "expect": { "ok": false, "error": { "code": "unreachable", "dialog": { "$absent": true }, "message": { "$match": "^(?!.*Unseen)" } } }
+        }
+      ]
+    },
+    {
+      "name": "a fullscreen element, which also matches :modal, isn't a modal dialog",
+      "sections": ["§5.2"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"go\">Outside</button><div id=\"full\"><button>Inside</button></div>",
+      "scripts": {
+        "wiring": [
+          { "at": "#go", "on": "click", "do": [{ "call": "requestFullscreen", "at": "#full" }] },
+          { "at": "#full", "on": "fullscreenchange", "do": [{ "api": "act", "args": [{ "steps": [{ "do": "press", "label": "Inside" }] }] }] }
+        ]
+      },
+      "steps": [
+        { "person": "click", "at": "#go" },
+        { "waitFor": "htmx:handrail:after:act" },
+        { "call": "snapshot", "expect": { "modal": null, "controls": [{ "label": "Outside" }, { "label": "Inside" }] } }
+      ]
+    }
+  ]
+}

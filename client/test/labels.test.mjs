@@ -2,44 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { control, controls, labels, open } from './helpers.mjs';
 
-test('§5.3 the order: labelledby, aria-label, label, legend, alt, own text, title, placeholder', async t => {
-  const page = await open(t, `
-    <p id="l1">By</p><p id="l2">reference</p>
-    <button aria-labelledby="l1 l2" aria-label="no">no</button>
-    <button aria-labelledby="missing" aria-label="By aria-label" title="no">no</button>
-    <label for="f1">By label</label><input id="f1" title="no" placeholder="no">
-    <label>Wrapped <input placeholder="no"></label>
-    <label for="f2">Two</label><label for="f2">labels</label><input id="f2">
-    <fieldset><legend>By legend</legend><input type="radio" name="a" aria-label="option"></fieldset>
-    <input type="image" alt="By alt" title="no" src="/i">
-    <button title="no">Own text</button>
-    <input type="button" value="By value" title="no">
-    <button title="By title"><svg></svg></button>
-    <input title="Field title" placeholder="no">
-    <input placeholder="By placeholder">
-    <button></button>`);
-  assert.deepEqual(await labels(page), ['By reference', 'By aria-label', 'By label', 'Wrapped', 'Two labels',
-    'By legend', 'By alt', 'Own text', 'By value', 'By title', 'Field title', 'By placeholder', null]);
-});
-
-test('§5.3 submit and reset inputs without a value use the default word', async t => {
-  const page = await open(t, '<input type="submit"><input type="reset"><input type="button" title="Plain">');
-  assert.deepEqual(await labels(page), ['Submit', 'Reset', 'Plain']);
-});
-
-test('§5.3 a form, dialog or details is not labelled by everything inside it', async t => {
-  const page = await open(t, `<form><p>Long text</p><button>Go</button></form><form title="Titled"></form>
-    <dialog open><p>Dialog text</p></dialog><details open><summary>More</summary><p>Body</p></details>`);
-  assert.deepEqual((await controls(page)).map(c => [c.kind, c.label]),
-    [['form', null], ['button', 'Go'], ['form', 'Titled'], ['dialog', null], ['details', 'More']]);
-});
-
-test('§5.3 a radio group without a labelled box has no label, rather than its first option\'s', async t => {
-  const page = await open(t, '<label><input type="radio" name="a" value="1">One</label>');
-  const [group] = await controls(page);
-  assert.deepEqual([group.label, group.options], [null, [{ label: 'One', value: '1' }]]);
-});
-
 test('§5.3 text alternatives inside a control count as its text', async t => {
   const page = await open(t, `<a href="/"><img alt="Home" src="/i"></a><button><svg><title>Delete</title></svg></button>
     <button><img alt="" src="/i">Save</button>`);
@@ -77,14 +39,6 @@ test('§5.4 the row name: th scope=row, else the first cell with no control but 
   const rows = Object.fromEntries((await controls(page)).map(c => [c.label, c.row]));
   assert.deepEqual(rows, { a: 'Sam Example', b: 'Alex Example', c: 'Milk 2 litres', d: undefined, e: 'Post', f: 'Jo',
     g: undefined, h: 'Bread', i: 'Eggs', j: 'Eggs', k: 'Issue 4', 'Issue 4': 'Issue 4', null: 'Bread' });
-});
-
-test('§5.4 row names leave out hidden and secret text, and are cut at 80', async t => {
-  const page = await open(t, `<table>
-    <tr><th scope="row">Sam <i hx-handrail:hidden>HIDDEN</i><i hx-handrail:secret>SECRET</i></th><td><button>a</button></td></tr>
-    <tr><td hx-handrail:hidden>HIDDEN</td><td>Alex</td><td><button>b</button></td></tr>
-    <tr><th scope="row">${'z'.repeat(100)}</th><td><button>c</button></td></tr></table>`);
-  assert.deepEqual((await controls(page)).map(c => c.row), ['Sam', 'Alex', 'z'.repeat(80)]);
 });
 
 test('§5.4 the section: the nearest labelled region, else the closest heading before it in its container', async t => {
