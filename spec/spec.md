@@ -1852,9 +1852,9 @@ shows a request and makes none (§9.3); a request on `hashchange`, scroll or a t
 sets off after its own timer, and the owner's request while a step's event waits in a delay (§9.1); `pageshow`
 forgetting the page's own question (§9.6); a JSON body shown key by key (§10.2); how long `setByAgent` lasts, the option
 a native `set` shows, the 500 ms between questions, `once`, `passive` and `from:` before dispatch, a stopped late native
-action, `form.submit()` on a marked form, and a native form compared again as it is submitted (§10.3); `publish`
-resolving once the named tools are registered (§13.1); and a named tool's field that moved to another form, and a group
-counted as one value (§14.2).
+action, `form.submit()` on a marked form, and a native form compared again as it is submitted (§10.3); a second
+`publish` after `{ supported: false }` (§13.1); and a named tool's field that moved to another form, and a group counted
+as one value (§14.2).
 
 ## 21. Open issues
 

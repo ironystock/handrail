@@ -42,7 +42,8 @@ break.
 - The fingerprint comparison at step 9 has no proof of its own. Removing it alone wasn't caught, because
   `order-recheck` 5 and 6 name the control by ref. All eight re-check cases rest on removing the whole step-9 check.
 - `tools` 1 takes the three definitions in any order. §4.5 now fixes the order of `tools`: the three page tools first,
-  in §7's order, then the named tools (319194c). No case checks that order on its own.
+  in §7's order, then the named tools (319194c). `publish` 4 checks the page tools' order, on a page without
+  named tools; no case checks that named tools come after them.
 - The format can't yet express: an exact object match, so an extra member, or a `properties` that isn't empty, still
   passes; a "fresh array"; a listener that cancels only one control's step; uniqueness across steps; and input that
   JSON can't hold.
