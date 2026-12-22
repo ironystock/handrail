@@ -31,9 +31,9 @@
       ]
     },
     {
-      "name": "window.confirm doesn't run for a step's request, and still does for a person's",
+      "name": "window.confirm doesn't run for a step's request: the handler is asked instead",
       "sections": ["§10.3"],
-      "requires": ["level-1", "trusted-input"],
+      "requires": ["level-1"],
       "page": "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-confirm=\"Really?\">Go</button>",
       "steps": [
         { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
@@ -41,10 +41,25 @@
         { "question": 1, "expect": { "sentence": "Really?" } },
         { "answer": true },
         { "await": "going", "expect": { "ok": true } },
-        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] },
-        { "person": "click", "at": "#go" },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the page's own htmx:confirm listener doesn't run for a step's request, and does for a person's",
+      "sections": ["§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-confirm=\"Really?\">Go</button>",
+      "scripts": { "wiring": [{ "at": "#go", "on": "htmx:confirm", "do": [{ "cancel": true }, { "own": "issueRequest" }] }] },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "going" },
+        { "question": 1, "expect": { "sentence": "Really?" } },
         { "settle": true },
-        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] },
+        { "look": "server", "expect": [] },
+        { "answer": true },
+        { "await": "going", "expect": { "ok": true } },
+        { "person": "click", "at": "#go" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/x", "handrail": null }] },
         { "look": "recorded", "expect": { "asked": { "$length": 1 } } }
       ]
     },
