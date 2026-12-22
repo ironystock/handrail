@@ -234,7 +234,7 @@ called, so there is nothing to keep in step with swaps.
 | `<details>` | `details` | `open`, `close` |
 | an open `<dialog>` | `dialog` | `close` |
 | `<form>` | `form` | `submit` |
-| any other element with an htmx request attribute, if its trigger includes `click` | `action` | `press` |
+| any other element with an htmx request attribute, if a click on it triggers it | `action` | `press` |
 | any other element whose `role` is `button`, `link`, `tab`, `menuitem`, `menuitemcheckbox`, `menuitemradio`, `checkbox`, `radio`, `switch` or `option` | `role-` and the role, such as `role-tab` | `press` |
 
 - `expect` (§8.7) applies to every kind.
@@ -242,14 +242,15 @@ called, so there is nothing to keep in step with swaps.
 - An SVG element isn't listed, even a link or one with an htmx request attribute. It has no `click()`, so no verb could
   work on it (§8).
 - An element that requests only on `load`, `revealed`, `intersect` or `every` isn't listed, because a click does
-  nothing to it. Infinite scroll is therefore out of an agent's reach in version 1 (§21.1).
+  nothing to it. Nor is one whose `click` listens elsewhere, as `click from:#other` or `from:outside` do. `from:body`
+  and `from:document` count, because a click on the element reaches them. Infinite scroll is therefore out of an agent's reach in version 1 (§21.1).
 - An element that htmx hasn't initialized, such as one inside `[hx-ignore]` (htmx.js:240-243), makes no htmx request.
   The client MUST treat it as a plain element.
 
 ### 5.2 Visible and reachable
 
-- A control is listed only if it is rendered: `checkVisibility()` passes with visibility checked, and no ancestor has
-  `aria-hidden="true"`.
+- A control is listed only if it is rendered: `checkVisibility()` passes with visibility checked, and neither the control
+  nor an ancestor has `aria-hidden="true"`, because assistive technology skips it then too.
 - A control that is inert is listed as `disabled`, and acting on it fails as `unreachable`.
 - While a modal dialog is open, `snapshot` and `query` list only the dialog and the controls inside it, and name it in
   `modal` as `{ ref, label }`. Naming any other control fails as `unreachable` and says which dialog is in the way. The
@@ -320,6 +321,8 @@ A `ref` is `h`, a number, a hyphen and four characters the client picks at rando
 - A ref from another document MUST fail as `gone`. Without the random part, an old `h7` would name whatever is seventh
   on the next page.
 - A number is never reused within a document, and a string of this form MUST NOT be matched against labels.
+  A step that gives one as its `label` fails as `not-found`, also for `expect` with `absent` (§8.7): it is far more
+  likely a ref in the wrong member than a label, and a pass would tell the agent that its control has gone.
 - The fingerprint is internal. A result or an error MUST NOT return the parts that a description (§5.6) leaves out, such
   as `hx-vals`, hidden inputs or the query string.
 - The client MAY forget refs to save memory, and using a forgotten one fails as `gone`. It MUST NOT forget one whose
@@ -642,7 +645,8 @@ person and an agent alike.
 
 ### 8.7 expect
 
-`expect` checks and changes nothing. Give `value`, `state`, or both.
+`expect` checks and changes nothing. Give `value`, `state`, or both, except that `absent` takes no `value`: that call is a
+`bad-call`, because a control that isn't there has no value.
 
 - `value` compares with the control's current value, or with the selected option's label or value. Without either
   field, `state` is `"present"`.

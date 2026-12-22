@@ -98,7 +98,7 @@
       "steps": [{ "call": "snapshot", "expect": { "controls": [{ "label": "Here" }] } }]
     },
     {
-      "name": "an htmx element is a control if its trigger includes click, and not if it requests only on other events",
+      "name": "an htmx element is a control if a click on it triggers it, and not if it requests only on other events or on clicks elsewhere",
       "sections": ["§5.1"],
       "requires": ["level-1"],
       "page": [
@@ -107,14 +107,17 @@
         "<div hx-post=\"/x\" hx-trigger=\"every 900s, click\">poll and click</div><span data-hx-delete=\"/x\">data prefix</span>",
         "<div hx-get=\"/x\" hx-trigger=\"load delay:900s\">load</div><div hx-get=\"/x\" hx-trigger=\"revealed delay:900s\">revealed</div>",
         "<div hx-get=\"/x\" hx-trigger=\"intersect delay:900s\">intersect</div><div hx-get=\"/x\" hx-trigger=\"every 900s\">every</div>",
-        "<div hx-get=\"/x\" hx-trigger=\"mouseenter\">hover</div>"
+        "<div hx-get=\"/x\" hx-trigger=\"mouseenter\">hover</div><button id=\"other\" hidden></button>",
+        "<div hx-get=\"/x\" hx-trigger=\"click from:#other\">from other</div><div hx-get=\"/x\" hx-trigger=\"click from:outside\">from outside</div>",
+        "<div hx-get=\"/x\" hx-trigger=\"click from:body\">from body</div>"
       ],
       "steps": [
         {
           "call": "snapshot",
           "expect": { "controls": [
             { "kind": "action", "label": "no trigger" }, { "kind": "action", "label": "click" }, { "kind": "action", "label": "load and click" },
-            { "kind": "action", "label": "poll and click" }, { "kind": "action", "label": "data prefix" }
+            { "kind": "action", "label": "poll and click" }, { "kind": "action", "label": "data prefix" },
+            { "kind": "action", "label": "from body" }
           ] }
         }
       ]

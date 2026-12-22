@@ -52,9 +52,9 @@ break.
 | Case | Broken in the copy, among others |
 |---|---|
 | `kinds` 1, 2, 3 | a file field gets `set`; any role counts; SVG elements are listed |
-| `kinds` 4, 5, 6 | shadow roots are entered; any trigger counts; an ignored element is an action |
+| `kinds` 4, 5, 6 | shadow roots are entered; any trigger counts; a click elsewhere counts; `from:body` doesn't; an ignored element is an action |
 | `kinds` 7, 8 | the form owner is ignored; the box nearest the first button gives the label |
-| `visible` 1, 2 | visibility isn't checked; `aria-hidden` is ignored |
+| `visible` 1, 2 | visibility isn't checked; `aria-hidden` is ignored; only an ancestor's counts |
 | `visible` 3, 4 | `aria-disabled` is ignored; an inert control can be used |
 | `modal` 1, 2, 3 | controls behind it are listed; any open dialog is modal; inertness passes into the dialog |
 | `modal` 4, 5, 6 | the last in the document wins; a hidden dialog is named; its controls read as `unreachable` |

@@ -20,6 +20,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The spec says four things the client already did, as the maintainer decided: a control with `aria-hidden="true"` on
+  itself isn't listed (§5.2); an htmx element is an action only if a click on it triggers it, so not with
+  `click from:#other` (§5.1); a ref given as a `label` is `not-found`, also for `expect` with `absent` (§5.5); and
+  `absent` with a `value` is a `bad-call` (§8.7).
 - The conformance runner checks every step, tag and action when it loads a case, and has `--skip-slow`.
 
 ### Fixed
