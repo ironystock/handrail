@@ -26,7 +26,7 @@
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Look" }] }],
-          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/next$" } }
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/next$" }, "stopped": { "$absent": true } }
         },
         { "look": "server", "until": true, "expect": [{ "method": "GET", "path": "/next", "query": "q=abc" }] },
         { "release": "next" },
@@ -42,7 +42,7 @@
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Save" }] }],
-          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/saved$" } }
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/saved$" }, "stopped": { "$absent": true } }
         },
         { "look": "server", "until": true, "expect": [{ "method": "POST", "path": "/saved", "query": "y=2" }] },
         { "release": "next" },

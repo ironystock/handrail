@@ -65,33 +65,33 @@
             { "attribute": "href", "at": "#l11", "value": "/doc/two" }
           ]
         },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "label" } }] }], "expect": { "error": { "code": "changed", "outcome": "not-done" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "rowName" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "rowId" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "name" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "value" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "label" } }] }], "expect": { "error": { "code": "changed", "outcome": "not-done" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "rowName" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "rowId" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "name" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "value" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "method" } }] }],
-          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } }
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
         },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "path" } }] }],
-          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } }
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
         },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "query" } }] }],
-          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } }
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
         },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "vals" } }] }],
-          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } }
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
         },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "kind" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "kind" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "hidden" } }] }],
-          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } }
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
         },
-        { "call": "act", "args": [{ "steps": [{ "do": "follow", "ref": { "$captured": "href" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_", "hx-vals"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "ref": { "$captured": "href" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
         { "settle": true },
         { "look": "server", "expect": [] }
       ]

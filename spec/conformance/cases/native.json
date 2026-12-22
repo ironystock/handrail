@@ -11,7 +11,7 @@
         { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Amount", "value": "250" }, { "do": "press", "label": "Send" }] }], "async": true, "as": "paying" },
         {
           "question": 1,
-          "expect": { "sentence": "Pays.", "do": "press", "control": { "label": "Send" }, "request": { "method": "POST", "path": "/pay" }, "entries": [{ "label": "Amount", "name": "amount", "value": "250", "setByAgent": true }] }
+          "expect": { "sentence": "Pays.", "do": "press", "control": { "label": "Send" }, "request": { "method": "POST", "path": "/pay", "origin": { "$absent": true } }, "entries": [{ "label": "Amount", "name": "amount", "value": "250", "setByAgent": true }] }
         },
         { "settle": true },
         { "look": "server", "expect": [] },
@@ -31,7 +31,13 @@
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send later" }] }], "async": true, "as": "later" },
         {
           "question": 1,
-          "expect": { "request": { "method": "GET", "path": "/later" }, "entries": { "$unordered": [{ "label": "Amount", "name": "amount", "value": "1" }, { "label": "Send later", "name": "when", "value": "later" }] } }
+          "expect": {
+            "request": { "method": "GET", "path": "/later", "origin": { "$absent": true } },
+            "entries": { "$unordered": [
+              { "label": "Amount", "name": "amount", "value": "1", "setByAgent": { "$absent": true } },
+              { "label": "Send later", "name": "when", "value": "later", "setByAgent": { "$absent": true } }
+            ] }
+          }
         },
         { "answer": false },
         { "await": "later", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },

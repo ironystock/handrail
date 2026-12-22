@@ -117,7 +117,11 @@
         { "answer": true },
         { "await": "go", "expectAt": { "": { "$lacks": ["Classified", "/hid"] }, "ok": true } },
         { "look": "recorded", "expectAt": { "events": { "$lacks": ["Classified", "/hid"] }, "rules.allow": [{ "request": { "method": "POST", "path": "/hid/x" } }] } },
-        { "look": "server", "expect": [{ "path": "/hid/x", "handrail": "agent" }] }
+        { "look": "server", "expect": [{ "path": "/hid/x", "handrail": "agent" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "again" },
+        { "question": 2 },
+        { "answer": false },
+        { "await": "again", "expect": { "ok": false }, "expectAt": { "": { "$lacks": ["Classified", "/hid"] } } }
       ]
     }
   ]

@@ -57,7 +57,11 @@
         {
           "look": "recorded",
           "expect": { "asked": [], "rules": { "allow": [
-            { "do": "press", "sentence": "Sure?", "control": { "request": "POST /native" }, "request": { "method": "POST", "path": "/native" }, "entries": [{ "label": "Name", "name": "n", "value": "x" }] }
+            {
+              "do": "press", "sentence": "Sure?", "control": { "request": "POST /native" },
+              "request": { "method": "POST", "path": "/native", "origin": { "$absent": true } },
+              "entries": [{ "label": "Name", "name": "n", "value": "x", "setByAgent": { "$absent": true } }]
+            }
           ] } }
         },
         { "settle": true },

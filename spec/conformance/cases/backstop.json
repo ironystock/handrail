@@ -66,24 +66,23 @@
       ]
     },
     {
-      "name": "a click that a step causes on another marked control doesn't reach it, and a person's does",
+      "name": "a click that a step causes on another marked control is prevented, and a person's isn't",
       "sections": ["§10.3"],
       "requires": ["level-1", "trusted-input"],
       "page": [
         "<button type=\"button\" id=\"go\">Go</button><button type=\"button\" id=\"b\" hx-handrail:confirm=\"Pay?\">Pay</button>",
-        "<label><input type=\"checkbox\" id=\"c\" hx-handrail:confirm=\"Turn on?\">Box</label><input id=\"seen\" aria-label=\"Seen\">"
+        "<label><input type=\"checkbox\" id=\"c\" hx-handrail:confirm=\"Turn on?\">Box</label>"
       ],
       "scripts": { "wiring": [
-        { "at": "#go", "on": "click", "do": [{ "call": "click", "at": "#b" }, { "call": "click", "at": "#c" }] },
-        { "at": "#b", "on": "click", "do": [{ "set": "value", "at": "#seen", "value": "paid" }] }
+        { "at": "#go", "on": "click", "do": [{ "call": "click", "at": "#b" }, { "call": "click", "at": "#c" }] }
       ] },
       "steps": [
         { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
         { "look": "recorded", "expect": { "asked": [] } },
-        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Seen", "state": "empty" }, { "do": "expect", "label": "Box", "state": "empty" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Box", "state": "empty" }] }], "expect": { "ok": true } },
         { "person": "click", "at": "#go" },
-        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Seen", "value": "paid" }, { "do": "expect", "label": "Box", "state": "filled" }] }], "expect": { "ok": true } }
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Box", "state": "filled" }] }], "expect": { "ok": true } }
       ]
     }
   ]

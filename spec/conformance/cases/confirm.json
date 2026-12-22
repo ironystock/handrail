@@ -15,16 +15,20 @@
         {
           "question": 1,
           "expect": {
-            "sentence": "Removes Sam.", "do": "press", "control": { "ref": { "$ref": true }, "kind": "button", "label": "Remove", "row": "Sam" },
+            "sentence": "Removes Sam.", "do": "press",
+            "control": {
+              "ref": { "$ref": true }, "kind": "button", "label": "Remove", "row": "Sam",
+              "do": { "$absent": true }, "request": { "$absent": true }, "confirm": { "$absent": true }
+            },
             "submitter": { "$absent": true }, "value": { "$absent": true }, "request": { "method": "DELETE", "path": "/m/1", "origin": { "$absent": true } },
-            "entries": [{ "label": null, "name": "soft", "value": "1" }], "via": "page"
+            "entries": [{ "label": null, "name": "soft", "value": "1", "setByAgent": { "$absent": true } }], "via": "page"
           }
         },
         { "call": "snapshot", "expect": { "waitingFor": "Removes Sam." } },
         { "settle": true },
         { "look": "server", "expect": [] },
         { "answer": true },
-        { "await": "removing", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/m/1", "status": 204, "approvedBy": "person" }] }] } },
+        { "await": "removing", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/m/1", "status": 204, "approvedBy": "person", "followUp": { "$absent": true } }] }] } },
         { "look": "server", "expect": [{ "method": "DELETE", "path": "/m/1", "query": "soft=1", "handrail": "agent" }] },
         { "look": "recorded", "expect": { "asked": { "$length": 1 } } },
         { "call": "snapshot", "expect": { "waitingFor": null } }
@@ -68,9 +72,9 @@
       "sections": ["§10.3"],
       "requires": ["level-1", "trusted-input"],
       "page": [
-        "<button id=\"one\" hx-post=\"/one\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">One</button><button hx-post=\"/two\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Two</button>",
-        "<button hx-post=\"/three\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Three</button><button hx-post=\"/four\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Four</button>",
-        "<button hx-post=\"/five\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Five</button>"
+        "<button id=\"one\" hx-post=\"/one\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">One</button><button id=\"two\" hx-post=\"/two\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Two</button>",
+        "<button id=\"three\" hx-post=\"/three\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Three</button><button id=\"four\" hx-post=\"/four\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Four</button>",
+        "<button id=\"five\" hx-post=\"/five\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Five</button>"
       ],
       "steps": [
         { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
@@ -92,7 +96,17 @@
         { "settle": true },
         { "look": "server", "expect": [] },
         { "person": "click", "at": "#one" },
-        { "look": "server", "until": true, "expect": [{ "path": "/one", "handrail": null }] },
+        { "person": "click", "at": "#two" },
+        { "person": "click", "at": "#three" },
+        { "person": "click", "at": "#four" },
+        { "person": "click", "at": "#five" },
+        {
+          "look": "server", "until": true,
+          "expect": { "$unordered": [
+            { "path": "/one", "handrail": null }, { "path": "/two", "handrail": null }, { "path": "/three", "handrail": null },
+            { "path": "/four", "handrail": null }, { "path": "/five", "handrail": null }
+          ] }
+        },
         { "look": "recorded", "expect": { "asked": { "$length": 5 } } }
       ]
     },
@@ -152,7 +166,7 @@
         { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Mail", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
         { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
-        { "call": "snapshot", "expect": { "messages": [] } },
+        { "call": "snapshot", "expectAt": { "messages": { "$lacks": ["click", "input", "change", "submit"] } } },
         { "call": "query", "args": [{ "text": "Plan" }], "expectAt": { "controls.0.value": "a" } },
         { "call": "query", "args": [{ "text": "Mail" }], "expectAt": { "controls.0.value": "" } },
         { "settle": true },

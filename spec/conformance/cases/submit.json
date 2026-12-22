@@ -99,7 +99,7 @@
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save draft" }, { "do": "submit", "label": "Loose" }, { "do": "submit", "label": "Skip" }] }],
-          "expect": { "ok": true }
+          "expect": { "ok": true }, "expectAt": { "steps.0.requests": [{ "method": "POST", "path": "/draft", "status": 204 }] }
         },
         { "look": "server", "expect": [{ "path": "/draft", "body": "a=" }, { "path": "/loose", "body": "e=nope" }, { "path": "/skip", "body": "s=" }] }
       ]

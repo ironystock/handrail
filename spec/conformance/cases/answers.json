@@ -53,7 +53,9 @@
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Plain" }] }],
-          "expect": { "ok": false, "error": { "step": 1, "code": "http", "outcome": "not-done" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 422 }] }] }
+          "expect": { "ok": false, "error": { "step": 1, "code": "http", "outcome": "not-done" }, "steps": [{ "requests": [
+            { "method": "POST", "path": "/x", "status": 422, "origin": { "$absent": true }, "approvedBy": { "$absent": true }, "followUp": { "$absent": true } }
+          ] }] }
         },
         { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Said no", "state": "present" }] }], "expect": { "ok": true } },
         {

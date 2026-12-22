@@ -48,6 +48,10 @@
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "ARIA" }] }],
           "expect": { "ok": false, "error": { "step": 1, "code": "disabled", "outcome": "not-done" } }
         },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Own" }] }],
+          "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } }
+        },
         { "settle": true },
         { "look": "server", "expect": [] }
       ]

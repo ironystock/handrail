@@ -91,7 +91,9 @@
       "scripts": {
         "wiring": [
           { "at": "document", "on": "input", "do": [{ "ajax": { "method": "POST", "path": "/input", "swap": "none" } }] },
-          { "at": "document", "on": "change", "do": [{ "ajax": { "method": "POST", "path": "/change", "swap": "none" } }] }
+          { "at": "document", "on": "change", "do": [{ "ajax": { "method": "POST", "path": "/change", "swap": "none" } }] },
+          { "at": "document", "on": "focusin", "do": [{ "ajax": { "method": "POST", "path": "/focusin", "swap": "none" } }] },
+          { "at": "document", "on": "click", "do": [{ "ajax": { "method": "POST", "path": "/click", "swap": "none" } }] }
         ]
       },
       "steps": [

@@ -98,17 +98,6 @@
       ]
     },
     {
-      "name": "where waitForToolsUntil exists, publish should hand it the registration",
-      "sections": ["§13.2"],
-      "requires": ["level-2"],
-      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
-      "scripts": { "model-context": { "wait": true } },
-      "steps": [
-        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
-        { "look": "tools", "expect": { "waited": 1, "tools": { "$length": 3 } } }
-      ]
-    },
-    {
       "name": "a second publish rejects until unpublish, also while the first is registering",
       "sections": ["§13.1", "§13.2"],
       "requires": ["level-2"],

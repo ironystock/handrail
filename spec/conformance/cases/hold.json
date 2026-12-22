@@ -23,13 +23,13 @@
         { "question": 1, "expect": { "sentence": "Removes Sam." } },
         { "ajax": { "method": "GET", "path": "/rows", "target": "#b", "swap": "innerHTML" } },
         { "answer": true },
-        { "await": "sam", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/m/1", "status": 200 }], "warnings": [{ "code": "detached" }] }] } },
+        { "await": "sam", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/m/1", "status": 200 }], "warnings": [{ "code": "detached" }] }] } },
         { "ajax": { "method": "GET", "path": "/same", "target": "#b", "swap": "innerHTML" } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Alex" }] }], "async": true, "as": "alex" },
         { "question": 2, "expect": { "sentence": "Removes Alex." } },
         { "ajax": { "method": "GET", "path": "/rows", "target": "#b", "swap": "innerMorph" } },
         { "answer": true },
-        { "await": "alex", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/m/2", "status": 200 }], "warnings": { "$absent": true } }] } },
+        { "await": "alex", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/m/2", "status": 200 }], "warnings": { "$absent": true } }] } },
         { "call": "snapshot", "expectAt": { "controls.*.row": ["Jo"] } },
         { "look": "server", "expect": [{ "path": "/rows" }, { "path": "/m/1", "handrail": "agent" }, { "path": "/same" }, { "path": "/rows" }, { "path": "/m/2", "handrail": "agent" }] }
       ]

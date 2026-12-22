@@ -7,7 +7,7 @@
       "requires": ["level-1"],
       "page": [
         "<label>Plan <select id=\"p\" name=\"plan\" hx-post=\"/plan\" hx-swap=\"none\" hx-handrail:confirm=\"Changes the plan.\"><option>free</option><option>paid</option></select></label>",
-        "<i id=\"input-once\"></i><i id=\"change-once\"></i>"
+        "<button type=\"button\" id=\"input-once\">I</button><button type=\"button\" id=\"change-once\">C</button>"
       ],
       "scripts": {
         "wiring": [
@@ -24,7 +24,8 @@
         { "await": "setting", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/plan", "approvedBy": "person" }] }] } },
         { "call": "snapshot", "expectAt": { "controls.0.value": "paid" } },
         { "settle": true },
-        { "look": "server", "expect": [{ "path": "/plan", "body": "plan=paid", "handrail": "agent" }] }
+        { "look": "server", "expect": [{ "path": "/plan", "body": "plan=paid", "handrail": "agent" }] },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Plan"] } }
       ]
     },
     {

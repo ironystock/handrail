@@ -46,7 +46,7 @@
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
-          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/x", "status": 200 }] }] },
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/x", "status": 200 }], "warnings": { "$absent": true } }] },
           "expectAt": { "steps.0": { "$lacks": "detached" } }
         }
       ]
@@ -117,7 +117,7 @@
         },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
-          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/a", "status": 200 }], "warnings": [{ "code": "follow-up-failed", "message": { "$match": "declined" } }] }] }
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/a", "status": 200 }], "warnings": [{ "code": "follow-up-failed", "message": { "$match": "declined" } }] }] }
         },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Again" }] }],

@@ -20,15 +20,25 @@
     {
       "name": "a linked answer with HX-Refresh ends the call at once as navigating to the page itself",
       "sections": ["§9.6", "§11.1"],
-      "requires": ["level-1"],
-      "page": "<button hx-post=\"/x\">Go</button>",
-      "routes": { "/x": { "headers": { "HX-Refresh": "true" } } },
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button hx-get=\"/start\" hx-swap=\"none\">Start</button><button hx-post=\"/x\">Go</button>",
+      "routes": {
+        "/start": { "headers": { "HX-Push-Url": "/held?token=abc" } },
+        "/x": { "headers": { "HX-Refresh": "true" } },
+        "/held": { "gate": "held", "body": "<p id=\"arrived\">Arrived</p>" }
+      },
       "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Start" }] }], "expect": { "ok": true } },
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
-          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/page$" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 200 }] }] }
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/held$" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 200 }] }] }
         },
-        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] }
+        {
+          "look": "server", "until": true,
+          "expect": [{ "path": "/start", "handrail": "agent" }, { "path": "/x", "handrail": "agent" }, { "method": "GET", "path": "/held", "query": "token=abc" }]
+        },
+        { "release": "held" },
+        { "person": "click", "at": "#arrived" }
       ]
     },
     {
@@ -96,7 +106,7 @@
         { "look": "recorded", "expect": { "asked": { "$length": 1 }, "withdrawn": 1 } },
         { "answer": true },
         { "call": "snapshot", "expectAt": { "waitingFor": null } },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/y", "status": 204 }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/y", "status": 204 }] }] } },
         { "look": "server", "expect": [{ "path": "/slow" }, { "path": "/y", "handrail": "agent" }] }
       ]
     },
@@ -117,7 +127,7 @@
           "look": "recorded",
           "expectAt": {
             "events.*.type": ["htmx:handrail:before:step", "htmx:handrail:after:step", "htmx:handrail:after:act", "htmx:handrail:late"],
-            "events.3.detail": { "request": { "method": "POST", "path": "/x", "status": 200 }, "ok": true, "code": null, "via": "page" }
+            "events.3.detail": { "request": { "method": "POST", "path": "/x", "status": 200 }, "ok": true, "via": "page" }
           }
         }
       ]

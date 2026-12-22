@@ -120,8 +120,8 @@
         { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "More" }] }], "expect": { "ok": true, "steps": [{ "unchanged": true, "requests": [] }] } },
         { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "Other" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/toggle" }] }] } },
         { "actions": [{ "call": "showModal", "at": "#edit" }] },
-        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/closed" }] }] } },
-        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/closed", "status": 204 }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
         { "settle": true },
         { "look": "server", "expect": [{ "path": "/summary" }, { "path": "/summary" }, { "path": "/toggle" }, { "path": "/closed" }] }
       ]
