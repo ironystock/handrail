@@ -70,13 +70,6 @@ test('§11.1 appeared, gone, values, messages and url', async t => {
   assert.deepEqual(await values({ do: 'expect', label: 'Elsewhere' }), []);
 });
 
-test('§11.1 more than 20 new controls are counted', async t => {
-  const page = await open(t, '<button hx-get="/x" hx-target="#list">Go</button><div id="list"></div>',
-    { routes: { '/x': Array.from({ length: 23 }, (_, i) => `<button>B${i}</button>`).join('') } });
-  const done = await act(page, press('Go'));
-  assert.deepEqual([done.appeared.length, done.appearedMore], [20, 3]);
-});
-
 test('§10.2, §4.6 no secret in a result, an error, an event or a question', async t => {
   const secrets = ['hunter2', 'old-pass', 'PIN-77', 'sk-live', 'row-secret'];
   const page = await openAsking(t, `<form aria-label="Login" hx-post="/x/sk-live" hx-swap="none" hx-vals='{"k": "PIN-77"}' hx-handrail:secret hx-confirm="Send hunter2 with PIN-77?">

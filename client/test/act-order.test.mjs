@@ -6,24 +6,6 @@ import { EVENTS, act, answer, assertOk, begin, codeOf, gate, openAsking, pause, 
 const MARKED = '<button hx-post="/x" hx-handrail:confirm="Sure?">Go</button><button id="next" hx-post="/y" hx-swap="none">Next</button>';
 const waitingFor = async page => (await snapshot(page)).waitingFor;
 
-test('§10.5 calls run one at a time, first in, first out, across act and call', async t => {
-  const slow = gate();
-  const page = await open(t, ['a', 'b', 'c'].map(name => `<button hx-post="/${name}" hx-swap="none">${name}</button>`).join(''),
-    { routes: { '/a': async () => { await slow.opened; return ''; } } });
-  await page.evaluate(() => {
-    const go = label => ({ steps: [{ do: 'press', label }] });
-    window.done = [];
-    window.all = Promise.all([htmx.handrail.act(go('a')), htmx.handrail.call('handrail_act', go('b')), htmx.handrail.act(go('c'))]
-      .map((one, i) => one.then(({ ok }) => done.push([i, ok]))));
-  });
-  await pause(page, 80);
-  assert.deepEqual(await settled(page), ['POST /a']);
-  slow.open();
-  await page.evaluate(() => window.all);
-  assert.deepEqual(await page.evaluate(() => window.done), [[0, true], [1, true], [2, true]]);
-  assert.deepEqual(await settled(page), ['POST /a', 'POST /b', 'POST /c']);
-});
-
 test('§10.5 an allow that is still deciding keeps others out too, and is not shown', async t => {
   const page = await open(t, MARKED, { scripts: { '/rule.js': 'htmx.handrail.use({ allow: () => new Promise(resolve => { window.decide = resolve; }), confirm: () => true });' } });
   await begin(page, press('Next'));

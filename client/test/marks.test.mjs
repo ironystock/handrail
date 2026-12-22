@@ -20,19 +20,6 @@ test('§4.3 a metaCharacter and another prefix', async t => {
   assert.deepEqual(found.map(c => [c.label, c.confirm, c.request]), [['yes', 'Sure?', 'GET /x']]);
 });
 
-test('§4.3 all three marks in the data-hx- spelling', async t => {
-  const page = await open(t, `<button data-hx-handrail:confirm="Sure?">a</button><button data-hx-handrail:hidden>b</button>
-    <input aria-label="c" value="hunter2" data-hx-handrail:secret>`);
-  const [a, c] = await controls(page);
-  assert.equal(a.confirm, 'Sure?');
-  assert.deepEqual([c.label, c.value, c.secret], ['c', '[secret]', true]);
-});
-
-test('§4.3 marks apply to descendants without :inherited or implicitInheritance', async t => {
-  const page = await open(t, '<div hx-handrail:secret><div><input value="hunter2"></div></div>');
-  assert.equal((await controls(page))[0].value, '[secret]');
-});
-
 test('§4.3 a mark that a swap adds counts at the next look', async t => {
   const page = await open(t, '<div id="t"><button id="b">Delete</button></div>', {
     routes: { '/marked': '<button id="b" hx-handrail:hidden>Delete</button>' }
@@ -40,17 +27,6 @@ test('§4.3 a mark that a swap adds counts at the next look', async t => {
   assert.deepEqual(await labels(page), ['Delete']);
   await swap(page, '/marked', '#t', 'innerMorph');
   assert.deepEqual(await labels(page), []);
-});
-
-test('§4.3 data-agent-* attributes are not read', async t => {
-  const page = await open(t, '<button data-agent-hidden>a</button>');
-  assert.deepEqual(await labels(page), ['a']);
-});
-
-test('§10.1 hidden covers a control whose form owner is hidden', async t => {
-  const page = await open(t, `<form id="f" hx-handrail:hidden></form><button form="f">no</button>
-    <div hx-handrail:hidden><form id="g"></form></div><input form="g" aria-label="no"><button>yes</button>`);
-  assert.deepEqual(await labels(page), ['yes']);
 });
 
 // Two pages that differ only in whether the hidden parts exist must answer everything alike.

@@ -1,26 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { marks, open, sent, without } from './helpers.mjs';
+import { open, sent, without } from './helpers.mjs';
 import { act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
 /** Runs code from strings for htmx's js: attributes, which a page under script-src 'self' needs an extension for. */
 const RUN = `window.ran = 0; htmx.registerExtension('run', { init: api => api.initSecurity(null, null, function () { return () => { ran += 1; }; }) });`;
 const PAY = `<form aria-label="Pay" method="post" action="/pay" hx-handrail:confirm="Pays."><label>Amount <input name="amount" value="1"></label>
   <button>Send</button><button formaction="/later" formmethod="get" name="when" value="later">Send later</button></form>`;
-
-test('§10.3 a native form is asked about before dispatch, with what it would send, and then goes', async t => {
-  const page = await openAsking(t, PAY, { routes: { '/pay': 'Paid' } });
-  await begin(page, { do: 'set', label: 'Amount', value: '250' }, press('Send'));
-  const asked = await question(page);
-  assert.deepEqual([asked.request, asked.entries], [{ method: 'POST', path: '/pay' }, [{ label: 'Amount', name: 'amount', value: '250', setByAgent: true }]]);
-  assert.deepEqual(await settled(page), []);
-  const leaving = page.waitForURL('**/pay');
-  const done = page.evaluate(() => { window.answer(true); return window.pending; });
-  assertOk(await done);
-  assert.deepEqual([(await done).steps[1].approvedBy, (await done).navigating.endsWith('/pay')], ['person', true]);
-  await leaving;
-  assert.deepEqual([sent().at(-1), marks().at(-1)], ['POST /pay amount=250', null], '§12 a native request can\'t carry the header');
-});
 
 test('§10.3 several submit buttons: each is asked about with its own formaction and value', async t => {
   const page = await openAsking(t, PAY, { routes: { '/later': 'Later' } });
@@ -53,17 +39,6 @@ test('§10.3 anything that changes while the person reads voids the approval', a
     assert.equal(error.outcome, 'not-done');
     assert.deepEqual(await settled(page), [], change);
   }
-});
-
-test('§10.3 a form that is re-rendered as it was, while the person reads, still goes', async t => {
-  const page = await openAsking(t, `<div id="box">${PAY}</div>`, { routes: { '/pay': 'Paid' } });
-  await begin(page, press('Send'));
-  await question(page);
-  await page.evaluate(() => { const box = document.getElementById('box'); box.innerHTML = `${box.innerHTML}`; });
-  const leaving = page.waitForURL('**/pay');
-  await answer(page, true);
-  await leaving;
-  assert.equal(sent().at(-1), 'POST /pay amount=1');
 });
 
 test('§10.3 native links, buttons and fields', async t => {

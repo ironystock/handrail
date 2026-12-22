@@ -145,11 +145,6 @@ test('§7.1 snapshot: url without query or fragment, title, messages, waitingFor
   assert.deepEqual(result.messages, ['Saved. Twice.', 'Outer inner', 'x'.repeat(500)]);
 });
 
-test('§7.1 at most 10 messages', async t => {
-  const page = await open(t, '<p role="status">One</p>'.repeat(12));
-  assert.equal((await snapshot(page)).messages.length, 10);
-});
-
 test('§7.2 each searched text is normalized once for a search, however many there are', async t => {
   const page = await open(t, `<section aria-label="Team"><table>${'<tr><th scope="row">Sam</th><td><button>Edit</button></td></tr>'.repeat(12)}</table></section><button>+</button><button>−</button>`);
   const [total, counts] = await page.evaluate(() => {

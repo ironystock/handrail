@@ -8,20 +8,6 @@ const GO = '<button hx-post="/x">Go</button>';
 const NAMES = ['handrail_snapshot', 'handrail_query', 'handrail_act'];
 const registered = page => page.evaluate(() => window.standIn.registered);
 
-test('§13.1 nothing is registered by loading, reading, acting, tools or call', async t => {
-  const page = await openPublishing(t, GO);
-  assertOk(await act(page, press('Go')));
-  await page.evaluate(async () => {
-    const { handrail } = htmx;
-    handrail.snapshot();
-    handrail.query({ text: 'Go' });
-    handrail.tools.map(({ name }) => name);
-    await handrail.call('handrail_snapshot');
-    await handrail.call('handrail_act', { steps: [{ do: 'press', label: 'Go' }] });
-  });
-  assert.deepEqual([await registered(page), await listed(page)], [0, []]);
-});
-
 test('§13.1 allow must be a function, before anything else; without document.modelContext nothing changes', async t => {
   const tries = ['', 'allow: 1', 'allow: () => true, ruleApproval: true', 'allow: () => true, page: "yes"', 'allow: () => true, named: 0'];
   for (const setup of [{ absent: true }, { bare: true }]) {

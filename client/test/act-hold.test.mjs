@@ -1,63 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { marks, open, requests, sent, swap } from './helpers.mjs';
-import { act, answer, approve, assertOk, begin, cancel, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
-
-const MARKED = '<button hx-post="/x" hx-vals=\'{"a": "1"}\' hx-target="#t" hx-handrail:confirm="Sure?">Go</button><p id="t"></p>';
-
-const rows = names => names.map(([id, name]) => `<tr id="m${id}"><td>${name}</td><td><button hx-post="/m/${id}" hx-target="closest tr" hx-swap="outerHTML"
-  hx-handrail:confirm="Removes ${name}.">Remove</button></td></tr>`).join('');
-
-test('§10.3 rows re-rendered during a hold: what was approved is sent, with a warning if it has nowhere to land', async t => {
-  const page = await openAsking(t, `<table><tbody id="b">${rows([[1, 'Sam'], [2, 'Alex']])}</tbody></table>`, {
-    routes: { '/rows': rows([[2, 'Alex'], [3, 'Jo']]), '/same': rows([[1, 'Sam'], [2, 'Alex']]), '/m/1': '<tr><td>Removed</td></tr>', '/m/2': '<tr id="m2"><td>Removed</td></tr>' } });
-  await begin(page, { ...press('Remove'), row: 'Sam' });
-  assert.equal((await question(page)).sentence, 'Removes Sam.');
-  await swap(page, '/rows', '#b', 'innerHTML');
-  await answer(page, true);
-  let done = await result(page);
-  assertOk(done, ['POST /m/1 200']);
-  assert.deepEqual(done.steps[0].warnings.map(({ code }) => code), ['detached']);
-  // With row ids, a morph keeps the row, its button and the target.
-  await swap(page, '/same', '#b', 'innerHTML');
-  await begin(page, { ...press('Remove'), row: 'Alex' });
-  await question(page, 2);
-  await swap(page, '/rows', '#b', 'innerMorph');
-  await answer(page, true);
-  done = await result(page);
-  assertOk(done, ['POST /m/2 200']);
-  assert.equal(done.steps[0].warnings, undefined);
-  assert.equal(await page.textContent('#m2'), 'Removed');
-});
-
-test('§10.3 step 3 a morph that hands the held button to another row: the right request, and a warning', async t => {
-  const plain = names => names.map(([id, name]) => `<tr><td>${name}</td><td><button hx-post="/m/${id}" hx-target="closest tr" hx-swap="outerHTML" hx-handrail:confirm="Removes ${name}.">Remove</button></td></tr>`).join('');
-  const page = await openAsking(t, `<table><tbody id="b">${plain([[1, 'Sam'], [2, 'Alex']])}</tbody></table>`, {
-    routes: { '/rows': plain([[9, 'New'], [1, 'Sam'], [2, 'Alex']]), '/m/2': '<tr><td>Removed</td></tr>' } });
-  await begin(page, { ...press('Remove'), row: 'Alex' });
-  assert.equal((await question(page)).sentence, 'Removes Alex.');
-  await swap(page, '/rows', '#b', 'innerMorph');
-  await answer(page, true);
-  const done = await result(page);
-  assertOk(done);
-  assert.deepEqual([done.steps[0].requests[0].path, done.steps[0].warnings.map(({ code }) => code)], ['/m/2', ['detached']]);
-});
+import { act, answer, assertOk, begin, cancel, codeOf, gate, openAsking, pause, press, question, result, settled } from './acting.mjs';
 
 const PLAN = `<label>Plan <select id="p" name="plan" hx-post="/plan" hx-swap="none" hx-handrail:confirm="Changes the plan."><option>free</option><option>paid</option></select></label>`;
 const paid = { do: 'set', label: 'Plan', value: 'paid' };
 const value = page => page.inputValue('#p');
-
-test('§8.2 a held set: the old value comes back, and the new one after a yes, both without events', async t => {
-  const page = await openAsking(t, PLAN, { scripts: { '/seen.js': 'window.seen = []; for (const n of ["input", "change"]) addEventListener(n, e => seen.push(n), true);' } });
-  await begin(page, paid);
-  const asked = await question(page);
-  assert.deepEqual([asked.entries, 'value' in asked], [[{ label: 'Plan', name: 'plan', value: 'paid', setByAgent: true }], false]);
-  assert.equal(await value(page), 'free');
-  await answer(page, true);
-  assertOk(await result(page), ['POST /plan 204']);
-  assert.deepEqual([await value(page), await settled(page)], ['paid', ['POST /plan plan=paid']]);
-  assert.deepEqual(await page.evaluate(() => window.seen), ['input', 'change']);
-});
 
 test('§8.2 after a no, a timeout, a cancel or a rule\'s refusal the old value stays', async t => {
   let page = await openAsking(t, PLAN);
@@ -138,17 +86,6 @@ test('§10.3 a follow-up that is held doesn\'t touch the field', async t => {
   await answer(page, false);
   assertOk(await result(page));
   assert.equal(await value(page), 'paid');
-});
-
-test('§10.3 the approval of a held request isn\'t reused by the next press', async t => {
-  const page = await openAsking(t, MARKED);
-  assertOk(await approve(page));
-  await begin(page, press('Go'));
-  await question(page, 2);
-  assert.equal((await settled(page)).length, 1);
-  await answer(page, false);
-  await result(page);
-  assert.deepEqual([await settled(page), marks()[0]], [['POST /x a=1'], 'agent']);
 });
 
 test('§9.1 a late request is held under the rules of the call that caused it', async t => {

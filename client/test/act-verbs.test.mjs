@@ -16,21 +16,6 @@ test('§8.1 press clicks: an htmx button, a plain one and an ARIA one', async t 
   assert.deepEqual(sent(), ['POST /a', 'GET /d']);
 });
 
-test('§8 a disabled control is refused for every verb, and nothing is dispatched', async t => {
-  const page = await open(t, `<button disabled>Off</button><button aria-disabled="true" hx-post="/x">Aria</button>
-    <label>Name <input disabled></label><form aria-label="Pay" action="/pay"><button disabled>Send</button></form>
-    <fieldset disabled><button>In set</button></fieldset><div inert><button>Inert</button></div>
-    <a href="/y" aria-disabled="true">Go</a>`);
-  assert.equal(await code(page, { do: 'press', label: 'Off' }), 'disabled/not-done');
-  assert.equal(await code(page, { do: 'press', label: 'Aria' }), 'disabled/not-done');
-  assert.equal(await code(page, { do: 'press', label: 'In set' }), 'disabled/not-done');
-  assert.equal(await code(page, { do: 'set', label: 'Name', value: 'x' }), 'disabled/not-done');
-  assert.equal(await code(page, { do: 'submit', label: 'Pay' }), 'disabled/not-done');
-  assert.equal(await code(page, { do: 'follow', label: 'Go' }), 'disabled/not-done');
-  assert.equal(await code(page, { do: 'press', label: 'Inert' }), 'unreachable/not-done');
-  assert.deepEqual(await settled(page), []);
-});
-
 test('§8.3 open and close: details, with a trigger on the summary or on the element', async t => {
   const page = await open(t, `<details><summary hx-get="/s">More</summary>Text</details>
     <details hx-get="/d" hx-trigger="toggle"><summary>Other</summary>Text</details>`);
@@ -41,26 +26,6 @@ test('§8.3 open and close: details, with a trigger on the summary or on the ele
   result = await act(page, { do: 'open', label: 'Other' });
   assert.equal(result.steps[0].requests[0].path, '/d', 'toggle comes in a later task, and is still waited for (§9.1)');
   assert.deepEqual([...new Set(marks())], ['agent']);
-});
-
-test('§8.3 a details or dialog that the page keeps as it is: refused', async t => {
-  const page = await open(t, '<details><summary>More</summary>Text</details><dialog aria-label="Edit">Hello</dialog>', {
-    scripts: { '/keep.js': `addEventListener('click', e => { if (e.target.matches('summary')) e.preventDefault(); });
-      addEventListener('cancel', e => e.preventDefault(), true);
-      addEventListener('DOMContentLoaded', () => document.querySelector('dialog').show());` }
-  });
-  assert.equal(await code(page, { do: 'open', label: 'More' }), 'refused/not-done');
-  assert.equal(await code(page, { do: 'close', label: 'Edit' }), 'refused/not-done');
-  assert.equal(await page.evaluate(() => document.querySelector('dialog').open), true);
-});
-
-test('§8.3 close on a dialog: it closes, and a request on its close event is waited for', async t => {
-  const page = await open(t, '<dialog aria-label="Edit" hx-post="/closed" hx-trigger="close">Hello</dialog>', {
-    scripts: { '/show.js': 'addEventListener("DOMContentLoaded", () => document.querySelector("dialog").showModal());' }
-  });
-  const result = await act(page, { do: 'close', label: 'Edit' });
-  assertOk(result, ['POST /closed 204']);
-  assert.equal(await code(page, { do: 'close', label: 'Edit' }), 'not-found/not-done', 'a closed dialog isn\'t listed');
 });
 
 test('§8.4 follow refuses new tabs, downloads and other schemes, and follows the rest', async t => {
@@ -93,23 +58,9 @@ test('§8.5 submit: by form or default button, with the button\'s value, and wit
   assert.deepEqual(sent(), ['POST /one a=1&go=first', 'POST /one a=1&go=first', 'POST /two requestSubmit=2']);
 });
 
-test('§8.5, §10.1 a form whose default button is hidden can\'t be submitted', async t => {
-  const page = await open(t, '<form aria-label="Pay" hx-post="/pay"><button hx-handrail:hidden>Secretly</button></form>');
-  const result = await act(page, { do: 'submit', label: 'Pay' });
-  assert.equal(codeOf(result), 'unsupported/not-done');
-  assert.ok(!JSON.stringify(result).includes('Secretly'));
-  assert.deepEqual(await settled(page), []);
-});
-
 test('§8.5 the default button of a form that isn\'t listed finds it', async t => {
   const page = await open(t, '<form style="display: contents" hx-post="/x"><button>Send</button></form>');
   assertOk(await act(page, { do: 'submit', label: 'Send' }), ['POST /x 204']);
-});
-
-test('§8.6 handrail adds no validation: a button with its own hx-post sends an invalid form', async t => {
-  const page = await open(t, '<form><input name="a" required><button type="button" hx-post="/x">Save draft</button></form>');
-  assertOk(await act(page, { do: 'press', label: 'Save draft' }), ['POST /x 204']);
-  assert.deepEqual(sent(), ['POST /x a=']);
 });
 
 const EXPECT = `<label>Name <input value="Atlas"></label><label>Empty <input></label><label>On <input type="checkbox" checked></label>

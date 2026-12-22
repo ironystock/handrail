@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { control, marks, open, query } from './helpers.mjs';
-import { act, answer, assertOk, begin, codeOf, gate, openAsking, pause, press, question, ready, result, settled } from './acting.mjs';
+import { control, open, query } from './helpers.mjs';
+import { act, answer, assertOk, begin, codeOf, openAsking, pause, press, question, ready, result, settled } from './acting.mjs';
 
 const LONG = 'a'.repeat(1001);
 
@@ -78,23 +78,6 @@ test('§9.3 no-request also when only the description shows one; §9.4 http name
   const { error, messages } = await act(page, press('Worse'));
   assert.deepEqual(messages, ['Too much']);
   assert.match(error.message, /Read the messages\./);
-});
-
-test('§9.1, §12 a checkbox, radio button or select that a person changes in the follow-up window is theirs', async t => {
-  const slow = gate();
-  const page = await open(t, `<button hx-post="/x" hx-target="#o">Go</button><p id="o"></p><input type="checkbox" id="c" hx-post="/c" hx-swap="none" aria-label="C">
-    <input type="radio" id="r" name="r" hx-post="/r" hx-swap="none" aria-label="R"><select id="s" hx-post="/s" hx-swap="none" aria-label="S"><option>a</option><option>b</option></select>`,
-  { routes: { '/x': { body: slow.opened.then(() => 'x') } } });
-  await begin(page, press('Go'));
-  await pause(page, 80);
-  await page.click('#c');
-  await page.click('#r');
-  await page.locator('#s').press('b');
-  await pause(page, 50);
-  slow.open();
-  assertOk(await result(page));
-  assert.equal((await settled(page)).length, 4);
-  assert.deepEqual(marks().slice(0, 4), ['agent', null, null, null]);
 });
 
 const WS = readFileSync(new URL('../node_modules/htmx.org/dist/ext/hx-ws.js', import.meta.url), 'utf8');

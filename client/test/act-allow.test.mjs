@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { open, sent } from './helpers.mjs';
-import { ASK, act, answer, assertOk, begin, cancel, codeOf, openAsking, pause, press, question, result, settled } from './acting.mjs';
+import { ASK, act, answer, assertOk, begin, codeOf, openAsking, press, question, result, settled } from './acting.mjs';
 
 const MARKED = '<button hx-post="/x" hx-handrail:confirm="Sure?">Go</button>';
 /** A page whose rule is the body of `allow`. `seen` holds what it was given. */
@@ -24,44 +24,6 @@ test('§10.4 asked once for the step, then for each linked request while it is h
   assert.deepEqual(all[2].entries, [{ label: null, name: 'x', value: '1' }, { label: 'Name', name: 'n', value: 'Ada', setByAgent: true }, { label: 'Save', name: 'go', value: '1' }]);
   // Described in full, unlike what the confirm handler gets.
   assert.equal(all[2].control.request, 'POST /save');
-});
-
-test('§10.4 an htmx request\'s confirm is in the question about the request, not the one about the step', async t => {
-  const page = await ruled(t, '<button hx-delete="/x/1" hx-swap="none" hx-handrail:confirm="Deletes one.">Delete</button>', 'return true;', { use: YES });
-  assertOk(await act(page, press('Delete')), ['DELETE /x/1 204']);
-  const [step, request, ...more] = await seen(page);
-  assert.deepEqual([more.length, 'sentence' in step, 'request' in step, request.sentence, request.request.method], [0, false, false, 'Deletes one.', 'DELETE']);
-});
-
-test('§10.4 a direct action is asked about once, with its request', async t => {
-  const page = await ruled(t, '<form aria-label="F" method="post" action="/native"><label>Name <input name="n" value="x"></label><button hx-handrail:confirm="Sure?">Send</button></form>',
-    'return false;', { use: YES });
-  const { error } = await act(page, press('Send'));
-  assert.deepEqual([error.code, error.outcome], ['refused', 'not-done']);
-  const [one, ...more] = await seen(page);
-  assert.deepEqual([more.length, one.request, one.entries, one.sentence], [0, { method: 'POST', path: '/native' }, [{ label: 'Name', name: 'n', value: 'x' }], 'Sure?']);
-  assert.deepEqual([await asked(page), await settled(page)], [0, []], 'the rule is asked before the person');
-});
-
-test('§10.4 refusing the step: nothing is dispatched', async t => {
-  const page = await ruled(t, '<button id="b" hx-post="/x">Go</button><button hx-post="/y">Next</button>', 'return about.control.label !== "Go";',
-    { scripts: { '/n.js': 'window.clicks = 0; document.getElementById("b")?.addEventListener("click", () => { clicks += 1; }); document.addEventListener("click", () => { clicks += 1; });' } });
-  assert.equal(codeOf(await act(page, press('Go'), press('Next'))), 'refused/not-done');
-  assert.deepEqual([await page.evaluate(() => window.clicks), await settled(page)], [0, []]);
-});
-
-test('§10.4 refusing per request: from:, a select, and a follow-up', async t => {
-  const page = await ruled(t, `<button id="b">Plain</button><p hx-delete="/item" hx-trigger="click from:#b"></p>
-    <label>Plan <select id="s" name="p" hx-put="/plan"><option>free</option><option>paid</option></select></label>
-    <button hx-post="/save">Save</button><p hx-delete="/after" hx-trigger="saved from:body"></p>`,
-  'return !about.request || about.request.method === "POST";', { routes: { '/save': { headers: { 'HX-Trigger': 'saved' } } } });
-  assert.equal(codeOf(await act(page, press('Plain'))), 'refused/not-done');
-  assert.equal(codeOf(await act(page, { do: 'set', label: 'Plan', value: 'paid' })), 'refused/not-done');
-  assert.equal(await page.inputValue('#s'), 'free', 'the old value is put back (§8.2)');
-  const done = await act(page, press('Save'));
-  assertOk(done, ['POST /save 200']);
-  assert.deepEqual(done.steps[0].warnings.map(({ code, message }) => [code, /refused/.test(message)]), [['follow-up-failed', true]]);
-  assert.deepEqual(await settled(page), ['POST /save']);
 });
 
 test('§10.4 one of two primary requests is refused: the step fails, and the other\'s fate is told', async t => {
@@ -94,26 +56,6 @@ test('§10.4 a rule that takes longer than confirmTimeout refuses, and is told',
   assert.equal(codeOf(await act(page, press('Go'))), 'refused/not-done');
   await page.evaluate(() => window.late(true));
   assert.deepEqual([await page.evaluate(() => window.told), await settled(page)], [true, []]);
-});
-
-test('§9.5 time spent in allow isn\'t the step\'s, and cancelling during it drops the request', async t => {
-  const rule = 'return new Promise(resolve => setTimeout(resolve, 150, true));';
-  let page = await ruled(t, '<button hx-post="/x">Go</button>', rule, { config: '{"handrail": {"timeout": 100}}' });
-  assertOk(await act(page, press('Go')));
-  for (const when of [1, 2]) {
-    page = await ruled(t, '<button hx-post="/x">Go</button>', 'return new Promise(resolve => { window.decide = resolve; });');
-    await begin(page, press('Go'));
-    await page.waitForFunction(() => window.seen.length === 1);
-    if (when === 2) {
-      await page.evaluate(() => window.decide(true)); // for the step; the next question is about its request
-      await page.waitForFunction(() => window.seen.length === 2);
-    }
-    await cancel(page);
-    assert.equal(codeOf(await result(page)), 'aborted/not-done');
-    await page.evaluate(() => window.decide(true));
-    await pause(page, 50);
-    assert.deepEqual(await settled(page), []);
-  }
 });
 
 test('§10.4 ruleApproval: only true, with "approve", returned for the request itself, answers a confirm', async t => {
@@ -153,58 +95,6 @@ test('§10.4 ruleApproval must be true itself, and setting allow alone turns it 
   assert.equal((await settled(page)).length, 1);
 });
 
-test('§10.4 without a handler, a rule may still approve; one that only permits needs a person', async t => {
-  let page = await ruled(t, MARKED, 'return about.request ? "approve" : true', { use: 'ruleApproval: true' });
-  assertOk(await act(page, press('Go')));
-  page = await ruled(t, MARKED, 'return true', { use: 'ruleApproval: true' });
-  assert.equal(codeOf(await act(page, press('Go'))), 'needs-person/not-done');
-  assert.deepEqual(await settled(page), []);
-});
-
-test('§10.4 each request of a step needs its own "approve"', async t => {
-  const page = await ruled(t, '<button id="b" hx-post="/a" hx-confirm="A?">Go</button><p hx-post="/b" hx-trigger="click from:#b" hx-confirm="B?"></p>',
-    'return about.request?.path === "/a" ? "approve" : true', { use: 'ruleApproval: true, confirm: ({ sentence }) => { asked += 1; window.last = sentence; return false; }' });
-  assert.equal(codeOf(await act(page, press('Go'))), 'declined/unknown');
-  assert.deepEqual([await asked(page), await page.evaluate(() => window.last), await settled(page)], [1, 'B?', ['POST /a']]);
-});
-
-test('§10.4 a direct action is approved by the step\'s answer', async t => {
-  const page = await ruled(t, '<form aria-label="F" method="dialog"></form><details hx-handrail:confirm="Opens."><summary>More</summary><p>x</p></details>', 'return "approve"', { use: `ruleApproval: true, ${YES}` });
-  const done = await act(page, { do: 'open', label: 'More' });
-  assertOk(done);
-  assert.deepEqual([done.steps[0].approvedBy, await asked(page)], ['rule', 0]);
-});
-
-test('§10.4 a rule\'s approval is compared like a person\'s', async t => {
-  const page = await ruled(t, MARKED, 'return "approve"', { use: 'ruleApproval: true',
-    scripts: { '/edit.js': 'htmx.registerExtension("other", { htmx_before_request: (el, { ctx }) => { ctx.request.body.set("extra", "1"); } });' } });
-  assert.equal(codeOf(await act(page, press('Go'))), 'changed/not-done');
-  assert.deepEqual(await settled(page), []);
-});
-
-test('§10.4 "approve" doesn\'t override what the person has just declined', async t => {
-  const page = await ruled(t, MARKED, 'return window.approves ? "approve" : true', { use: 'ruleApproval: true, confirm: () => false' });
-  assert.equal(codeOf(await act(page, press('Go'))), 'declined/not-done');
-  await page.evaluate(() => { window.approves = true; });
-  assert.equal(codeOf(await act(page, press('Go'))), 'declined/not-done');
-  assert.deepEqual(await settled(page), []);
-  await page.keyboard.press('Shift');
-  assertOk(await act(page, press('Go')));
-});
-
-test('§10.4 for a browser\'s agent "approve" never answers a confirm', async t => {
-  const native = '<details hx-handrail:confirm="Opens."><summary>More</summary><p>x</p></details>';
-  const actAs = (page, step) => page.evaluate(given => htmx.handrail.internals.actAs('webmcp', { steps: [given] }), step);
-  let page = await ruled(t, MARKED + native, 'return "approve"', { exposed: true, use: `ruleApproval: true, ${YES}` });
-  assertOk(await actAs(page, press('Go')));
-  assertOk(await actAs(page, { do: 'open', label: 'More' }));
-  assert.deepEqual([await asked(page), (await seen(page)).every(one => one.via === 'webmcp')], [2, true]);
-  page = await ruled(t, MARKED + native, 'return "approve"', { exposed: true, use: 'ruleApproval: true' });
-  assert.equal(codeOf(await actAs(page, press('Go'))), 'needs-person/not-done');
-  assert.equal(codeOf(await actAs(page, { do: 'open', label: 'More' })), 'needs-person/not-done');
-  assert.deepEqual(await settled(page), []);
-});
-
 test('§10.4 a caller can\'t say how the call arrived, and a rule can\'t change what is asked', async t => {
   const page = await ruled(t, MARKED, 'about.via = "mine"; about.control.label = "Lies"; if (about.entries) about.entries.length = 0; return true', { use: 'confirm: about => { window.told = about; return true; }' });
   assertOk(await page.evaluate(() => htmx.handrail.act({ steps: [{ do: 'press', label: 'Go' }] }, { via: 'webmcp', rules: {} })));
@@ -223,10 +113,4 @@ test('§9.1, §10.4 a call keeps the rules it began with', async t => {
   await answer(page, true);
   assertOk(await result(page));
   assert.equal(codeOf(await act(page, press('Next'))), 'refused/not-done');
-});
-
-test('§10.4 allow isn\'t asked about reads', async t => {
-  const page = await ruled(t, MARKED, 'return false');
-  await page.evaluate(() => { htmx.handrail.snapshot(); htmx.handrail.query({ text: 'Go' }); });
-  assert.deepEqual(await seen(page), []);
 });

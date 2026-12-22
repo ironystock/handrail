@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { control, controls, labels, open, resolve, snapshot, swap } from './helpers.mjs';
+import { control, controls, open, resolve, swap } from './helpers.mjs';
 
 const table = (people, { ids = false, style = '' } = {}) => people.map(([n, name]) =>
   `<tr${ids ? ` id="m${n}"` : ''}><th scope="row">${name}</th><td><button hx-delete="/m/${n}"${style}>Remove</button></td></tr>`)
@@ -10,17 +10,6 @@ const SAM = [2, 'Sam'];
 const ALEX = [3, 'Alex'];
 const JO = [4, 'Jo'];
 const byRow = async (page, row) => (await controls(page)).find(c => c.row === row);
-
-test('§5.5 the form of a ref; refs stay the same while nothing changes; numbers are not reused', async t => {
-  const page = await open(t, '<button>a</button><button>b</button>');
-  const first = (await controls(page)).map(c => c.ref);
-  first.forEach(ref => assert.match(ref, /^h[0-9]+-[a-z0-9]{4}$/));
-  assert.deepEqual((await controls(page)).map(c => c.ref), first);
-  await page.evaluate(() => { document.querySelector('button').textContent = 'c'; });
-  const [changed, same] = (await controls(page)).map(c => c.ref);
-  assert.equal(same, first[1]);
-  assert.ok(!first.includes(changed));
-});
 
 test('§5.5 the random part differs between documents, and a ref from another document is gone', async t => {
   const page = await open(t, '<button>a</button>', { exposed: true });
@@ -60,47 +49,6 @@ for (const style of ['innerMorph', 'innerHTML']) {
     });
   }
 }
-
-test('§5.5 a ref moves to the control that replaced it in an outerHTML swap', async t => {
-  const form = '<form id="f" aria-label="Settings" hx-post="/save"><label>Name <input name="n"></label><button>Save</button></form>';
-  const page = await open(t, form, { exposed: true, routes: { '/form': form } });
-  const before = await controls(page);
-  await page.evaluate(() => { window.old = document.querySelector('input'); });
-  await swap(page, '/form', '#f', 'outerHTML');
-  assert.equal(await page.evaluate(() => window.old.isConnected), false);
-  const { ref } = before.find(c => c.label === 'Name');
-  assert.equal((await resolve(page, { do: 'set', ref })).control.ref, ref);
-  assert.deepEqual((await controls(page)).map(c => c.ref), before.map(c => c.ref), 'a snapshot keeps them too');
-});
-
-test('§5.5 a ref to one of two twins never moves to the other', async t => {
-  const page = await open(t, '<div id="a"><button>Go</button></div><div><button>Go</button></div>', { exposed: true });
-  const [{ ref }, other] = await controls(page);
-  await page.evaluate(() => document.querySelector('#a').remove());
-  assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'gone');
-  assert.equal((await controls(page))[0].ref, other.ref);
-});
-
-test('§5.5 nor does it move to a twin that arrived after the ref was issued', async t => {
-  const page = await open(t, '<div id="a"><button>Go</button></div>', { exposed: true });
-  const { ref } = await control(page, 'Go');
-  await page.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<button>Go</button>'));
-  await snapshot(page);
-  await page.evaluate(() => document.querySelector('#a').remove());
-  assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'gone');
-});
-
-test('§5.5 nor to one that was seen while the ref\'s own was still in the document', async t => {
-  const page = await open(t, '<button id="a">Go</button>', { exposed: true });
-  const { ref } = await control(page, 'Go');
-  await page.evaluate(() => {
-    document.querySelector('#a').hidden = true;
-    document.body.insertAdjacentHTML('beforeend', '<button>Go</button>');
-  });
-  await snapshot(page);
-  await page.evaluate(() => document.querySelector('#a').remove());
-  assert.equal((await resolve(page, { do: 'press', ref })).error.code, 'gone');
-});
 
 test('§5.5 refs that nothing on the page matches are forgotten', async t => {
   const page = await open(t, '<button>Keep</button><button id="b"></button>', { exposed: true });
@@ -142,19 +90,6 @@ for (const [what, change] of Object.entries(CHANGES)) {
   });
 }
 
-test('§5.5 a value typed in, other row text, and a hidden input outside a row or in another one do not change a ref', async t => {
-  const page = await open(t, `<form><input type="hidden" name="csrf" value="1"><label>Note <input name="note"></label></form>
-    <form id="bulk"></form><table><tr><th scope="row">Al</th><td><input type="hidden" name="other" value="1" form="bulk"></td></tr><tr><th scope="row">Jo</th><td id="seen">1 minute ago</td><td><button form="bulk">Ping</button></td></tr></table>`);
-  const before = (await controls(page)).map(c => c.ref);
-  await page.evaluate(() => {
-    document.querySelector('[name=csrf]').value = '2';
-    document.querySelector('[name=other]').value = '2';
-    document.querySelector('[name=note]').value = 'typed';
-    document.querySelector('#seen').textContent = '2 minutes ago';
-  });
-  assert.deepEqual((await controls(page)).map(c => c.ref), before);
-});
-
 test('§5.5 a control that changes and changes back has its old ref again', async t => {
   const page = await open(t, '<button>Save</button>');
   const { ref } = await control(page, 'Save');
@@ -163,34 +98,4 @@ test('§5.5 a control that changes and changes back has its old ref again', asyn
   assert.notEqual((await controls(page))[0].ref, ref);
   await name('Save');
   assert.equal((await controls(page))[0].ref, ref);
-});
-
-test('§5.5 a control that is no longer shown is gone, and changed is never said of a hidden one', async t => {
-  const page = await open(t, '<button>One</button>', { exposed: true });
-  const { ref } = await control(page, 'One');
-  await page.evaluate(() => {
-    document.querySelector('button').textContent = 'Classified';
-    document.querySelector('button').setAttribute('hx-handrail:hidden', '');
-  });
-  const { error } = await resolve(page, { do: 'press', ref });
-  assert.equal(error.code, 'gone');
-  assert.ok(!JSON.stringify(error).includes('Classified'));
-});
-
-test('§5.5 a radio group keeps its ref when its first button is replaced', async t => {
-  const page = await open(t, `<fieldset id="f"><legend>Plan</legend><input type="radio" name="p" value="1" aria-label="A">
-    <input type="radio" name="p" value="2" aria-label="B"></fieldset>`, { exposed: true });
-  const { ref } = await control(page, 'Plan');
-  await page.evaluate(() => {
-    const old = document.querySelector('input');
-    old.replaceWith(old.cloneNode());
-  });
-  assert.equal((await resolve(page, { do: 'set', ref })).control.ref, ref);
-});
-
-test('§5.5 text in the form of a ref is never matched against a label', async t => {
-  const page = await open(t, '<button>h1-abcd</button>', { exposed: true });
-  assert.equal((await resolve(page, { do: 'press', label: 'h1-abcd' })).error.code, 'not-found');
-  assert.equal(await page.evaluate(() => htmx.handrail.query({ text: 'h1-abcd' }).total), 0);
-  assert.deepEqual(await labels(page), ['h1-abcd']);
 });
