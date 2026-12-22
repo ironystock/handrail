@@ -36,7 +36,7 @@
       "page": "<button hx-delete=\"/x/1\" hx-swap=\"none\" hx-handrail:confirm=\"Deletes one.\">Delete</button>",
       "steps": [
         { "call": "use", "args": [{ "allow": { "$fn": "allow" }, "confirm": { "$fn": "confirm", "answer": true } }] },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Delete" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Delete" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/x/1", "status": 204 }] }] } },
         {
           "look": "recorded",
           "expect": { "rules": { "allow": [
