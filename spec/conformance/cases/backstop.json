@@ -1,0 +1,90 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a native submit or follow that a step causes, and that nobody judged, is stopped as needs-person when a mark covers it",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<button type=\"button\" id=\"go\">Go</button><button type=\"button\" id=\"go2\">Go 2</button><button type=\"button\" id=\"go3\">Go 3</button>",
+        "<form id=\"f\" action=\"/pay\" method=\"post\" hx-handrail:confirm=\"Pay?\"><input name=\"amount\" value=\"5\" aria-label=\"Amount\"><button id=\"s\">Pay</button></form>",
+        "<a id=\"a\" href=\"/out\" hx-handrail:confirm=\"Leave?\">Out</a>"
+      ],
+      "scripts": { "wiring": [
+        { "at": "#go", "on": "click", "do": [{ "call": "requestSubmit", "at": "#f" }] },
+        { "at": "#go2", "on": "click", "do": [{ "call": "click", "at": "#s" }] },
+        { "at": "#go3", "on": "click", "do": [{ "call": "click", "at": "#a" }] }
+      ] },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 2" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 3" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "look": "recorded", "expect": { "asked": [] } }
+      ]
+    },
+    {
+      "name": "under an allow rule, a native submit or follow that a step causes is stopped too, though nothing marks it",
+      "sections": ["§10.3", "§10.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<button type=\"button\" id=\"go\">Go</button><button type=\"button\" id=\"go3\">Go 3</button>",
+        "<form id=\"f\" action=\"/pay\" method=\"post\"><input name=\"amount\" value=\"5\" aria-label=\"Amount\"><button>Pay</button></form><a id=\"a\" href=\"/out\">Out</a>"
+      ],
+      "scripts": { "wiring": [
+        { "at": "#go", "on": "click", "do": [{ "call": "requestSubmit", "at": "#f" }] },
+        { "at": "#go3", "on": "click", "do": [{ "call": "click", "at": "#a" }] }
+      ] },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 3" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "look": "recorded", "expect": { "rules": { "allow": [{ "do": "press", "control": { "label": "Go" } }, { "do": "press", "control": { "label": "Go 3" } }] } } }
+      ]
+    },
+    {
+      "name": "with no allow rule and no mark, a native submit or follow that a step causes goes",
+      "sections": ["§10.3", "§9.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<button type=\"button\" id=\"go\">Go</button><button type=\"button\" id=\"go3\">Go 3</button>",
+        "<form id=\"f\" action=\"/pay\" method=\"post\"><input name=\"amount\" value=\"5\" aria-label=\"Amount\"><button>Pay</button></form><a id=\"a\" href=\"/out\">Out</a>"
+      ],
+      "scripts": { "wiring": [
+        { "at": "#go", "on": "click", "do": [{ "call": "requestSubmit", "at": "#f" }] },
+        { "at": "#go3", "on": "click", "do": [{ "call": "click", "at": "#a" }] }
+      ] },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "look": "server", "until": true, "expect": [{ "method": "POST", "path": "/pay", "body": "amount=5", "handrail": null }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go 3" }] }], "expect": { "ok": true } },
+        { "look": "server", "until": true, "expect": [{ "path": "/pay" }, { "method": "GET", "path": "/out", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a click that a step causes on another marked control doesn't reach it, and a person's does",
+      "sections": ["§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button type=\"button\" id=\"go\">Go</button><button type=\"button\" id=\"b\" hx-handrail:confirm=\"Pay?\">Pay</button>",
+        "<label><input type=\"checkbox\" id=\"c\" hx-handrail:confirm=\"Turn on?\">Box</label><input id=\"seen\" aria-label=\"Seen\">"
+      ],
+      "scripts": { "wiring": [
+        { "at": "#go", "on": "click", "do": [{ "call": "click", "at": "#b" }, { "call": "click", "at": "#c" }] },
+        { "at": "#b", "on": "click", "do": [{ "set": "value", "at": "#seen", "value": "paid" }] }
+      ] },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": [] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Seen", "state": "empty" }, { "do": "expect", "label": "Box", "state": "empty" }] }], "expect": { "ok": true } },
+        { "person": "click", "at": "#go" },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Seen", "value": "paid" }, { "do": "expect", "label": "Box", "state": "filled" }] }], "expect": { "ok": true } }
+      ]
+    }
+  ]
+}

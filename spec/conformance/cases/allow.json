@@ -1,0 +1,108 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "allow is asked once for each step but expect, then for each linked request with what it will send, and never about a read",
+      "sections": ["§10.4", "§10.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"F\" hx-post=\"/save?x=1\" hx-swap=\"none\"><label>Name <input name=\"n\"></label><button name=\"go\" value=\"1\">Save</button></form>",
+        "<p hx-get=\"/list\" hx-swap=\"none\" hx-trigger=\"saved from:body\"></p>"
+      ],
+      "routes": { "/save": { "headers": { "HX-Trigger": "saved" } } },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "snapshot" },
+        { "call": "query", "args": [{ "text": "Save" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "Ada" }, { "do": "press", "label": "Save" }, { "do": "expect", "label": "Save" }] }], "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": { "rules": { "allow": [
+            { "do": "set", "control": { "label": "Name" }, "value": "Ada", "via": "page", "sentence": { "$absent": true } },
+            { "do": "press", "control": { "label": "Save" }, "via": "page", "request": { "$absent": true }, "entries": { "$absent": true }, "sentence": { "$absent": true } },
+            {
+              "do": "press", "control": { "label": "Save", "request": "POST /save" }, "request": { "method": "POST", "path": "/save" },
+              "entries": { "$unordered": [{ "label": null, "name": "x", "value": "1" }, { "label": "Name", "name": "n", "value": "Ada", "setByAgent": true }, { "label": "Save", "name": "go", "value": "1" }] }
+            },
+            { "do": "press", "control": { "label": "Save" }, "request": { "method": "GET", "path": "/list" } }
+          ] } }
+        }
+      ]
+    },
+    {
+      "name": "an htmx request's confirm is in allow's question about the request, not in the one about the step",
+      "sections": ["§10.4"],
+      "requires": ["level-1"],
+      "page": "<button hx-delete=\"/x/1\" hx-swap=\"none\" hx-handrail:confirm=\"Deletes one.\">Delete</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Delete" }] }], "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": { "rules": { "allow": [
+            { "do": "press", "sentence": { "$absent": true }, "request": { "$absent": true } },
+            { "do": "press", "sentence": "Deletes one.", "request": { "method": "DELETE", "path": "/x/1" } }
+          ] } }
+        }
+      ]
+    },
+    {
+      "name": "a native action is put to allow once, before the person, with its request and entries",
+      "sections": ["§10.4", "§10.5"],
+      "requires": ["level-1"],
+      "page": "<form aria-label=\"F\" method=\"post\" action=\"/native\"><label>Name <input name=\"n\" value=\"x\"></label><button hx-handrail:confirm=\"Sure?\">Send</button></form>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "returns": false }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        {
+          "look": "recorded",
+          "expect": { "asked": [], "rules": { "allow": [
+            { "do": "press", "sentence": "Sure?", "control": { "request": "POST /native" }, "request": { "method": "POST", "path": "/native" }, "entries": [{ "label": "Name", "name": "n", "value": "x" }] }
+          ] } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "when allow refuses a step, nothing of it is dispatched and the later steps don't run",
+      "sections": ["§10.4", "§10.5"],
+      "requires": ["level-1"],
+      "page": "<button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button><input id=\"seen\" aria-label=\"Seen\">",
+      "scripts": { "wiring": [{ "at": "document", "on": "click", "do": [{ "set": "value", "at": "#seen", "value": "click" }] }] },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "control": { "label": "Go" } }, "returns": false }] } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "step": 1, "code": "refused", "outcome": "not-done" }, "steps": [] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Seen", "state": "empty" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "allow refuses one request at a time: one from a from: trigger, a select's, and a follow-up",
+      "sections": ["§10.4", "§8.2", "§11.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"b\" type=\"button\">Plain</button><p hx-delete=\"/item\" hx-swap=\"none\" hx-trigger=\"click from:#b\"></p>",
+        "<label>Plan <select name=\"p\" hx-put=\"/plan\" hx-swap=\"none\"><option>free</option><option>paid</option></select></label>",
+        "<button hx-post=\"/save\" hx-swap=\"none\">Save</button><p hx-delete=\"/after\" hx-swap=\"none\" hx-trigger=\"saved from:body\"></p>"
+      ],
+      "routes": { "/save": { "headers": { "HX-Trigger": "saved" } } },
+      "steps": [
+        {
+          "call": "use",
+          "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "request": { "method": "DELETE" } }, "returns": false }, { "when": { "request": { "method": "PUT" } }, "returns": false }] } }]
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Plain" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Plan", "value": "paid" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Plan", "value": "free" }] }], "expect": { "ok": true } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/save", "status": 200 }], "warnings": [{ "code": "follow-up-failed", "message": { "$match": "refused" } }] }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/save" }] }
+      ]
+    }
+  ]
+}

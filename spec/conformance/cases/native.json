@@ -1,0 +1,130 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a marked native form is asked about before anything is sent, with what it would send, and one yes sends it once",
+      "sections": ["§10.3", "§9.6"],
+      "requires": ["level-1"],
+      "page": "<form aria-label=\"Pay\" method=\"post\" action=\"/pay\" hx-handrail:confirm=\"Pays.\"><label>Amount <input name=\"amount\" value=\"1\"></label><button>Send</button></form>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Amount", "value": "250" }, { "do": "press", "label": "Send" }] }], "async": true, "as": "paying" },
+        {
+          "question": 1,
+          "expect": { "sentence": "Pays.", "do": "press", "control": { "label": "Send" }, "request": { "method": "POST", "path": "/pay" }, "entries": [{ "label": "Amount", "name": "amount", "value": "250", "setByAgent": true }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "answer": true },
+        { "await": "paying", "expect": { "ok": true, "steps": [{ "do": "set" }, { "do": "press", "approvedBy": "person" }], "navigating": { "$match": "/pay$" } } },
+        { "look": "server", "until": true, "expect": [{ "method": "POST", "path": "/pay", "body": "amount=250", "handrail": null }] },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 } } }
+      ]
+    },
+    {
+      "name": "each submit button of a native form is asked about with its own address, method and value",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": "<form aria-label=\"Pay\" method=\"post\" action=\"/pay\" hx-handrail:confirm=\"Pays.\"><label>Amount <input name=\"amount\" value=\"1\"></label><button>Send</button><button formaction=\"/later\" formmethod=\"get\" name=\"when\" value=\"later\">Send later</button></form>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send later" }] }], "async": true, "as": "later" },
+        {
+          "question": 1,
+          "expect": { "request": { "method": "GET", "path": "/later" }, "entries": { "$unordered": [{ "label": "Amount", "name": "amount", "value": "1" }, { "label": "Send later", "name": "when", "value": "later" }] } }
+        },
+        { "answer": false },
+        { "await": "later", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "async": true, "as": "submitted" },
+        {
+          "question": 2,
+          "expect": { "do": "submit", "control": { "label": "Pay" }, "submitter": { "label": "Send" }, "request": { "method": "POST", "path": "/pay" }, "entries": [{ "label": "Amount", "name": "amount", "value": "1" }] }
+        },
+        { "answer": false },
+        { "await": "submitted", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a change to what the person was shown, while they read, voids the yes as changed",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": "<form id=\"f\" aria-label=\"Pay\" method=\"post\" action=\"/pay\" hx-handrail:confirm=\"Pays.\"><label>Amount <input id=\"amount\" name=\"amount\" value=\"1\"></label><button id=\"send\">Send</button></form>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "async": true, "as": "value" },
+        { "question": 1 },
+        { "actions": [{ "set": "value", "at": "#amount", "value": "9999" }] },
+        { "answer": true },
+        { "await": "value", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "async": true, "as": "sentence" },
+        { "question": 2 },
+        { "actions": [{ "attribute": "hx-handrail:confirm", "at": "#f", "value": "Something else." }] },
+        { "answer": true },
+        { "await": "sentence", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "async": true, "as": "submitter" },
+        { "question": 3 },
+        { "actions": [{ "set": "textContent", "at": "#send", "value": "Cancel" }] },
+        { "answer": true },
+        { "await": "submitter", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "async": true, "as": "action" },
+        { "question": 4 },
+        { "actions": [{ "attribute": "action", "at": "#f", "value": "/other" }] },
+        { "answer": true },
+        { "await": "action", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a change to what the person wasn't shown, while they read, voids the yes as changed too",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form id=\"f\" aria-label=\"Pay\" method=\"post\" action=\"/pay\" hx-handrail:confirm=\"Pays.\"><label>Amount <input name=\"amount\" value=\"1\"></label>",
+        "<input type=\"hidden\" id=\"extra\" value=\"y\"><button id=\"send\" name=\"go\" value=\"now\">Send</button></form>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "formaction" },
+        { "question": 1 },
+        { "actions": [{ "attribute": "formaction", "at": "#send", "value": "/pay?then=more" }] },
+        { "answer": true },
+        { "await": "formaction", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "formmethod" },
+        { "question": 2 },
+        { "actions": [{ "attribute": "formmethod", "at": "#send", "value": "get" }] },
+        { "answer": true },
+        { "await": "formmethod", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "value" },
+        { "question": 3 },
+        { "actions": [{ "set": "value", "at": "#send", "value": "later" }] },
+        { "answer": true },
+        { "await": "value", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "entry" },
+        { "question": 4 },
+        { "actions": [{ "attribute": "name", "at": "#extra", "value": "x" }] },
+        { "answer": true },
+        { "await": "entry", "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a native form re-rendered as it was, while the person reads, still goes after a yes",
+      "sections": ["§10.3", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"box\"><form aria-label=\"Pay\" method=\"post\" action=\"/pay\" hx-handrail:confirm=\"Pays.\"><label>Amount <input name=\"amount\" value=\"1\"></label><button>Send</button></form></div>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "paying" },
+        { "question": 1 },
+        { "actions": [{ "set": "innerHTML", "at": "#box", "value": "<form aria-label=\"Pay\" method=\"post\" action=\"/pay\" hx-handrail:confirm=\"Pays.\"><label>Amount <input name=\"amount\" value=\"1\"></label><button>Send</button></form>" }] },
+        { "answer": true },
+        { "await": "paying", "expect": { "ok": true, "navigating": { "$match": "/pay$" } } },
+        { "look": "server", "until": true, "expect": [{ "method": "POST", "path": "/pay", "body": "amount=1", "handrail": null }] }
+      ]
+    }
+  ]
+}
