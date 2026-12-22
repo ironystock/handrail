@@ -116,7 +116,7 @@
       "scripts": { "model-context": { "hold": true } },
       "steps": [
         { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "async": true, "as": "first" },
-        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true, "within": 5000 },
         { "register": true },
         { "await": "first", "expect": { "supported": true } },
         { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true },

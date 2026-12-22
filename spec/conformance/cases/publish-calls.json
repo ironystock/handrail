@@ -62,7 +62,7 @@
         { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "signal": { "$signal": "stop" }, "async": true, "as": "go" },
         { "look": "recorded", "until": true, "expectAt": { "rules.allow": [{ "request": { "path": "/x" } }] } },
         { "abort": "stop" },
-        { "await": "go", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "await": "go", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } }, "within": 5000 },
         { "release": "decide" },
         { "settle": true },
         { "look": "server", "expect": [] }
