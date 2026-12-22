@@ -31,7 +31,7 @@
       "sections": ["§11.1", "§10.2"],
       "requires": ["level-1"],
       "page": [
-        "<h1>Page</h1><p role=\"status\" id=\"m\"></p>",
+        "<h1>Page</h1><p role=\"alert\">Ready</p><p role=\"status\" id=\"m\"></p>",
         "<form aria-label=\"F\" hx-post=\"/x\" hx-target=\"#list\" hx-push-url=\"/page?token=abc#part\"><label>Name <input name=\"n\"></label>",
         "<label>Code <input name=\"c\" type=\"password\" value=\"hunter2\"></label><button>Save</button></form>",
         "<div id=\"list\"><button>Old</button></div>"

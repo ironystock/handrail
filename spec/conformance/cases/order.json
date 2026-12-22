@@ -44,7 +44,7 @@
       "page": "<details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details>",
       "steps": [
         { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "no", "returns": false }, "confirm": { "$fn": "confirm" } }] },
-        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } }, "within": 5000 },
         { "look": "recorded", "expect": { "asked": [], "rules": { "no": [{ "do": "open", "sentence": "Opens." }] } } },
         { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "yes", "gate": "rule" }, "confirm": { "$fn": "confirm" } }] },
         { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "async": true, "as": "opening" },
