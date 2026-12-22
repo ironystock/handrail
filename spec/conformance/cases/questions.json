@@ -91,11 +91,11 @@
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "second" },
         { "question": 2, "expect": { "sentence": "Sure?" } },
         { "settle": true },
-        { "look": "server", "expect": [{ "path": "/x", "body": "a=1" }] },
+        { "look": "server", "expect": [{ "path": "/x", "body": "a=1", "handrail": "agent" }] },
         { "answer": false },
         { "await": "second", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
         { "settle": true },
-        { "look": "server", "expect": [{ "path": "/x", "body": "a=1" }] }
+        { "look": "server", "expect": [{ "path": "/x", "body": "a=1", "handrail": "agent" }] }
       ]
     },
     {

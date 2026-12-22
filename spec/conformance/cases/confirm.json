@@ -76,7 +76,7 @@
         { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "One" }] }], "async": true, "as": "one" },
         { "answer": false },
-        { "await": "one", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "await": "one", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }], "gone": [] } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Two" }] }], "async": true, "as": "two" },
         { "answer": "true" },
         { "await": "two", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
