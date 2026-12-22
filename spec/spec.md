@@ -1898,8 +1898,8 @@ both registered the three tools unchanged, ran `handrail_act` through `executeTo
 aborted, which §14.4 relies on, and both rejected a registration with an `AbortError` when its signal was aborted before
 it settled. A stand-in or a flagged build is not browser support. Where the client still differs from this document, its
 README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
-On 2026-12-21 the 324 conformance cases of §20 passed against the client in Edge. Which of them also passed in
-Playwright's Chromium is in [CHECKED.md](conformance/CHECKED.md).
+On 2026-12-21 the 324 conformance cases of §20 passed against the client in Edge and in Playwright's Chromium, and
+against the minified file in Edge.
 
 Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with
 several modal dialogs open, a top one that can't be hit, such as one with `pointer-events: none`, can be mistaken for

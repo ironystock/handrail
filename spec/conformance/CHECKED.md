@@ -118,4 +118,5 @@ Two reviews then compared the client's own tests with the cases. Their fixes, in
 catch a copy that the case passed before, and loosened some that asked more than the spec says. They also deleted one
 case and added one. The pages list both, and say where a proof rests on a check that changed. After the fixes, the 129
 cases in the 22 files they changed passed three runs in a row in Edge, and one each in Playwright's Chromium and
-against `hx-handrail.min.js`. All 324 cases then passed in Edge.
+against `hx-handrail.min.js`. All 324 cases then passed in Edge, in Playwright's Chromium, and
+against the minified file in Edge.
