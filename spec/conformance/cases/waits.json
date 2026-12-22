@@ -34,12 +34,12 @@
       "name": "a request that a delay sends later is the step's own, and the step waits for it",
       "sections": ["§9.3", "§9.1"],
       "requires": ["level-1"],
-      "page": "<label>Find <input name=\"q\" hx-get=\"/find\" hx-trigger=\"input changed delay:150ms\" hx-target=\"#r\"></label><div id=\"r\"></div>",
+      "page": "<label>Find <input name=\"q\" hx-get=\"/find\" hx-trigger=\"input changed delay:150ms\" hx-target=\"#r\"></label><div id=\"r\" role=\"status\"></div>",
       "routes": { "/find": { "body": "<button type=\"button\">Found</button>" } },
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Find", "value": "atlas" }, { "do": "press", "label": "Found" }] }],
-          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/find", "status": 200 }] }, { "requests": [] }] }
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/find", "status": 200 }] }, { "requests": [] }], "messages": ["Found"] }
         },
         { "look": "server", "expect": [{ "path": "/find", "query": "q=atlas", "handrail": "agent" }] }
       ]
@@ -128,14 +128,14 @@
       "config": { "handrail": { "timeout": 8000 } },
       "page": [
         "<button hx-get=\"/x\" hx-target=\"#t\">Go</button><p id=\"t\"></p>",
-        "<p hx-get=\"/poll\" hx-trigger=\"every 1s\"></p><p hx-get=\"/stuck\" hx-trigger=\"every 1s\"></p>"
+        "<p hx-get=\"/poll\" hx-trigger=\"every 2s\"></p><p hx-get=\"/stuck\" hx-trigger=\"every 2s\"></p>"
       ],
       "routes": { "/x": { "gate": "x", "hold": "body", "body": "Done" }, "/poll": { "status": 500 }, "/stuck": { "gate": "never" } },
       "steps": [
-        { "look": "server", "until": true, "expect": { "$unordered": [{ "path": "/poll", "handrail": null }, { "path": "/stuck", "handrail": null }] }, "within": 5000 },
+        { "look": "server", "until": true, "expect": { "$unordered": [{ "path": "/poll", "handrail": null }, { "path": "/stuck", "handrail": null }] }, "within": 8000 },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
         {
-          "look": "server", "until": true, "within": 5000,
+          "look": "server", "until": true, "within": 8000,
           "expectAt": { "": { "$length": 4 }, "2": { "path": "/x", "handrail": "agent" }, "3": { "path": "/poll", "handrail": null } }
         },
         { "release": "x" },

@@ -2,16 +2,23 @@
   "format": "handrail-conformance/1",
   "cases": [
     {
-      "name": "an event stream ends the step when its headers arrive, with the warning streaming",
+      "name": "an event stream or a multipart answer ends the step when its headers arrive, with the warning streaming",
       "sections": ["§9.4", "§11.1"],
       "requires": ["level-1"],
       "config": { "handrail": { "timeout": 5000 } },
-      "page": "<button hx-get=\"/feed\" hx-target=\"#f\">Feed</button><div id=\"f\"></div>",
-      "routes": { "/feed": { "type": "text/event-stream", "gate": "end", "hold": "body", "body": "data: hello\n\n" } },
+      "page": "<button hx-get=\"/feed\" hx-target=\"#f\">Feed</button><button hx-get=\"/parts\" hx-target=\"#g\">Parts</button><div id=\"f\"></div><div id=\"g\"></div>",
+      "routes": {
+        "/feed": { "type": "text/event-stream", "gate": "end", "hold": "body", "body": "data: hello\n\n" },
+        "/parts": { "type": "multipart/mixed; boundary=b", "gate": "end", "hold": "body", "body": "--b\r\nContent-Type: text/html\r\n\r\n<p>one</p>\r\n--b--\r\n" }
+      },
       "steps": [
         {
           "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Feed" }] }],
           "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/feed", "status": 200 }], "warnings": [{ "code": "streaming", "message": { "$any": true } }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Parts" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/parts", "status": 200 }], "warnings": [{ "code": "streaming", "message": { "$any": true } }] }] }
         },
         { "release": "end" }
       ]

@@ -95,6 +95,7 @@
         { "await": "second", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" }, "steps": [] } },
         { "look": "recorded", "expect": { "asked": { "$length": 1 }, "withdrawn": 1 } },
         { "answer": true },
+        { "call": "snapshot", "expectAt": { "waitingFor": null } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/y", "status": 204 }] }] } },
         { "look": "server", "expect": [{ "path": "/slow" }, { "path": "/y", "handrail": "agent" }] }
       ]
