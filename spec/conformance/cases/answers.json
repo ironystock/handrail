@@ -1,0 +1,95 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "htmx's own request timeout is timeout, and unknown because the request was sent",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1"],
+      "tolerate": "htmx:error: timeout",
+      "page": "<button hx-post=\"/x\" hx-config=\"timeout:80ms\" hx-swap=\"none\">Go</button>",
+      "routes": { "/x": { "gate": "never" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "step": 1, "code": "timeout", "outcome": "unknown" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": { "$absent": true } }] }] }
+        }
+      ]
+    },
+    {
+      "name": "a request that a newer one with hx-sync replace aborts is aborted, and unknown because it was sent",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button hx-post=\"/x\" hx-sync=\"this:replace\" hx-swap=\"none\">Go</button>",
+      "routes": { "/x": { "gate": "never" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }] },
+        { "person": "click", "at": "button" },
+        { "await": "pressed", "expect": { "ok": false, "error": { "step": 1, "code": "aborted", "outcome": "unknown" } } },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/x", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a request that fails with no answer is network, and unknown",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1"],
+      "tolerate": "ERR_EMPTY_RESPONSE|htmx:error: Failed to fetch",
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "routes": { "/x": { "hangUp": true } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "step": 1, "code": "network", "outcome": "unknown" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": { "$absent": true } }] }] }
+        }
+      ]
+    },
+    {
+      "name": "a 4xx is http and not-done, a 5xx http and unknown, though htmx swaps them in, and later steps don't run",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1"],
+      "tolerate": "status of (422|500)",
+      "page": "<button hx-post=\"/x\" hx-target=\"#t\">Go</button><button hx-post=\"/y\" hx-target=\"#t\">Again</button><p id=\"t\"></p><button type=\"button\">Plain</button>",
+      "routes": { "/x": { "status": 422, "body": "<button type=\"button\">Said no</button>" }, "/y": { "status": 500, "body": "<button type=\"button\">Broke</button>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Plain" }] }],
+          "expect": { "ok": false, "error": { "step": 1, "code": "http", "outcome": "not-done" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 422 }] }] }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Said no", "state": "present" }] }], "expect": { "ok": true } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Again" }, { "do": "press", "label": "Plain" }] }],
+          "expect": { "ok": false, "error": { "step": 1, "code": "http", "outcome": "unknown" }, "steps": [{ "requests": [{ "method": "POST", "path": "/y", "status": 500 }] }] }
+        },
+        { "look": "server", "expect": [{ "path": "/x" }, { "path": "/y" }] }
+      ]
+    },
+    {
+      "name": "an http error carries the fields that the answer marks as wrong, with their problems",
+      "sections": ["§9.4", "§11.2", "§5.6"],
+      "requires": ["level-1"],
+      "tolerate": "status of 422",
+      "page": "<form id=\"f\" aria-label=\"New\" hx-post=\"/x\" hx-swap=\"outerHTML\"><label>Title <input name=\"t\" value=\"a\"></label><label>Note <input name=\"n\" value=\"b\"></label><button>Create</button></form>",
+      "routes": { "/x": { "status": 422, "body": "<form id=\"f\" aria-label=\"New\" hx-post=\"/x\" hx-swap=\"outerHTML\"><label>Title <input name=\"t\" value=\"a\" aria-invalid=\"true\" aria-describedby=\"p\"></label><p id=\"p\">Already taken.</p><label>Note <input name=\"n\" value=\"b\"></label><button>Create</button></form>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Create" }] }],
+          "expect": { "ok": false, "error": { "code": "http", "outcome": "not-done", "fields": [{ "ref": { "$ref": true }, "label": "Title", "problem": "Already taken." }] } }
+        }
+      ]
+    },
+    {
+      "name": "an answer that came but couldn't be swapped in is not-shown, and done",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1"],
+      "tolerate": "is not a valid selector",
+      "page": "<button hx-post=\"/x\" hx-target=\"#t\">Go</button><p id=\"t\"></p>",
+      "routes": { "/x": { "headers": { "HX-Reselect": "[" }, "body": "Done" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "step": 1, "code": "not-shown", "outcome": "done" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 200 }] }] }
+        }
+      ]
+    }
+  ]
+}

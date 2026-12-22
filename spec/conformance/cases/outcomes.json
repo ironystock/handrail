@@ -1,0 +1,168 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a native link that a step follows ends the call at once as navigating, without the query and fragment",
+      "sections": ["§9.4", "§9.6", "§11.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<a href=\"/next?token=abc#part\">Go</a>",
+      "routes": { "/next": { "gate": "next", "body": "<p id=\"arrived\">Arrived</p>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Go" }] }],
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/next$" }, "stopped": { "$absent": true } }
+        },
+        { "look": "server", "until": true, "expect": [{ "method": "GET", "path": "/next", "query": "token=abc" }] },
+        { "release": "next" },
+        { "person": "click", "at": "#arrived" }
+      ]
+    },
+    {
+      "name": "a native form that a step submits ends the call at once as navigating, without the query",
+      "sections": ["§9.4", "§9.6", "§11.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<form aria-label=\"Find\" action=\"/next?x=1\"><input type=\"hidden\" name=\"q\" value=\"abc\"><button>Look</button></form>",
+      "routes": { "/next": { "gate": "next", "body": "<p id=\"arrived\">Arrived</p>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Look" }] }],
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/next$" } }
+        },
+        { "look": "server", "until": true, "expect": [{ "method": "GET", "path": "/next", "query": "q=abc" }] },
+        { "release": "next" },
+        { "person": "click", "at": "#arrived" }
+      ]
+    },
+    {
+      "name": "a native form that a step submits by name, with method post, is navigating too",
+      "sections": ["§9.4", "§9.6"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<form aria-label=\"Save\" method=\"post\" action=\"/saved?y=2\"><button>Keep</button></form>",
+      "routes": { "/saved": { "gate": "next", "body": "<p id=\"arrived\">Arrived</p>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Save" }] }],
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/saved$" } }
+        },
+        { "look": "server", "until": true, "expect": [{ "method": "POST", "path": "/saved", "query": "y=2" }] },
+        { "release": "next" },
+        { "person": "click", "at": "#arrived" }
+      ]
+    },
+    {
+      "name": "open or close that the page cancels, so the open state is the same after the dispatch, is refused",
+      "sections": ["§9.4", "§8.3"],
+      "requires": ["level-1"],
+      "page": "<details id=\"m\"><summary>More</summary>Text</details><dialog id=\"d\" aria-label=\"Edit\">Hello</dialog>",
+      "scripts": {
+        "wiring": [
+          { "at": "summary", "on": "click", "do": [{ "cancel": true }] },
+          { "at": "#d", "on": "cancel", "do": [{ "cancel": true }] }
+        ]
+      },
+      "steps": [
+        { "actions": [{ "call": "show", "at": "#d" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": false, "error": { "step": 1, "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": false, "error": { "step": 1, "code": "refused", "outcome": "not-done" } } },
+        { "call": "snapshot", "expectAt": { "controls.*.open": [false, true] } }
+      ]
+    },
+    {
+      "name": "a submit that the browser's validation stops is invalid, with the invalid fields, for an htmx and a native form",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"A\" hx-post=\"/a\"><label>Email <input type=\"email\" name=\"e\" value=\"nope\"></label><label>Ok <input name=\"o\" value=\"fine\"></label><button>Send A</button></form>",
+        "<form aria-label=\"B\" method=\"post\" action=\"/b\"><label>Mail <input type=\"email\" name=\"e\" value=\"nope\"></label><label>Fine <input name=\"o\" value=\"fine\"></label><button>Send B</button></form>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send A" }] }],
+          "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done", "fields": [{ "ref": { "$ref": true }, "label": "Email", "problem": { "$match": "." } }] } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "A" }] }],
+          "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done", "fields": [{ "label": "Email" }] } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send B" }] }],
+          "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done", "fields": [{ "ref": { "$ref": true }, "label": "Mail", "problem": { "$match": "." } }] } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "B" }] }],
+          "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done", "fields": [{ "label": "Mail" }] } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a form with method dialog sends nothing, and the step succeeds with no request",
+      "sections": ["§9.4"],
+      "requires": ["level-1"],
+      "page": "<dialog open aria-label=\"D\"><form method=\"dialog\" hx-trigger=\"submit\" hx-action=\"/x\" hx-method=\"dialog\"><button>Close it</button></form></dialog>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Close it" }] }], "expect": { "ok": true, "steps": [{ "requests": [] }] } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a dialog request that a listener turns into another method before it is sent is refused, and isn't sent",
+      "sections": ["§9.4"],
+      "requires": ["level-1"],
+      "page": "<button hx-action=\"/x\" hx-method=\"dialog\" hx-swap=\"none\">Go</button>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:config:request", "do": [{ "edit": "ctx.request.method", "value": "POST" }] }] },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a request that the page cancels at htmx:config:request or htmx:before:request is refused, and isn't listed",
+      "sections": ["§9.4"],
+      "requires": ["level-1"],
+      "page": "<button id=\"a\" hx-post=\"/a\" hx-swap=\"none\">Config</button><button id=\"b\" hx-post=\"/b\" hx-swap=\"none\">Before</button>",
+      "scripts": {
+        "wiring": [
+          { "at": "#a", "on": "htmx:config:request", "do": [{ "cancel": true }] },
+          { "at": "#b", "on": "htmx:before:request", "do": [{ "cancel": true }] }
+        ]
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Config" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Before" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a request that htmx's queue drops is dropped, unknown when another request of the step got through",
+      "sections": ["§9.4", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button id=\"a\" hx-post=\"/a\" hx-sync=\"#q:drop\" hx-swap=\"none\">Go</button><div id=\"q\" hx-post=\"/b\" hx-trigger=\"click from:#a\" hx-sync=\"#q:drop\" hx-swap=\"none\"></div>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "dropped", "outcome": "unknown" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/a" }] }
+      ]
+    },
+    {
+      "name": "requests that queue all still holds aren't dropped, and the step waits for each",
+      "sections": ["§9.4", "§9.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"a\" hx-post=\"/a\" hx-sync=\"#q:queue all\" hx-swap=\"none\">Go</button>",
+        "<div id=\"q\" hx-post=\"/b\" hx-trigger=\"click from:#a\" hx-sync=\"#q:queue all\" hx-swap=\"none\"></div>",
+        "<div hx-post=\"/c\" hx-trigger=\"click from:#a\" hx-sync=\"#q:queue all\" hx-swap=\"none\"></div>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": { "$unordered": [{ "path": "/a", "status": 204 }, { "path": "/b", "status": 204 }, { "path": "/c", "status": 204 }] } }] }
+        }
+      ]
+    }
+  ]
+}

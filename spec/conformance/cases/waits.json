@@ -1,0 +1,182 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a step ends only once the main swap after its delay, the out-of-band swap and the partial are in",
+      "sections": ["§9.3"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-target=\"#a\" hx-swap=\"innerHTML swap:150ms settle:80ms\">Go</button><p id=\"a\"></p><p id=\"b\">old</p><p id=\"c\">old</p>",
+      "routes": { "/x": { "body": "<button type=\"button\">Main</button><p id=\"b\" hx-swap-oob=\"true\"><button type=\"button\">Oob</button></p><hx-partial hx-target=\"#c\"><button type=\"button\">Partial</button></hx-partial>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [
+            { "do": "press", "label": "Go" },
+            { "do": "press", "label": "Main" }, { "do": "press", "label": "Oob" }, { "do": "press", "label": "Partial" }
+          ] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 200 }] }, { "requests": [] }, { "requests": [] }, { "requests": [] }] }
+        }
+      ]
+    },
+    {
+      "name": "the next step comes after hx-disable has enabled the control again",
+      "sections": ["§9.3"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-disable=\"this\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x" }] }, { "requests": [{ "path": "/x" }] }] }
+        },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a request that a delay sends later is the step's own, and the step waits for it",
+      "sections": ["§9.3", "§9.1"],
+      "requires": ["level-1"],
+      "page": "<label>Find <input name=\"q\" hx-get=\"/find\" hx-trigger=\"input changed delay:150ms\" hx-target=\"#r\"></label><div id=\"r\"></div>",
+      "routes": { "/find": { "body": "<button type=\"button\">Found</button>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Find", "value": "atlas" }, { "do": "press", "label": "Found" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/find", "status": 200 }] }, { "requests": [] }] }
+        },
+        { "look": "server", "expect": [{ "path": "/find", "query": "q=atlas", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a request that a throttle holds back is the step's own, and the step waits for it",
+      "sections": ["§9.3", "§9.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-trigger=\"click throttle:250ms\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x" }] }, { "requests": [{ "path": "/x" }] }] }
+        },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "requests that HX-Trigger sets off, and their own, are follow-ups: waited for and marked",
+      "sections": ["§9.1", "§11.1", "§12"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><ul hx-get=\"/list\" hx-trigger=\"refresh from:body\"></ul><p hx-get=\"/count\" hx-trigger=\"counted from:body\"></p>",
+      "routes": {
+        "/x": { "headers": { "HX-Trigger": "refresh" } },
+        "/list": { "headers": { "HX-Trigger": "{\"counted\": {\"n\": 1}}" }, "body": "<li>1</li>" },
+        "/count": { "body": "1" }
+      },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [
+            { "path": "/x", "status": 200, "followUp": { "$absent": true } },
+            { "path": "/list", "status": 200, "followUp": true },
+            { "path": "/count", "status": 200, "followUp": true }
+          ] }] }
+        },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/list", "handrail": "agent" }, { "path": "/count", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the request of HX-Location and a load trigger in new content are follow-ups",
+      "sections": ["§9.1", "§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-target=\"#t\">Second</button><p id=\"t\"></p>",
+      "routes": {
+        "/x": { "headers": { "HX-Location": "{\"path\": \"/there\", \"target\": \"#t\"}" } },
+        "/there": { "body": "Arrived" },
+        "/y": { "body": "<i hx-get=\"/loaded\" hx-trigger=\"load\">…</i>" },
+        "/loaded": { "body": "Loaded" }
+      },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 200 }, { "path": "/there", "status": 200, "followUp": true }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Second" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/y", "status": 200 }, { "path": "/loaded", "status": 200, "followUp": true }] }] }
+        },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/there", "handrail": "agent" }, { "path": "/y", "handrail": "agent" }, { "path": "/loaded", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a script's request during the dispatch is the step's, and one it sends after its own timer isn't",
+      "sections": ["§9.1", "§12"],
+      "requires": ["level-1"],
+      "page": "<button type=\"button\" id=\"go\">Go</button><p id=\"other\"></p>",
+      "routes": { "/now": { "gate": "now" } },
+      "scripts": {
+        "wiring": [{ "at": "#go", "on": "click", "do": [
+          { "ajax": { "method": "POST", "path": "/now", "swap": "none" } }, { "after": 20 }, { "ajax": { "method": "POST", "path": "/after", "swap": "none", "source": "#other" } }
+        ] }]
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
+        { "look": "server", "until": true, "expect": [{ "path": "/now", "handrail": "agent" }, { "path": "/after", "handrail": null }] },
+        { "release": "now" },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/now", "status": 200 }] }] } }
+      ]
+    },
+    {
+      "name": "a poll in a follow-up window is never linked: not marked, not waited for, and its failure isn't the step's",
+      "sections": ["§9.1", "§12"],
+      "requires": ["level-1", "slow"],
+      "tolerate": "status of 500",
+      "config": { "handrail": { "timeout": 8000 } },
+      "page": [
+        "<button hx-get=\"/x\" hx-target=\"#t\">Go</button><p id=\"t\"></p>",
+        "<p hx-get=\"/poll\" hx-trigger=\"every 1s\"></p><p hx-get=\"/stuck\" hx-trigger=\"every 1s\"></p>"
+      ],
+      "routes": { "/x": { "gate": "x", "hold": "body", "body": "Done" }, "/poll": { "status": 500 }, "/stuck": { "gate": "never" } },
+      "steps": [
+        { "look": "server", "until": true, "expect": { "$unordered": [{ "path": "/poll", "handrail": null }, { "path": "/stuck", "handrail": null }] }, "within": 5000 },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
+        {
+          "look": "server", "until": true, "within": 5000,
+          "expectAt": { "": { "$length": 4 }, "2": { "path": "/x", "handrail": "agent" }, "3": { "path": "/poll", "handrail": null } }
+        },
+        { "release": "x" },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/x", "status": 200 }] }] }, "expectAt": { "steps.0": { "$lacks": "follow-up" } } }
+      ]
+    },
+    {
+      "name": "a step waits until its control's queue is free, and the control says busy meanwhile",
+      "sections": ["§9.2", "§5.6"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button hx-post=\"/x\" hx-sync=\"this:drop\" hx-swap=\"none\">Go</button>",
+      "routes": { "/x": { "gate": "first" } },
+      "steps": [
+        { "person": "click", "at": "button" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": null }] },
+        { "call": "snapshot", "expectAt": { "controls.0.busy": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
+        { "release": "first" },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 200 }] }] } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": null }, { "path": "/x", "handrail": "agent" }] },
+        { "call": "snapshot", "expectAt": { "controls.0.busy": { "$absent": true } } }
+      ]
+    },
+    {
+      "name": "the queue a step waits for is the one hx-sync names, also through this, closest and an inherited attribute",
+      "sections": ["§9.2", "§5.6"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<div id=\"box\" hx-sync:inherited=\"this:drop\"><button id=\"p\" hx-post=\"/slow\" hx-swap=\"none\">Person</button><button hx-post=\"/x\" hx-swap=\"none\">Go</button></div>",
+        "<form id=\"f\" aria-label=\"F\"><input id=\"i\" aria-label=\"Field\" hx-post=\"/slow\" hx-sync=\"closest form:drop\" hx-trigger=\"go\" hx-swap=\"none\"><button type=\"button\" hx-post=\"/y\" hx-sync=\"#f:drop\" hx-swap=\"none\">Second</button></form>"
+      ],
+      "routes": { "/slow": { "gate": "slow" } },
+      "steps": [
+        { "person": "click", "at": "#p" },
+        { "trigger": "go", "at": "#i" },
+        { "look": "server", "until": true, "expect": [{ "path": "/slow", "handrail": null }, { "path": "/slow", "handrail": null }] },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Person", "Go", "F", "Field", "Second"], "controls.1.busy": true, "controls.4.busy": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Second" }] }], "async": true, "as": "pressed" },
+        { "release": "slow" },
+        { "await": "pressed", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 204 }] }, { "requests": [{ "path": "/y", "status": 204 }] }] } }
+      ]
+    }
+  ]
+}
