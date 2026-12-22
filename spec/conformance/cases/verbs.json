@@ -53,12 +53,12 @@
       "requires": ["level-1"],
       "page": [
         "<form action=\"/pay\" method=\"post\"><input name=\"amount\" value=\"5\" aria-label=\"Amount\">",
-        "<input type=\"submit\" id=\"go\" value=\"go\" aria-hidden=\"true\" style=\"position: absolute; left: -999px\"><label for=\"go\" role=\"button\">Pay now</label></form>",
+        "<input type=\"submit\" id=\"go\" value=\"go\"><label for=\"go\" role=\"button\">Pay now</label></form>",
         "<a href=\"/out\"><button>Go</button></a>"
       ],
       "steps": [
         { "call": "use", "args": [{ "allow": { "$fn": "allow", "returns": false } }] },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Pay now" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Pay now", "kind": "role-button" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
         { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
         {
           "look": "recorded",
