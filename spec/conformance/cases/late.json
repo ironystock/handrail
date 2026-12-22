@@ -1,0 +1,166 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a follow-up that starts after the step has ended is late: it keeps the header, and its end is one late event",
+      "sections": ["§9.1", "§4.6", "§12"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><p hx-get=\"/list\" hx-trigger=\"refresh from:body delay:150ms\" hx-swap=\"none\"></p>",
+      "routes": { "/x": { "headers": { "HX-Trigger": "refresh" } }, "/list": { "status": 200, "body": "ok" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x" }] }] } },
+        { "waitFor": "htmx:handrail:late" },
+        { "settle": true },
+        {
+          "look": "recorded",
+          "expectAt": { "events.*.type": ["htmx:handrail:before:step", "htmx:handrail:after:step", "htmx:handrail:after:act", "htmx:handrail:late"] },
+          "expect": { "events": [{}, {}, {}, { "detail": { "request": { "method": "GET", "path": "/list", "status": 200, "followUp": true }, "ok": true, "via": "page" } }] }
+        },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/list", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "what a person clicks and types while a step's follow-up window is open is theirs: not linked, not asked about, no header",
+      "sections": ["§9.1", "§12"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\">Go</button><button id=\"flag\" type=\"button\">Flag</button>",
+        "<form hx-post=\"/person-save\" hx-swap=\"none\"><button id=\"save\">Save mine</button></form>",
+        "<form hx-post=\"/person-enter\" hx-swap=\"none\"><input id=\"note\" name=\"n\" aria-label=\"Note\"><button>Keep</button></form>",
+        "<input id=\"search\" name=\"q\" aria-label=\"Search\" hx-get=\"/person-search\" hx-trigger=\"input\" hx-swap=\"none\">",
+        "<a id=\"link\" href=\"/person-link\" hx-get=\"/person-link\" hx-swap=\"none\">Mine</a>",
+        "<label><input type=\"checkbox\" id=\"box\" hx-post=\"/person-box\" hx-trigger=\"click\" hx-swap=\"none\"> Box</label>",
+        "<button id=\"slow\" type=\"button\" hx-post=\"/person-delayed\" hx-trigger=\"click delay:80ms\" hx-swap=\"none\">Slow</button>"
+      ],
+      "routes": { "/x": { "gate": "x", "hold": "body" } },
+      "scripts": { "wiring": [{ "at": "#go", "on": "htmx:before:response", "do": [{ "call": "focus", "at": "#flag" }] }] },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "only": "requests" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "go" },
+        { "look": "focus", "until": true, "expect": "#flag" },
+        { "person": "click", "at": "#save" },
+        { "person": "press", "at": "#note", "keys": "Enter" },
+        { "person": "press", "at": "#search", "keys": "a" },
+        { "person": "click", "at": "#link" },
+        { "person": "click", "at": "#box" },
+        { "person": "click", "at": "#slow" },
+        {
+          "look": "server", "until": true,
+          "expect": { "$unordered": [
+            { "path": "/x", "handrail": "agent" }, { "path": "/person-save", "handrail": null }, { "path": "/person-enter", "handrail": null },
+            { "path": "/person-search", "handrail": null }, { "path": "/person-link", "handrail": null },
+            { "path": "/person-box", "handrail": null }, { "path": "/person-delayed", "handrail": null }
+          ] }
+        },
+        { "look": "calls", "expect": { "go": "pending" } },
+        { "release": "x" },
+        { "await": "go", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x" }] }] } },
+        { "look": "recorded", "expect": { "rules": { "allow": [{ "request": { "method": "POST", "path": "/x" } }] } } }
+      ]
+    },
+    {
+      "name": "a checkbox, radio button or select that a person changes in the follow-up window is theirs",
+      "sections": ["§9.1", "§12"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\">Go</button><button id=\"flag\" type=\"button\">Flag</button>",
+        "<input type=\"checkbox\" id=\"c\" hx-post=\"/c\" hx-swap=\"none\" aria-label=\"C\"><input type=\"radio\" id=\"r\" name=\"r\" hx-post=\"/r\" hx-swap=\"none\" aria-label=\"R\">",
+        "<select id=\"s\" hx-post=\"/s\" hx-swap=\"none\" aria-label=\"S\"><option>a</option><option>b</option></select>"
+      ],
+      "routes": { "/x": { "gate": "x", "hold": "body" } },
+      "scripts": { "wiring": [{ "at": "#go", "on": "htmx:before:response", "do": [{ "call": "focus", "at": "#flag" }] }] },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "go" },
+        { "look": "focus", "until": true, "expect": "#flag" },
+        { "person": "click", "at": "#c" },
+        { "person": "click", "at": "#r" },
+        { "person": "press", "at": "#s", "keys": "b" },
+        {
+          "look": "server", "until": true,
+          "expect": { "$unordered": [{ "path": "/x", "handrail": "agent" }, { "path": "/c", "handrail": null }, { "path": "/r", "handrail": null }, { "path": "/s", "handrail": null }] }
+        },
+        { "release": "x" },
+        { "await": "go", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x" }] }] } }
+      ]
+    },
+    {
+      "name": "in the follow-up window, a script's click() and requestSubmit() are the agent's",
+      "sections": ["§9.1", "§12"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+        "<form hx-post=\"/s1\" hx-swap=\"none\"><button id=\"save\">Save</button></form><form id=\"g\" hx-post=\"/s3\" hx-swap=\"none\"></form>",
+        "<label><input type=\"checkbox\" id=\"box\" hx-post=\"/s2\" hx-trigger=\"click\" hx-swap=\"none\"> Box</label>"
+      ],
+      "scripts": { "wiring": [{ "at": "#go", "on": "htmx:after:request", "do": [{ "call": "click", "at": "#save" }, { "call": "click", "at": "#box" }, { "call": "requestSubmit", "at": "#g" }] }] },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": { "$unordered": [
+            { "path": "/x", "followUp": { "$absent": true } }, { "path": "/s1", "followUp": true }, { "path": "/s2", "followUp": true }, { "path": "/s3", "followUp": true }
+          ] } }] }
+        },
+        {
+          "look": "server",
+          "expect": { "$unordered": [{ "path": "/x", "handrail": "agent" }, { "path": "/s1", "handrail": "agent" }, { "path": "/s2", "handrail": "agent" }, { "path": "/s3", "handrail": "agent" }] }
+        }
+      ]
+    },
+    {
+      "name": "a request on the close of a dialog that a step's answer closes is linked, and so is one on a popover that opens and closes in one dispatch",
+      "sections": ["§9.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<button type=\"button\" id=\"open\">Open</button><button hx-post=\"/x\" hx-swap=\"none\">Go</button><button type=\"button\" id=\"flash\">Flash</button>",
+        "<dialog id=\"d\" hx-post=\"/closed\" hx-trigger=\"close\" hx-swap=\"none\">Hi</dialog><div popover id=\"p\" hx-post=\"/toggled\" hx-trigger=\"toggle\" hx-swap=\"none\">Pop</div>"
+      ],
+      "routes": { "/x": { "headers": { "HX-Trigger": "page:event" } } },
+      "scripts": {
+        "wiring": [
+          { "at": "#open", "on": "click", "do": [{ "call": "show", "at": "#d" }] },
+          { "at": "document", "on": "page:event", "do": [{ "call": "close", "at": "#d" }] },
+          { "at": "#flash", "on": "click", "do": [{ "call": "showPopover", "at": "#p" }, { "call": "hidePopover", "at": "#p" }] }
+        ]
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Open" }] }], "expect": { "ok": true, "steps": [{ "requests": [] }] } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x" }, { "path": "/closed", "followUp": true }] }] }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Flash" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/toggled" }] }] } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/closed", "handrail": "agent" }, { "path": "/toggled", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a late request keeps the allow rule and confirm handler of the call that caused it, though use set others since",
+      "sections": ["§9.1", "§9.5", "§10.3", "§10.4"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 1000 } },
+      "page": [
+        "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><p hx-get=\"/mid\" hx-trigger=\"more from:body\" hx-swap=\"none\"></p>",
+        "<p hx-get=\"/late\" hx-trigger=\"later from:body\" hx-confirm=\"Late?\" hx-swap=\"none\"></p>"
+      ],
+      "routes": { "/x": { "headers": { "HX-Trigger": "more" } }, "/mid": { "gate": "mid", "headers": { "HX-Trigger": "later" } } },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "first", "only": "requests" }, "confirm": { "$fn": "confirm" } }] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 200 }, { "path": "/mid", "followUp": true }], "warnings": [{ "code": "follow-up-pending" }] }] }
+        },
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "second", "returns": false }, "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "release": "mid" },
+        { "question": 1, "expect": { "sentence": "Late?" } },
+        { "answer": true },
+        { "waitFor": "htmx:handrail:late", "count": 2 },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/mid", "handrail": "agent" }, { "path": "/late", "handrail": "agent" }] },
+        {
+          "look": "recorded",
+          "expectAt": { "rules.second": { "$absent": true }, "asked": { "$length": 1 } },
+          "expect": { "rules": { "first": [{ "request": { "path": "/x" } }, { "request": { "path": "/mid" } }, { "request": { "path": "/late" } }] } }
+        }
+      ]
+    }
+  ]
+}

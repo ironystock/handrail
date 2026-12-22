@@ -1,0 +1,124 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a mark counts in the hx- and data-hx- spellings, with or without :inherited, on the element or any ancestor, whatever its value",
+      "sections": ["§4.3", "§10.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<button hx-handrail:hidden>no</button><div hx-handrail:hidden=\"false\"><p><button>no</button></p></div>",
+        "<button data-hx-handrail:hidden>no</button><div data-hx-handrail:hidden=\"false\"><p><button>no</button></p></div>",
+        "<button hx-handrail:hidden:inherited>no</button><div hx-handrail:hidden:inherited=\"\"><p><button>no</button></p></div>",
+        "<button data-hx-handrail:hidden:inherited>no</button><div data-hx-handrail:hidden:inherited><p><button>no</button></p></div>",
+        "<button hx-handrail:hiddenish>yes</button><button data-agent-hidden>also yes</button>",
+        "<button data-hx-handrail:confirm=\"Sure?\">a</button><button hx-handrail:confirm=\"\">b</button>",
+        "<input aria-label=\"c\" value=\"hunter2\" data-hx-handrail:secret><div hx-handrail:secret=\"false\"><div><input aria-label=\"d\" value=\"hunter2\"></div></div>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "yes" }, { "label": "also yes" },
+            { "label": "a", "confirm": "Sure?" }, { "label": "b", "confirm": { "$any": true } },
+            { "label": "c", "value": "[secret]", "secret": true }, { "label": null, "value": "[secret]", "secret": true }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "a mark counts with htmx's metaCharacter in place of the colon, and with the hx- prefix and the configured one",
+      "sections": ["§4.3"],
+      "requires": ["level-1"],
+      "config": { "metaCharacter": "-", "prefix": "x-hx-" },
+      "page": [
+        "<button hx-handrail-hidden>no</button><button x-hx-handrail-hidden>no</button><div hx-handrail-hidden-inherited><button>no</button></div>",
+        "<div x-hx-handrail-hidden><button>no</button></div>",
+        "<button x-hx-get=\"/x\" hx-handrail-confirm=\"Sure?\">yes</button><button x-hx-handrail-confirm=\"Really?\">too</button>",
+        "<input aria-label=\"c\" x-hx-handrail-secret value=\"hunter2\">"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [
+            { "label": "yes", "confirm": "Sure?", "request": "GET /x" }, { "label": "too", "confirm": "Really?" },
+            { "label": "c", "value": "[secret]", "secret": true }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "marks are read from the page as it is at each look: one that a swap or a script adds counts, and one that is removed stops counting",
+      "sections": ["§4.3"],
+      "requires": ["level-1"],
+      "page": "<div id=\"t\"><button id=\"b\">Delete</button></div><button id=\"k\">Keep</button><button id=\"s\">Send</button>",
+      "routes": { "/marked": { "body": "<button id=\"b\" hx-handrail:hidden>Delete</button>" } },
+      "steps": [
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Delete", "Keep", "Send"] } },
+        { "ajax": { "method": "GET", "path": "/marked", "target": "#t", "swap": "innerHTML" } },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Keep", "Send"] } },
+        { "actions": [{ "attribute": "hx-handrail:hidden", "at": "#k", "value": "" }, { "attribute": "hx-handrail:confirm", "at": "#s", "value": "Sends it." }] },
+        { "call": "snapshot", "expect": { "controls": [{ "label": "Send", "confirm": "Sends it." }] } },
+        { "actions": [{ "attribute": "hx-handrail:hidden", "at": "#k", "value": null }, { "attribute": "hx-handrail:hidden", "at": "#b", "value": null }] },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Delete", "Keep", "Send"] } }
+      ]
+    },
+    {
+      "name": "naming a hidden control to set, open, submit or expect gives the same answer as naming one that isn't there",
+      "sections": ["§10.1", "§8.7"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"acct\" hx-handrail:hidden>Delete account</button>",
+        "<div id=\"h\" hx-handrail:hidden><h2>Classified</h2><p role=\"status\">Classified</p><input aria-label=\"Classified code\" value=\"Classified\">",
+        "<details><summary>Classified</summary>x</details><form aria-label=\"Classified form\"><button>Send</button></form></div>",
+        "<button>Delete draft</button><details><summary>More</summary>y</details><input aria-label=\"Code\">"
+      ],
+      "steps": [
+        { "call": "snapshot", "expectAt": { "": { "$lacks": ["Classified", "Delete account", "Send"] }, "controls.*.label": ["Delete draft", "More", "Code"] } },
+        { "call": "query", "args": [{ "text": "Classified" }], "expect": { "controls": [], "total": 0 } },
+        { "call": "query", "args": [{ "text": "Delete" }], "expectAt": { "": { "$lacks": ["Classified", "Delete account"] }, "total": 1 } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Classified code", "value": "x" }] }], "expect": { "ok": false }, "capture": { "set": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "Classified" }] }], "expect": { "ok": false }, "capture": { "open": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Classified form" }] }], "expect": { "ok": false }, "capture": { "submit": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Delete account", "state": "present" }] }], "expect": { "ok": false }, "capture": { "present": "error" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Delete account", "state": "absent" }] }], "expect": { "ok": true } },
+        { "actions": [{ "remove": "#h" }, { "remove": "#acct" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Classified code", "value": "x" }] }], "expectAt": { "error": { "$captured": "set" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "Classified" }] }], "expectAt": { "error": { "$captured": "open" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Classified form" }] }], "expectAt": { "error": { "$captured": "submit" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Delete account", "state": "present" }] }], "expectAt": { "error": { "$captured": "present" } } }
+      ]
+    },
+    {
+      "name": "hidden covers a control whose form owner is hidden, and a form whose default button is hidden is listed with nothing to do",
+      "sections": ["§10.1", "§8.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<form id=\"f\" hx-handrail:hidden></form><button form=\"f\">no</button><div hx-handrail:hidden><form id=\"g\"></form></div><input form=\"g\" aria-label=\"no\">",
+        "<form aria-label=\"Login\" hx-post=\"/in\" hx-swap=\"none\"><input aria-label=\"User\" name=\"u\"><button hx-handrail:hidden>Sign in</button></form><button>yes</button>"
+      ],
+      "steps": [
+        { "call": "snapshot", "expect": { "controls": [{ "label": "Login", "kind": "form", "do": [] }, { "label": "User" }, { "label": "yes" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Login" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Sign in" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "the person and allow are given a hidden element's words and path, and the agent neither",
+      "sections": ["§10.1", "§10.3", "§10.4", "§4.6"],
+      "requires": ["level-1"],
+      "page": "<button id=\"b\" type=\"button\">Go</button><div hx-handrail:hidden><p hx-post=\"/hid/x\" hx-trigger=\"click from:#b\" hx-swap=\"none\" hx-handrail:confirm=\"Classified.\"></p></div>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "only": "requests" }, "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "go" },
+        { "question": 1, "expect": { "sentence": "Classified.", "request": { "method": "POST", "path": "/hid/x" } } },
+        { "call": "snapshot", "expectAt": { "": { "$lacks": ["Classified", "/hid"] } } },
+        { "answer": true },
+        { "await": "go", "expectAt": { "": { "$lacks": ["Classified", "/hid"] }, "ok": true } },
+        { "look": "recorded", "expectAt": { "events": { "$lacks": ["Classified", "/hid"] }, "rules.allow": [{ "request": { "method": "POST", "path": "/hid/x" } }] } },
+        { "look": "server", "expect": [{ "path": "/hid/x", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}
