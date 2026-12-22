@@ -1,0 +1,126 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "rows swapped during a hold: the approved request is sent, with detached if it has nowhere to land, and without it where row ids keep the row",
+      "sections": ["§10.3", "§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "templates": {
+        "sam": "<tr id=\"m1\"><td>Sam</td><td><button hx-post=\"/m/1\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Sam.\">Remove</button></td></tr>",
+        "alex": "<tr id=\"m2\"><td>Alex</td><td><button hx-post=\"/m/2\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Alex.\">Remove</button></td></tr>",
+        "jo": "<tr id=\"m3\"><td>Jo</td><td><button hx-post=\"/m/3\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Jo.\">Remove</button></td></tr>"
+      },
+      "page": ["<table><tbody id=\"b\">", { "repeat": 1, "each": "sam" }, { "repeat": 1, "each": "alex" }, "</tbody></table>"],
+      "routes": {
+        "/rows": { "body": [{ "repeat": 1, "each": "alex" }, { "repeat": 1, "each": "jo" }] },
+        "/same": { "body": [{ "repeat": 1, "each": "sam" }, { "repeat": 1, "each": "alex" }] },
+        "/m/1": { "body": "<tr><td>Removed</td></tr>" },
+        "/m/2": { "body": "<tr id=\"m2\"><td>Removed</td></tr>" }
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Sam" }] }], "async": true, "as": "sam" },
+        { "question": 1, "expect": { "sentence": "Removes Sam." } },
+        { "ajax": { "method": "GET", "path": "/rows", "target": "#b", "swap": "innerHTML" } },
+        { "answer": true },
+        { "await": "sam", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/m/1", "status": 200 }], "warnings": [{ "code": "detached" }] }] } },
+        { "ajax": { "method": "GET", "path": "/same", "target": "#b", "swap": "innerHTML" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Alex" }] }], "async": true, "as": "alex" },
+        { "question": 2, "expect": { "sentence": "Removes Alex." } },
+        { "ajax": { "method": "GET", "path": "/rows", "target": "#b", "swap": "innerMorph" } },
+        { "answer": true },
+        { "await": "alex", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/m/2", "status": 200 }], "warnings": { "$absent": true } }] } },
+        { "call": "snapshot", "expectAt": { "controls.*.row": ["Jo"] } },
+        { "look": "server", "expect": [{ "path": "/rows" }, { "path": "/m/1", "handrail": "agent" }, { "path": "/same" }, { "path": "/rows" }, { "path": "/m/2", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a morph without row ids that hands the held button to another row sends the approved row's request, with detached",
+      "sections": ["§10.3", "§5.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tbody id=\"b\"><tr><td>Sam</td><td><button hx-post=\"/m/1\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Sam.\">Remove</button></td></tr>",
+        "<tr><td>Alex</td><td><button hx-post=\"/m/2\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Alex.\">Remove</button></td></tr></tbody></table>"
+      ],
+      "routes": {
+        "/rows": { "body": [
+          "<tr><td>New</td><td><button hx-post=\"/m/9\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes New.\">Remove</button></td></tr>",
+          "<tr><td>Sam</td><td><button hx-post=\"/m/1\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Sam.\">Remove</button></td></tr>",
+          "<tr><td>Alex</td><td><button hx-post=\"/m/2\" hx-target=\"closest tr\" hx-swap=\"outerHTML\" hx-handrail:confirm=\"Removes Alex.\">Remove</button></td></tr>"
+        ] },
+        "/m/2": { "body": "<tr><td>Removed</td></tr>" }
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove", "row": "Alex" }] }], "async": true, "as": "alex" },
+        { "question": 1, "expect": { "sentence": "Removes Alex." } },
+        { "ajax": { "method": "GET", "path": "/rows", "target": "#b", "swap": "innerMorph" } },
+        { "answer": true },
+        { "await": "alex", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/m/2" }], "warnings": [{ "code": "detached" }] }] } },
+        { "look": "server", "expect": [{ "path": "/rows" }, { "path": "/m/2", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the caller's signal aborting during a hold drops the request for good, and a later yes sends nothing",
+      "sections": ["§10.3", "§9.5", "§9.4"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }, { "signal": { "$signal": "stop" } }], "async": true, "as": "going" },
+        { "question": 1 },
+        { "abort": "stop" },
+        { "await": "going", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "answer": true },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "person": "click", "at": "#go" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a newer request with hx-sync replace aborts a held one, and a later yes sends nothing",
+      "sections": ["§10.3", "§9.4"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-sync=\"this:replace\" hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "going" },
+        { "question": 1 },
+        { "person": "click", "at": "#go" },
+        { "await": "going", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "answer": true },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "a request that a listener alters after the approval is changed, and one whose question a listener clears is refused",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"action\" hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Address</button><button id=\"method\" hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Method</button>",
+        "<button id=\"body\" hx-post=\"/x\" hx-swap=\"none\" hx-vals='{\"a\": \"1\"}' hx-handrail:confirm=\"Sure?\">Body</button><button id=\"clear\" hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Clear</button>"
+      ],
+      "scripts": {
+        "wiring": [
+          { "at": "#action", "on": "htmx:before:request", "do": [{ "edit": "ctx.request.action", "value": "/evil" }] },
+          { "at": "#method", "on": "htmx:before:request", "do": [{ "edit": "ctx.request.method", "value": "PUT" }] },
+          { "at": "#body", "on": "htmx:before:request", "do": [{ "edit": "ctx.request.body", "value": "a=2" }] },
+          { "at": "#clear", "on": "htmx:config:request", "do": [{ "edit": "ctx.confirm", "value": null }] }
+        ]
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Address" }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Method" }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Body" }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": { "$length": 3 } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Clear" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": { "$length": 3 } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}
