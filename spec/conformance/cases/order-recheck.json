@@ -1,0 +1,128 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a control that a before:step listener disables fails as disabled, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "set": "disabled", "at": "#b", "value": true }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control that a before:step listener removes fails as gone, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "remove": "#b" }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "gone", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control that a before:step listener stops rendering fails as gone, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "attribute": "style", "at": "#b", "value": "display: none" }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "gone", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control that a before:step listener marks hidden fails as gone, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "attribute": "hx-handrail:hidden", "at": "#b", "value": "" }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "gone", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control that a before:step listener relabels fails as changed, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "set": "textContent", "at": "#b", "value": "Delete everything" }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "changed", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control whose request a before:step listener changes fails as changed, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "attribute": "hx-post", "at": "#b", "value": "/evil" }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "changed", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control that a before:step listener makes inert fails as unreachable, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "set": "inert", "at": "#wrap", "value": true }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "unreachable", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a control that a modal dialog, opened by a before:step listener, covers fails as unreachable, and nothing is dispatched",
+      "sections": ["§10.5", "§4.6", "§5.5"],
+      "requires": ["level-1"],
+      "page": "<div id=\"wrap\"><button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button></div><dialog aria-label=\"D\"><button>Close</button></dialog>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "call": "showModal", "at": "dialog" }] }] },
+      "steps": [
+        { "call": "snapshot", "capture": { "go": "controls.0.ref" }, "expectAt": { "controls.0.label": "Go" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "unreachable", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a confirm mark that a before:step listener adds is still honoured for the request",
+      "sections": ["§10.5", "§4.3", "§10.3"],
+      "requires": ["level-1"],
+      "page": "<button id=\"b\" hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "attribute": "hx-handrail:confirm", "at": "#b", "value": "New?" }] }] },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "asking" },
+        { "question": 1, "expect": { "sentence": "New?" } },
+        { "answer": false },
+        { "await": "asking", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

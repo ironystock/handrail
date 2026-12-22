@@ -1,0 +1,103 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a call whose shape is wrong as a whole runs nothing, and its bad-call names no step",
+      "sections": ["§7.3", "§11.1", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "call": "act", "args": [], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } } },
+        { "call": "act", "args": [null], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } } },
+        { "call": "act", "args": [[]], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } } },
+        { "call": "act", "args": ["press Go"], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } } },
+        { "call": "act", "args": [{}], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } } },
+        { "call": "act", "args": [{ "steps": [] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } } },
+        {
+          "call": "act", "args": [{ "steps": { "do": "press", "label": "Go" } }],
+          "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }], "via": "page" }],
+          "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } }
+        },
+        {
+          "call": "act", "args": [{ "steps": { "$repeat": 51, "of": { "do": "press", "label": "Go" } } }],
+          "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }, { "signal": {} }],
+          "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done", "step": { "$absent": true } } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": { "$repeat": 50, "of": { "do": "expect", "label": "Go" } } }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "a malformed step 3 is a bad-call before steps 1 and 2 run",
+      "sections": ["§7.3", "§8.7", "§10.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><label>Name <input></label>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, null] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, "Go"] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, {}] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "click", "label": "Go" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "toString", "label": "Go" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "press", "label": "Go", "extra": 1 }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "set", "label": "Name" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "set", "label": "Name", "value": 1 }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "set", "label": "Name", "value": null }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "set", "label": "Name", "value": ["a", 1] }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "expect", "label": "Go", "state": "happy" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "expect", "label": "Go", "state": "absent", "value": "x" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "press", "label": { "$text": [{ "repeat": 1001, "template": "a" }] } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "press", "label": "Go", "row": { "$text": [{ "repeat": 1001, "template": "a" }] } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }, { "do": "expect", "label": "Name", "value": { "$text": [{ "repeat": 1001, "template": "a" }] } }] }], "expect": { "ok": false, "steps": [], "error": { "code": "bad-call" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a set's value may have 10,000 characters; a longer one, or a list of more than 1,000 values, is invalid",
+      "sections": ["§7.3", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<label>Note <input></label><label>Tags <select multiple><option>t1</option><option>t2</option></select></label>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Note", "value": { "$text": [{ "repeat": 10001, "template": "a" }] } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Note", "state": "empty" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Note", "value": { "$text": [{ "repeat": 10000, "template": "a" }] } }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Tags", "value": { "$repeat": 1001, "of": "t1" } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Tags", "value": { "$repeat": 1001, "of": "t1" } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Tags", "value": { "$repeat": 1000, "of": "t1" } }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "call runs a page tool by its name; another name, input for snapshot, or a signal already aborted runs nothing",
+      "sections": ["§4.5", "§7.1", "§9.5", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "call": "call", "args": ["handrail_snapshot"], "expect": { "controls": [{ "label": "Go" }], "error": { "$absent": true } } },
+        { "call": "call", "args": ["handrail_snapshot", {}], "expect": { "controls": [{ "label": "Go" }], "error": { "$absent": true } } },
+        { "call": "call", "args": ["handrail_query", { "text": "go" }], "expect": { "controls": [{ "label": "Go" }], "total": 1 } },
+        { "call": "call", "args": ["handrail_snapshot", { "extra": 1 }], "expect": { "controls": [], "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["handrail_snapshot", "x"], "expect": { "controls": [], "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["handrail_snapshot", []], "expect": { "controls": [], "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["handrail_delete", {}], "expect": { "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["toString", {}], "expect": { "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["__proto__", {}], "expect": { "error": { "code": "bad-call" } } },
+        { "call": "call", "args": [], "expect": { "error": { "code": "bad-call" } } },
+        {
+          "call": "call", "args": ["handrail_act", { "steps": [{ "do": "press", "label": "Go" }] }, { "signal": { "$signal": "early", "aborted": true } }],
+          "expect": { "ok": false, "steps": [], "error": { "code": "aborted", "outcome": "not-done" } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "call", "args": ["handrail_act", { "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x" }] }] } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/x", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}
