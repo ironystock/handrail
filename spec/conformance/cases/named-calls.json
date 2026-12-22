@@ -1,0 +1,113 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "elements in rows with one tool name are one tool that requires the exact row, even with only one row",
+      "sections": ["§14.3", "§5.4", "§10.4"],
+      "requires": ["level-2"],
+      "page": [
+        "<table><tr><th scope=\"row\">Alex Example</th><td><button hx-delete=\"/members/1\" hx-swap=\"none\" hx-handrail:tool=\"remove_member\" hx-handrail:description=\"Remove a member.\">Remove</button></td></tr>",
+        "<tr><th scope=\"row\">Sam Example</th><td><button hx-delete=\"/members/2\" hx-swap=\"none\" hx-handrail:tool=\"remove_member\" hx-handrail:description=\"Remove a member.\">Remove</button></td></tr></table>",
+        "<table><tr><th scope=\"row\">Solo</th><td><button hx-post=\"/solo\" hx-swap=\"none\" hx-handrail:tool=\"solo\" hx-handrail:description=\"Solo.\">Go</button></td></tr></table>",
+        "<table><tr><th scope=\"row\">Twin</th><td><button hx-post=\"/t1\" hx-swap=\"none\" hx-handrail:tool=\"twin\" hx-handrail:description=\"Twin.\">T</button></td></tr>",
+        "<tr><th scope=\"row\">Twin</th><td><button hx-post=\"/t2\" hx-swap=\"none\" hx-handrail:tool=\"twin\" hx-handrail:description=\"Twin.\">T</button></td></tr></table>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "only": "requests" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published" }, "page": false }], "expect": { "supported": true } },
+        {
+          "look": "tools",
+          "expect": { "tools": { "$unordered": [
+            { "name": "remove_member", "inputSchema": { "required": ["row"], "properties": { "row": { "type": "string" } } } },
+            { "name": "solo", "inputSchema": { "required": ["row"], "properties": { "row": { "type": "string" } } } },
+            { "name": "twin", "inputSchema": { "required": ["row"], "properties": { "row": { "type": "string" } } } }
+          ] } }
+        },
+        { "call": "call", "args": ["remove_member", {}], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["remove_member", { "row": "Sam" }], "expect": { "ok": false, "error": { "outcome": "not-done" } } },
+        { "call": "call", "args": ["twin", { "row": "Twin" }], "expect": { "ok": false, "error": { "code": "ambiguous", "outcome": "not-done" } } },
+        { "call": "call", "args": ["remove_member", { "row": "Sam Example" }], "expect": { "ok": true } },
+        { "execute": "solo", "input": { "row": "Solo" }, "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "method": "DELETE", "path": "/members/2" }, { "method": "POST", "path": "/solo" }] },
+        {
+          "look": "recorded",
+          "expect": { "rules": { "allow": [
+            { "tool": "remove_member", "request": { "method": "DELETE", "path": "/members/2" } },
+            { "tool": "solo", "request": { "method": "POST", "path": "/solo" } }
+          ] } }
+        }
+      ]
+    },
+    {
+      "name": "a call that waited in the queue is worked out when it begins: a row that is twice there by then is ambiguous",
+      "sections": ["§14.2", "§14.3", "§10.5"],
+      "requires": ["level-2"],
+      "page": "<table><tbody id=\"rows\"><tr><td>Alex</td><td><button hx-post=\"/del\" hx-target=\"#rows\" hx-swap=\"beforeend\" hx-handrail:tool=\"remove\" hx-handrail:description=\"Remove.\">Remove</button></td></tr></tbody></table>",
+      "routes": {
+        "/del": { "gate": "answer", "body": "<tr><td>Alex</td><td><button hx-post=\"/del\" hx-target=\"#rows\" hx-swap=\"beforeend\" hx-handrail:tool=\"remove\" hx-handrail:description=\"Remove.\">Remove</button></td></tr>" }
+      },
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        { "execute": "remove", "input": { "row": "Alex" }, "async": true, "as": "one" },
+        { "look": "server", "until": true, "expect": [{ "path": "/del" }] },
+        { "execute": "remove", "input": { "row": "Alex" }, "async": true, "as": "two" },
+        { "release": "answer" },
+        { "await": "one", "expect": { "ok": true } },
+        { "await": "two", "expect": { "ok": false, "error": { "code": "ambiguous", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/del" }] }
+      ]
+    },
+    {
+      "name": "a tool that isn't there when a waiting call begins is gone through WebMCP and bad-call through call",
+      "sections": ["§14.2", "§14.4", "§10.5"],
+      "requires": ["level-2"],
+      "page": "<form id=\"f\" hx-post=\"/fire\" hx-swap=\"none\" hx-handrail:tool=\"fire\" hx-handrail:description=\"Fire.\"><input name=\"msg\" aria-label=\"Msg\"><button>Fire</button></form>",
+      "routes": { "/fire": { "gate": "answer" } },
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        { "execute": "fire", "input": { "msg": "a" }, "async": true, "as": "one" },
+        { "look": "server", "until": true, "expect": [{ "path": "/fire" }] },
+        { "execute": "fire", "input": { "msg": "b" }, "async": true, "as": "two" },
+        { "call": "call", "args": ["fire", { "msg": "c" }], "async": true, "as": "three" },
+        { "actions": [{ "attribute": "hx-handrail:tool", "at": "#f", "value": null }] },
+        { "release": "answer" },
+        { "await": "one", "expect": { "ok": true } },
+        { "await": "two", "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "await": "three", "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/fire", "body": "msg=a" }] }
+      ]
+    },
+    {
+      "name": "busy and aborted come before a named tool is worked out, so they say nothing of it",
+      "sections": ["§14.2", "§10.5"],
+      "requires": ["level-2"],
+      "page": [
+        "<button hx-post=\"/pay\" hx-swap=\"none\" hx-handrail:confirm=\"Pay?\">Pay</button>",
+        "<table><tr><td>Alice</td><td><button hx-post=\"/del\" hx-swap=\"none\" hx-handrail:tool=\"remove\" hx-handrail:description=\"Remove.\">Remove</button></td></tr>",
+        "<tr><td>Bob</td><td><button hx-post=\"/del\" hx-swap=\"none\" hx-handrail:tool=\"remove\" hx-handrail:description=\"Remove.\">Remove</button></td></tr></table>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" }, "confirm": { "$fn": "confirm" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Pay" }] }], "async": true, "as": "pay" },
+        { "question": 1 },
+        { "execute": "remove", "input": { "row": "Nobody" }, "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } } },
+        { "call": "call", "args": ["no_such_tool", {}], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } } },
+        { "answer": false },
+        { "await": "pay", "expect": { "ok": false, "error": { "code": "declined" } } },
+        { "execute": "remove", "input": { "row": "Nobody" }, "signal": { "$signal": "gone", "aborted": true }, "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "call": "call", "args": ["no_such_tool", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

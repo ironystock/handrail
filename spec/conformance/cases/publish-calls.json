@@ -1,0 +1,93 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "execute resolves with bad-call for bad input, and with refused when a rule throws, never rejecting",
+      "sections": ["§13.3", "§7.1", "§7.2", "§7.3", "§10.4"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "tolerate": "the function of the case threw",
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "throws": true }] } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": null, "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "execute": "handrail_act", "input": "steps", "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "execute": "handrail_act", "input": { "steps": [] }, "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "jump", "label": "Go" }] }, "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "execute": "handrail_query", "input": [], "expect": { "controls": [], "error": { "code": "bad-call" } } },
+        { "execute": "handrail_query", "input": { "nope": 1 }, "expect": { "controls": [], "error": { "code": "bad-call" } } },
+        { "execute": "handrail_snapshot", "input": { "nope": 1 }, "expect": { "controls": [], "error": { "code": "bad-call" } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a call through execute has via webmcp in its events and rules, and its input can't change that",
+      "sections": ["§13.3", "§4.6", "§10.4"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "page" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published" } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": {
+            "events": [
+              { "type": "htmx:handrail:before:step", "detail": { "via": "webmcp" } },
+              { "type": "htmx:handrail:after:step", "detail": { "via": "webmcp" } },
+              { "type": "htmx:handrail:after:act", "detail": { "via": "webmcp" } }
+            ],
+            "rules": {
+              "page": [{ "via": "webmcp", "do": "press" }, { "via": "webmcp", "request": { "method": "POST", "path": "/x" } }],
+              "published": [{ "via": "webmcp", "do": "press" }, { "via": "webmcp", "request": { "method": "POST", "path": "/x" } }]
+            }
+          }
+        },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }], "via": "page" }, "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go", "via": "page" }] }, "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the execution signal is the call's signal: aborting it while a request is held ends the call as aborted",
+      "sections": ["§13.3", "§9.5"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "only": "requests", "rules": [{ "when": { "request": {} }, "gate": "decide" }] } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "signal": { "$signal": "stop" }, "async": true, "as": "go" },
+        { "look": "recorded", "until": true, "expectAt": { "rules.allow": [{ "request": { "path": "/x" } }] } },
+        { "abort": "stop" },
+        { "await": "go", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "release": "decide" },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a call that is running when unpublish comes finishes under the rule it began with",
+      "sections": ["§13.2", "§13.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "first", "only": "requests", "rules": [{ "when": { "request": {} }, "gate": "decide" }] } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "async": true, "as": "go" },
+        { "look": "recorded", "until": true, "expectAt": { "rules.first": [{ "request": { "path": "/x" } }] } },
+        { "unpublish": true },
+        { "look": "tools", "expect": { "tools": [] } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "second", "returns": false } }], "expect": { "supported": true } },
+        { "release": "decide" },
+        { "await": "go", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 204 }] }] } },
+        { "look": "recorded", "expectAt": { "rules.second": { "$absent": true } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": false, "error": { "code": "refused" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/x", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}

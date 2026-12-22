@@ -1,0 +1,78 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a tool isn't published without a good name, a description, a form or request, fillable required fields, or one place",
+      "sections": ["§14.1", "§14.2", "§14.3"],
+      "requires": ["level-2"],
+      "page": [
+        "<div hx-handrail:tool=\"loose\" hx-handrail:description=\"D\">Loose</div>",
+        "<button hx-post=\"/a\" hx-handrail:tool=\"handrail_x\" hx-handrail:description=\"D\">A</button>",
+        "<button hx-post=\"/b\" hx-handrail:tool=\"bad name\" hx-handrail:description=\"D\">B</button>",
+        "<button hx-post=\"/c\" hx-handrail:tool=\"", { "repeat": 129, "template": "a" }, "\" hx-handrail:description=\"D\">C</button>",
+        "<button hx-post=\"/d\" hx-handrail:tool=\"nodesc\">No description</button>",
+        "<form hx-post=\"/e\" hx-handrail:tool=\"needs_file\" hx-handrail:description=\"D\"><label>File <input type=\"file\" name=\"f\" required></label><button>E</button></form>",
+        "<form hx-post=\"/f\" hx-handrail:tool=\"same_value\" hx-handrail:description=\"D\"><label><input type=\"checkbox\" name=\"opt\" value=\"x\">One</label><label><input type=\"checkbox\" name=\"opt\" value=\"x\">Two</label><button>F</button></form>",
+        "<button hx-post=\"/g1\" hx-handrail:tool=\"twice\" hx-handrail:description=\"D\">G1</button><button hx-post=\"/g2\" hx-handrail:tool=\"twice\" hx-handrail:description=\"D\">G2</button>",
+        "<table><tr><th scope=\"row\">One</th><td><button hx-post=\"/h1\" hx-handrail:tool=\"differs\" hx-handrail:description=\"A\">H</button></td></tr>",
+        "<tr><th scope=\"row\">Two</th><td><button hx-post=\"/h2\" hx-handrail:tool=\"differs\" hx-handrail:description=\"B\">H</button></td></tr>",
+        "<tr><th scope=\"row\">Three</th><td><form hx-post=\"/i\" hx-handrail:tool=\"row_field\" hx-handrail:description=\"D\"><input name=\"row\" aria-label=\"Row\"><button>I</button></form></td></tr></table>",
+        "<div hx-ignore><button hx-post=\"/j\" hx-handrail:tool=\"ignored\" hx-handrail:description=\"D\">J</button></div>",
+        "<button hx-post=\"/ok\" hx-handrail:tool=\"Az09_.-\" hx-handrail:description=\"D\">OK</button>",
+        "<button hx-post=\"/long\" hx-handrail:tool=\"", { "repeat": 128, "template": "a" }, "\" hx-handrail:description=\"D\">Long</button>",
+        "<button hx-post=\"/k\" hx-handrail:tool=\"labelled\" aria-description=\"From ARIA.\">K</button>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        {
+          "look": "tools",
+          "expect": { "tools": { "$unordered": [
+            { "name": "Az09_.-" },
+            { "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+            { "name": "labelled", "description": "From ARIA." }
+          ] } }
+        },
+        { "call": "tools", "expect": { "$length": 6 } }
+      ]
+    },
+    {
+      "name": "a hidden or secret tool, or one that needs a hidden or secret field, isn't published, and a call is as if it never was",
+      "sections": ["§14.1", "§14.2", "§10.1", "§10.2"],
+      "requires": ["level-2"],
+      "page": [
+        "<div hx-handrail:hidden><button hx-post=\"/a\" hx-handrail:tool=\"in_hidden\" hx-handrail:description=\"D\">A</button></div>",
+        "<button hx-post=\"/b\" hidden hx-handrail:tool=\"unseen\" hx-handrail:description=\"D\">B</button>",
+        "<form hx-post=\"/c\" hx-handrail:tool=\"hidden_submit\" hx-handrail:description=\"D\"><input name=\"q\" aria-label=\"Q\"><button hx-handrail:hidden>C</button></form>",
+        "<div hx-handrail:secret><button hx-post=\"/d\" hx-handrail:tool=\"SECRETNAME\" hx-handrail:description=\"Uses SECRETWORD.\">D</button></div>",
+        "<form id=\"sf\" hx-post=\"/e\" hx-handrail:secret><input name=\"q\" aria-label=\"Q\"></form>",
+        "<button type=\"submit\" form=\"sf\" hx-post=\"/e2\" hx-handrail:tool=\"SECRETOWNED\" hx-handrail:description=\"D\">E</button>",
+        "<form hx-post=\"/f\" hx-handrail:tool=\"needs_secret\" hx-handrail:description=\"D\"><label>Pin <input type=\"password\" name=\"pin\" required></label><button>F</button></form>",
+        "<form hx-post=\"/g\" hx-handrail:tool=\"needs_hidden\" hx-handrail:description=\"D\"><label hx-handrail:hidden>Inner <input name=\"inner\" required></label><button>G</button></form>",
+        "<form hx-post=\"/keep\" hx-handrail:tool=\"keep\" hx-handrail:description=\"Keep.\"><label>Msg <input name=\"msg\"></label>",
+        "<label>Pin <input type=\"password\" name=\"pin\"></label><label hx-handrail:hidden>Inner <input name=\"inner\"></label><button>Keep</button></form>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        {
+          "look": "tools",
+          "expect": { "tools": [{ "name": "keep", "inputSchema": { "properties": { "msg": { "type": "string" }, "pin": { "$absent": true }, "inner": { "$absent": true } } } }] },
+          "expectAt": { "": { "$lacks": ["SECRETNAME", "SECRETWORD", "SECRETOWNED"] } }
+        },
+        { "call": "tools", "expect": { "$length": 4 }, "expectAt": { "": { "$lacks": ["SECRETNAME", "SECRETWORD", "SECRETOWNED"] } } },
+        { "call": "call", "args": ["no_such_tool", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["in_hidden", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["unseen", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["hidden_submit", { "q": "x" }], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["SECRETNAME", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["SECRETOWNED", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["needs_secret", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["needs_hidden", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

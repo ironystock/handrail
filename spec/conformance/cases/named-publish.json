@@ -1,0 +1,100 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "after a response, only the named tools that changed are registered again or withdrawn",
+      "sections": ["§14.4", "§14.3"],
+      "requires": ["level-2"],
+      "page": [
+        "<form id=\"f\" hx-post=\"/save\" hx-swap=\"none\" hx-handrail:tool=\"save_note\" hx-handrail:description=\"Save a note.\"><label>Note <input name=\"note\" required></label><button>Save</button></form>",
+        "<ul><li id=\"r0\">Alex <button hx-delete=\"/m/0\" hx-swap=\"none\" hx-handrail:tool=\"remove_member\" hx-handrail:description=\"Remove a member.\">Remove</button></li>",
+        "<li id=\"r1\">Sam <button hx-delete=\"/m/1\" hx-swap=\"none\" hx-handrail:tool=\"remove_member\" hx-handrail:description=\"Remove a member.\">Remove</button></li></ul>",
+        "<div id=\"slot\"></div><div id=\"out\"></div>"
+      ],
+      "routes": {
+        "/link": { "body": "<button hx-get=\"/report\" hx-swap=\"none\" hx-handrail:tool=\"open_report\" hx-handrail:description=\"Open the report.\">Report</button>" },
+        "/other": { "body": "<p>Nothing</p>" },
+        "/form2": { "body": "<form id=\"f\" hx-post=\"/save\" hx-swap=\"none\" hx-handrail:tool=\"save_note\" hx-handrail:description=\"Save a short note.\"><label>Note <input name=\"note\" required></label><button>Save</button></form>" },
+        "/empty": { "body": "" }
+      },
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        { "look": "tools", "expect": { "registered": 2, "tools": { "$unordered": [{ "name": "save_note" }, { "name": "remove_member" }] } } },
+        { "ajax": { "method": "GET", "path": "/link", "target": "#slot", "swap": "innerHTML" } },
+        {
+          "look": "tools", "until": true, "within": 5000,
+          "expect": { "registered": 3, "tools": { "$unordered": [{ "name": "save_note" }, { "name": "remove_member" }, { "name": "open_report" }] } }
+        },
+        { "ajax": { "method": "GET", "path": "/other", "target": "#out", "swap": "innerHTML" } },
+        { "ajax": { "method": "GET", "path": "/empty", "target": "#r0", "swap": "delete" } },
+        { "ajax": { "method": "GET", "path": "/form2", "target": "#f", "swap": "outerHTML" } },
+        {
+          "look": "tools", "until": true, "within": 5000,
+          "expect": { "registered": 4, "tools": { "$unordered": [
+            { "name": "save_note", "description": "Save a short note." }, { "name": "remove_member" }, { "name": "open_report" }
+          ] } }
+        },
+        { "ajax": { "method": "GET", "path": "/empty", "target": "#r1", "swap": "delete" } },
+        {
+          "look": "tools", "until": true, "within": 5000,
+          "expect": { "registered": 4, "tools": { "$unordered": [{ "name": "save_note", "description": "Save a short note." }, { "name": "open_report" }] } }
+        }
+      ]
+    },
+    {
+      "name": "a named tool whose name another script has taken isn't published, and the other tools are",
+      "sections": ["§14.4", "§13.1"],
+      "requires": ["level-2"],
+      "page": [
+        "<button hx-post=\"/save\" hx-swap=\"none\" hx-handrail:tool=\"save_note\" hx-handrail:description=\"Save a note.\">Save</button>",
+        "<button hx-get=\"/report\" hx-swap=\"none\" hx-handrail:tool=\"open_report\" hx-handrail:description=\"Open the report.\">Report</button>"
+      ],
+      "scripts": { "model-context": { "taken": ["save_note"] } },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
+        {
+          "look": "tools",
+          "expect": { "tools": { "$unordered": [
+            { "name": "save_note", "description": "Theirs." }, { "name": "open_report", "description": "Open the report." },
+            { "name": "handrail_snapshot" }, { "name": "handrail_query" }, { "name": "handrail_act" }
+          ] } }
+        },
+        { "unpublish": true },
+        { "look": "tools", "expect": { "tools": [{ "name": "save_note", "description": "Theirs." }] } }
+      ]
+    },
+    {
+      "name": "a named tool's hints follow from every request that using it can make, and a confirm",
+      "sections": ["§14.5"],
+      "requires": ["level-2"],
+      "page": [
+        "<form hx-handrail:tool=\"del_item\" hx-handrail:description=\"D\"><button hx-delete=\"/items/1\">Delete</button></form>",
+        "<button hx-get=\"/c1\" hx-config='{\"method\":\"DELETE\"}' hx-handrail:tool=\"cfg_del\" hx-handrail:description=\"D\">C1</button>",
+        "<button id=\"b\" hx-get=\"/ping\" hx-handrail:tool=\"ping\" hx-handrail:description=\"D\">Ping</button><div hx-delete=\"/nuke\" hx-trigger=\"click from:#b\"></div>",
+        "<div hx-post=\"/log\"><button hx-get=\"/inner\" hx-handrail:tool=\"inner\" hx-handrail:description=\"D\">Inner</button></div>",
+        "<button hx-get=\"/look\" hx-handrail:tool=\"look\" hx-handrail:description=\"D\">Look</button>",
+        "<button hx-get=\"/a\" hx-confirm=\"Sure?\" hx-handrail:tool=\"asks\" hx-handrail:description=\"D\">Asks</button>",
+        "<button hx-get=\"/m\" hx-handrail:confirm=\"Sure?\" hx-handrail:tool=\"marked\" hx-handrail:description=\"D\">Marked</button>",
+        "<button hx-post=\"/s\" hx-handrail:tool=\"save\" hx-handrail:description=\"D\">Save</button>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        {
+          "look": "tools",
+          "expect": { "tools": { "$unordered": [
+            { "name": "del_item", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": true } },
+            { "name": "cfg_del", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": true } },
+            { "name": "ping", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": true } },
+            { "name": "inner", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": false } },
+            { "name": "look", "annotations": { "readOnlyHint": true, "untrustedContentHint": true, "consequentialHint": false } },
+            { "name": "asks", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": true } },
+            { "name": "marked", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": true } },
+            { "name": "save", "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": false } }
+          ] } }
+        }
+      ]
+    }
+  ]
+}
