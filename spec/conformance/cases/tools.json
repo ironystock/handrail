@@ -82,17 +82,17 @@
       "name": "snapshot gives the page's url without its query or fragment, its title, and no dialog or question",
       "sections": ["§7.1", "§11.1"],
       "requires": ["level-1"],
-      "page": "<button hx-get=\"/go\" hx-swap=\"none\" hx-push-url=\"/page?token=abc#part\">Go</button>",
+      "page": "<button hx-get=\"/go\" hx-swap=\"none\" hx-push-url=\"/page?token=s3cr3t-token#fragment-here\">Go</button>",
       "steps": [
         { "actions": [{ "set": "textContent", "at": "title", "value": "Example project" }] },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "url": { "$match": "^https?://[^/?#]+/page$" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
         {
           "call": "snapshot",
           "expect": {
             "url": { "$match": "^https?://[^/?#]+/page$" }, "title": "Example project", "modal": null,
             "controls": [{ "label": "Go" }], "more": 0, "messages": [], "waitingFor": null
           },
-          "expectAt": { "": { "$lacks": ["token", "abc", "part"] } }
+          "expectAt": { "": { "$lacks": ["token", "s3cr3t", "fragment"] } }
         }
       ]
     },

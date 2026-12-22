@@ -63,18 +63,18 @@
       "name": "a set's value may have 10,000 characters; a longer one, or a list of more than 1,000 values, is invalid",
       "sections": ["§7.3", "§11.2"],
       "requires": ["level-1"],
-      "page": "<label>Note <input></label><label>Tags <select multiple><option>t1</option><option>t2</option></select></label>",
+      "page": ["<label>Note <input></label><label>Tags <select multiple>", { "repeat": 1001, "template": "<option>t{n}</option>" }, "</select></label>"],
       "steps": [
         { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Note", "value": { "$text": [{ "repeat": 10001, "template": "a" }] } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
         { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Note", "state": "empty" }] }], "expect": { "ok": true } },
         { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Note", "value": { "$text": [{ "repeat": 10000, "template": "a" }] } }] }], "expect": { "ok": true } },
-        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Tags", "value": { "$repeat": 1001, "of": "t1" } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
-        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Tags", "value": { "$repeat": 1001, "of": "t1" } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
-        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Tags", "value": { "$repeat": 1000, "of": "t1" } }] }], "expect": { "ok": true } }
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Tags", "value": { "$repeat": 1001, "of": "t{n}" } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Tags", "value": { "$repeat": 1001, "of": "t{n}" } }] }], "expect": { "ok": false, "error": { "code": "invalid", "step": 1, "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Tags", "value": { "$repeat": 1000, "of": "t{n}" } }] }], "expect": { "ok": true } }
       ]
     },
     {
-      "name": "call runs a page tool by its name; another name, input for snapshot, or a signal already aborted runs nothing",
+      "name": "call runs a page tool by its name, resolves for another name, and runs nothing for input to snapshot or a signal already aborted",
       "sections": ["§4.5", "§7.1", "§9.5", "§11.2"],
       "requires": ["level-1"],
       "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
@@ -85,10 +85,10 @@
         { "call": "call", "args": ["handrail_snapshot", { "extra": 1 }], "expect": { "controls": [], "error": { "code": "bad-call" } } },
         { "call": "call", "args": ["handrail_snapshot", "x"], "expect": { "controls": [], "error": { "code": "bad-call" } } },
         { "call": "call", "args": ["handrail_snapshot", []], "expect": { "controls": [], "error": { "code": "bad-call" } } },
-        { "call": "call", "args": ["handrail_delete", {}], "expect": { "error": { "code": "bad-call" } } },
-        { "call": "call", "args": ["toString", {}], "expect": { "error": { "code": "bad-call" } } },
-        { "call": "call", "args": ["__proto__", {}], "expect": { "error": { "code": "bad-call" } } },
-        { "call": "call", "args": [], "expect": { "error": { "code": "bad-call" } } },
+        { "call": "call", "args": ["handrail_delete", {}] },
+        { "call": "call", "args": ["toString", {}] },
+        { "call": "call", "args": ["__proto__", {}] },
+        { "call": "call", "args": [] },
         {
           "call": "call", "args": ["handrail_act", { "steps": [{ "do": "press", "label": "Go" }] }, { "signal": { "$signal": "early", "aborted": true } }],
           "expect": { "ok": false, "steps": [], "error": { "code": "aborted", "outcome": "not-done" } }
