@@ -20,7 +20,7 @@
           "expect": { "controls": [
             { "label": "yes" }, { "label": "also yes" },
             { "label": "a", "confirm": "Sure?" }, { "label": "b", "confirm": { "$any": true } },
-            { "label": "c", "value": "[secret]", "secret": true }, { "label": null, "value": "[secret]", "secret": true }
+            { "label": "c", "value": "[secret]", "secret": true }, { "value": "[secret]", "secret": true }
           ] }
         }
       ]
