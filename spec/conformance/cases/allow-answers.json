@@ -1,0 +1,156 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "for a step, only true and 'approve' permit, at once or through a promise; anything else, or a throw, refuses",
+      "sections": ["§10.4"],
+      "requires": ["level-1"],
+      "tolerate": "the function of the case threw",
+      "page": [
+        "<button hx-post=\"/true\" hx-swap=\"none\">True</button><button hx-post=\"/approve\" hx-swap=\"none\">Approve</button>",
+        "<button hx-post=\"/promised-true\" hx-swap=\"none\">Promised true</button><button hx-post=\"/promised-approve\" hx-swap=\"none\">Promised approve</button>",
+        "<button hx-post=\"/false\" hx-swap=\"none\">False</button><button hx-post=\"/one\" hx-swap=\"none\">One</button><button hx-post=\"/text-true\" hx-swap=\"none\">Text true</button>",
+        "<button hx-post=\"/null\" hx-swap=\"none\">Null</button><button hx-post=\"/object\" hx-swap=\"none\">Object</button><button hx-post=\"/promised-false\" hx-swap=\"none\">Promised false</button>",
+        "<button hx-post=\"/promised-one\" hx-swap=\"none\">Promised one</button><button hx-post=\"/throws\" hx-swap=\"none\">Throws</button><button hx-post=\"/rejects\" hx-swap=\"none\">Rejects</button>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [
+          { "when": { "request": {} }, "returns": true },
+          { "when": { "control": { "label": "True" } }, "returns": true },
+          { "when": { "control": { "label": "Approve" } }, "returns": "approve" },
+          { "when": { "control": { "label": "Promised true" } }, "returns": true, "promise": true },
+          { "when": { "control": { "label": "Promised approve" } }, "returns": "approve", "promise": true },
+          { "when": { "control": { "label": "False" } }, "returns": false },
+          { "when": { "control": { "label": "One" } }, "returns": 1 },
+          { "when": { "control": { "label": "Text true" } }, "returns": "true" },
+          { "when": { "control": { "label": "Null" } }, "returns": null },
+          { "when": { "control": { "label": "Object" } }, "returns": {} },
+          { "when": { "control": { "label": "Promised false" } }, "returns": false, "promise": true },
+          { "when": { "control": { "label": "Promised one" } }, "returns": 1, "promise": true },
+          { "when": { "control": { "label": "Throws" } }, "throws": true },
+          { "when": { "control": { "label": "Rejects" } }, "throws": true, "promise": true }
+        ] } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "True" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Approve" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised true" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised approve" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "False" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "One" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Text true" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Null" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Object" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised false" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised one" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Throws" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Rejects" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "look": "server", "expect": [{ "path": "/true" }, { "path": "/approve" }, { "path": "/promised-true" }, { "path": "/promised-approve" }] }
+      ]
+    },
+    {
+      "name": "for a linked request, only true and 'approve' permit, at once or through a promise; anything else, or a throw, refuses",
+      "sections": ["§10.4"],
+      "requires": ["level-1"],
+      "tolerate": "the function of the case threw",
+      "page": [
+        "<button hx-post=\"/true\" hx-swap=\"none\">True</button><button hx-post=\"/approve\" hx-swap=\"none\">Approve</button>",
+        "<button hx-post=\"/promised-true\" hx-swap=\"none\">Promised true</button><button hx-post=\"/promised-approve\" hx-swap=\"none\">Promised approve</button>",
+        "<button hx-post=\"/false\" hx-swap=\"none\">False</button><button hx-post=\"/one\" hx-swap=\"none\">One</button><button hx-post=\"/text-true\" hx-swap=\"none\">Text true</button>",
+        "<button hx-post=\"/null\" hx-swap=\"none\">Null</button><button hx-post=\"/object\" hx-swap=\"none\">Object</button><button hx-post=\"/promised-false\" hx-swap=\"none\">Promised false</button>",
+        "<button hx-post=\"/promised-one\" hx-swap=\"none\">Promised one</button><button hx-post=\"/throws\" hx-swap=\"none\">Throws</button><button hx-post=\"/rejects\" hx-swap=\"none\">Rejects</button>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [
+          { "when": { "request": {}, "control": { "label": "True" } }, "returns": true },
+          { "when": { "request": {}, "control": { "label": "Approve" } }, "returns": "approve" },
+          { "when": { "request": {}, "control": { "label": "Promised true" } }, "returns": true, "promise": true },
+          { "when": { "request": {}, "control": { "label": "Promised approve" } }, "returns": "approve", "promise": true },
+          { "when": { "request": {}, "control": { "label": "False" } }, "returns": false },
+          { "when": { "request": {}, "control": { "label": "One" } }, "returns": 1 },
+          { "when": { "request": {}, "control": { "label": "Text true" } }, "returns": "true" },
+          { "when": { "request": {}, "control": { "label": "Null" } }, "returns": null },
+          { "when": { "request": {}, "control": { "label": "Object" } }, "returns": {} },
+          { "when": { "request": {}, "control": { "label": "Promised false" } }, "returns": false, "promise": true },
+          { "when": { "request": {}, "control": { "label": "Promised one" } }, "returns": 1, "promise": true },
+          { "when": { "request": {}, "control": { "label": "Throws" } }, "throws": true },
+          { "when": { "request": {}, "control": { "label": "Rejects" } }, "throws": true, "promise": true }
+        ] } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "True" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Approve" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised true" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised approve" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "False" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "One" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Text true" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Null" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Object" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised false" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Promised one" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Throws" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Rejects" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "look": "server", "expect": [{ "path": "/true" }, { "path": "/approve" }, { "path": "/promised-true" }, { "path": "/promised-approve" }] }
+      ]
+    },
+    {
+      "name": "an allow that doesn't decide within confirmTimeout refuses, for the step and for its request, and its later answer is ignored",
+      "sections": ["§10.4", "§4.4"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "confirmTimeout": 300 } },
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "gate": "late" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } }, "within": 10000 },
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "gate": "later" }] } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } }, "within": 10000 },
+        { "release": "late" },
+        { "release": "later" },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "the time an allow takes to decide isn't counted in the step's timeout",
+      "sections": ["§10.4", "§9.5"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 500 } },
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "after": 700 } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 204 }] }] } },
+        { "look": "recorded", "expect": { "rules": { "allow": [{ "do": "press" }, { "request": { "path": "/x" } }] } } }
+      ]
+    },
+    {
+      "name": "cancelling a call while allow decides about its step dispatches nothing",
+      "sections": ["§10.4", "§9.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "gate": "decide" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }, { "signal": { "$signal": "stop" } }], "async": true, "as": "going" },
+        { "look": "recorded", "until": true, "expect": { "rules": { "allow": [{ "do": "press" }] } } },
+        { "abort": "stop" },
+        { "await": "going", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "release": "decide" },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "look": "recorded", "expect": { "rules": { "allow": [{ "do": "press" }] } } }
+      ]
+    },
+    {
+      "name": "cancelling a call while allow decides about its held request drops the request",
+      "sections": ["§10.4", "§10.3", "§9.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "gate": "decide" }] } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }, { "signal": { "$signal": "stop" } }], "async": true, "as": "going" },
+        { "look": "recorded", "until": true, "expect": { "rules": { "allow": [{ "do": "press" }, { "request": { "path": "/x" } }] } } },
+        { "abort": "stop" },
+        { "await": "going", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
+        { "release": "decide" },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 # How the conformance cases were checked
 
 A passing case proves nothing about itself. So each was also run against a copy of `client/hx-handrail.js` with the
-rule it checks broken, and failed at the expectation meant to catch it. The copies were made outside the repo and
-aren't kept. This page says what was broken in them.
+rule it checks broken, and failed at the expectation meant to catch it, or, where a page says so, earlier. The copies
+were made outside the repo and aren't kept. This page and those [below](#the-rest-of-the-cases) say what was broken in
+them.
 
 ## The first cases: `config`, `registry`, `results`, `waiting`, `webmcp`
 
@@ -55,7 +56,7 @@ break.
 | `kinds` 4, 5, 6 | shadow roots are entered; any trigger counts; a click elsewhere counts; `from:body` doesn't; an ignored element is an action |
 | `kinds` 7, 8 | the form owner is ignored; the box nearest the first button gives the label |
 | `visible` 1, 2 | visibility isn't checked; `aria-hidden` is ignored; only an ancestor's counts |
-| `visible` 3, 4 | `aria-disabled` is ignored; an inert control can be used |
+| `visible` 3, 4 | `aria-disabled` is ignored; an inert control can be used; a control's own `disabled` is ignored, added in 5447e1e |
 | `modal` 1, 2, 3 | controls behind it are listed; any open dialog is modal; inertness passes into the dialog |
 | `modal` 4, 5, 6 | the last in the document wins; a hidden dialog is named; its controls read as `unreachable` |
 | `modal` 7, 8, 9 | a hidden one counts only on top; an unrendered one is named; `:modal` alone is used |
@@ -97,3 +98,25 @@ break.
 | 3, 4 | the client also fetches the link, or the form, with the header. No break of one line sends it on a native request |
 | 5 | only some spellings of the element's own header are removed; a person's stays |
 | 6, 7 | lost while the request waits; stays with the element; a person's request behind a step's gets it |
+
+## The rest of the cases
+
+On 2026-12-21, 223 more cases were added, so there are 324. They were written in seven groups, and each group's page
+says what its cases passed against, what was broken in each copy, and what no copy reached:
+
+| Page | Case files | Cases |
+|---|---|---|
+| [Publishing and named tools](checked/publishing.md) | `publish`, `publish-calls`, `named`, `named-unpublished`, `named-calls`, `named-publish` | 23 |
+| [Refs and verbs](checked/refs-verbs.md) | `refs`, `refs-swaps`, `verbs`, `expect`, `fields`, `submit` | 31 |
+| [Outcomes, waits and navigation](checked/outcomes-waits.md) | `outcomes`, `answers`, `warnings`, `waits`, `navigation` | 39 |
+| [Late requests, time, marks and secrets](checked/late-marks-secrets.md) | `late`, `time`, `marks`, `secrets`, `secret-acts`, `secret-text`, `secret-requests` | 33 |
+| [Asking a person, and holds](checked/asking.md) | `confirm`, `confirm-marks`, `questions`, `entries`, `hold`, `hold-set` | 32 |
+| [Native actions, `allow` and `'approve'`](checked/native-allow.md) | `native`, `native-controls`, `backstop`, `allow`, `allow-answers`, `approve`, `approve-webmcp` | 34 |
+| [The page tools, results and order](checked/tools-results-order.md) | `tools`, `tools-query`, `results-shape`, `results-entries`, `order`, `order-recheck` | 31 |
+
+Two reviews then compared the client's own tests with the cases. Their fixes, in 5447e1e, added checks, each shown to
+catch a copy that the case passed before, and loosened some that asked more than the spec says. They also deleted one
+case and added one. The pages list both, and say where a proof rests on a check that changed. After the fixes, the 129
+cases in the 22 files they changed passed three runs in a row in Edge, and one each in Playwright's Chromium and
+against `hx-handrail.min.js`. All 324 cases then passed in Edge, in Playwright's Chromium, and
+against the minified file in Edge.

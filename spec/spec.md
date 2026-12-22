@@ -193,7 +193,7 @@ second in which a late request is still linked (§9.1), the 500 ms between quest
 | `snapshot()` | the page tool in §7.1 |
 | `query(input)` | the page tool in §7.2 |
 | `act(input, { signal })` | the page tool in §7.3; returns a promise |
-| `tools` | a fresh array of `{ name, description, inputSchema }` for the page tools and current named tools, to send to a model |
+| `tools` | a fresh array of `{ name, description, inputSchema }`, to send to a model: the three page tools first, in the order of §7, then the current named tools |
 | `call(name, input, { signal })` | runs one of `tools` by name; returns a promise |
 | `use({ allow, confirm, ruleApproval })` | sets the page's `allow` rule (§10.4) and confirm handler (§10.3), and whether the rule may answer a confirm (§10.4; default `false`, and `false` again when `allow` is set without it) |
 | `publish(options)` | registers tools with WebMCP (§13); Level 2 |
@@ -568,7 +568,8 @@ Checks here come before dispatch. A control that is `:disabled` or `aria-disable
   element inside a button or a link, that button or link; for a submit button, its form too. The checks, the question
   and the `request` that `allow` gets then cover all of it, not only the element that was named.
 - `press` MUST NOT do what `follow` refuses. If the click would activate such a link (§8.4), the step fails as
-  `needs-person`.
+  `needs-person`. Nor what `submit` refuses: pressing a submit button whose form the browser would submit into another
+  tab or a frame fails as `needs-person` too (§8.5).
 - A scripted click carries no user activation, so the browser may block a pop-up or a file picker that the page opens
   from it. The browser doesn't report that, and the client can't detect it.
 
@@ -1421,7 +1422,8 @@ const published = await htmx.handrail.publish({
   linked request (§10.4). `publish` takes no `ruleApproval`: a confirm reached through WebMCP always needs a person.
 - With `page: true`, a browser's agent can read every control that isn't hidden, and can ask to operate it. With
   `page: false`, it gets only the named tools.
-- A second `publish` before `unpublish` MUST reject, so two rules are never in force at once.
+- A second `publish` before `unpublish` MUST reject, so two rules are never in force at once. A `publish` that
+  resolved `{ supported: false }` put nothing in force, so the next one answers the same way again.
 - `publish` resolves once the named tools are registered too, also with `page: false`. Named tools are registered only
   after the page tools are, and a `publish` that fails or throws MUST leave nothing of its own registered, so that the
   next one can begin.
@@ -1834,13 +1836,25 @@ A bound on work, such as how many refs a client keeps or how often it compares d
 client, not a fixture: the public API doesn't show it, and another client may meet the rule another way. The cases for
 §5.4 and §5.5 check only what the API shows, that refs stay valid and that each control gets its own section.
 
-There are also cases for what a control is and which are listed (§5.1, §5.2); labels, rows, sections and descriptions
-(§5.3, §5.4, §5.6); naming a control (§6); `busy` (§10.5); and the header on every method (§12).
+There are also cases, 324 in all, for what a control is and which are listed (§5.1, §5.2); labels, rows, sections and
+descriptions (§5.3, §5.4, §5.6); refs, also across swaps (§5.5); naming a control (§6); the page tools, their input
+and their results (§4.5, §7, §11); each verb and its refusals (§8); when a step is done, how each outcome shows, late
+requests, timeouts and navigation (§9); hidden and secret marks (§10.1, §10.2); asking a person, with a swap, an abort or
+a poll during a hold, and native actions and the backstop (§10.3); `allow`, and `'approve'` from the page's agent and
+through WebMCP (§10.4); the order of checks and `busy` (§4.6, §10.5); the header on every method (§12); and publishing
+and named tools against the stand-in `document.modelContext` (§13, §14).
 
-Still planned: cases for refs across swaps; the page tools; each verb and refusal; every row of §9.4; late requests;
-hidden and secret marks; every rule of §10.3 and §10.4, with a swap, an abort or a poll during a hold, and with
-`'approve'` from each kind of caller; the rest of the order in §10.5; publication and named tools against the stand-in
-`document.modelContext`; and Level 3, the server contract.
+Still planned: Level 3, the server contract (§15). For Levels 1 and 2, cases that need more than the format has: `js:`
+actions (§9.4, §10.3, §10.4) and `hx-ws:send` (§10.3), which need another shared script; `window.confirm` still running
+for a person's request, which needs a step that accepts a native dialog (§10.3); an extension hook that returns false or
+throws, and a look at the DOM (§9.3, §9.4); and console warnings (§13, §14). And cases left for later: a control that
+shows a request and makes none (§9.3); a request on `hashchange`, scroll or a transition, a marked owner that a script
+sets off after its own timer, and the owner's request while a step's event waits in a delay (§9.1); `pageshow`
+forgetting the page's own question (§9.6); a JSON body shown key by key (§10.2); how long `setByAgent` lasts, the option
+a native `set` shows, the 500 ms between questions, `once`, `passive` and `from:` before dispatch, a stopped late native
+action, `form.submit()` on a marked form, and a native form compared again as it is submitted (§10.3); a second
+`publish` after `{ supported: false }` (§13.1); and a named tool's field that moved to another form, and a group counted
+as one value (§14.2).
 
 ## 21. Open issues
 
@@ -1884,7 +1898,8 @@ both registered the three tools unchanged, ran `handrail_act` through `executeTo
 aborted, which §14.4 relies on, and both rejected a registration with an `AbortError` when its signal was aborted before
 it settled. A stand-in or a flagged build is not browser support. Where the client still differs from this document, its
 README says so ([tests](../client/README.md#build-and-test), [differences](../client/README.md#departures-from-the-spec)).
-The conformance cases of §20 passed against the client in both browsers on 2026-12-21.
+On 2026-12-21 the 324 conformance cases of §20 passed against the client in Edge and in Playwright's Chromium, and
+against the minified file in Edge.
 
 Known limits: a modal dialog inside a shadow root isn't seen, so the controls behind it are still listed (§5.2); with
 several modal dialogs open, a top one that can't be hit, such as one with `pointer-events: none`, can be mistaken for

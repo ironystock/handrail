@@ -1,0 +1,74 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "expect holds for a value, a state, both, the selected option's label or value, and absent when nothing matches",
+      "sections": ["§8.7"],
+      "requires": ["level-1"],
+      "page": [
+        "<label>Name <input value=\"Atlas\"></label><label>Empty <input></label><label>On <input type=\"checkbox\" checked></label>",
+        "<label>Pick <select><option value=\"fr\">France</option><option value=\"de\">Germany</option></select></label>",
+        "<label>Many <select multiple><option selected>A</option><option selected>B</option><option>C</option></select></label>",
+        "<details><summary>More</summary>x</details><button disabled>Off</button>"
+      ],
+      "steps": [
+        {
+          "call": "act",
+          "args": [{ "steps": [
+            { "do": "expect", "label": "Name" }, { "do": "expect", "label": "Name", "value": "Atlas" }, { "do": "expect", "label": "Name", "state": "filled" },
+            { "do": "expect", "label": "Name", "state": "enabled", "value": "Atlas" }, { "do": "expect", "label": "Empty", "state": "empty" },
+            { "do": "expect", "label": "On", "value": true }, { "do": "expect", "label": "Pick", "value": "France" }, { "do": "expect", "label": "Pick", "value": "fr" },
+            { "do": "expect", "label": "Many", "value": ["A", "B"] }, { "do": "expect", "label": "More", "state": "closed" },
+            { "do": "expect", "label": "Off", "state": "disabled" }, { "do": "expect", "label": "Off", "state": "present" },
+            { "do": "expect", "label": "Nothing like it", "state": "absent" }
+          ] }],
+          "expect": { "ok": true, "steps": { "$length": 13 } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a check that doesn't hold is expect-failed and changes nothing, and absent with a value is a bad call",
+      "sections": ["§8.7", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<label>Name <input value=\"Atlas\"></label><label>On <input type=\"checkbox\" checked></label>",
+        "<label>Many <select multiple><option selected>A</option><option selected>B</option><option>C</option></select></label>",
+        "<details><summary>More</summary>x</details><button disabled>Off</button><button>Twice</button><button>Twice</button>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Name", "value": "Kite" }] }], "expect": { "ok": false, "error": { "step": 1, "code": "expect-failed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Name", "state": "empty" }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Name", "state": "absent" }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "On", "value": false }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Many", "value": ["A"] }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Many", "value": ["A", "B", "C"] }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "More", "state": "open" }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Off", "state": "enabled" }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Twice", "state": "absent" }] }], "expect": { "ok": false, "error": { "code": "expect-failed" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Twice" }] }], "expect": { "ok": false, "error": { "code": "ambiguous" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Gone" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Nothing like it", "state": "absent", "value": "x" }] }],
+          "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Name", "value": "Atlas" }, { "do": "expect", "label": "More", "state": "closed" }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "page text in an error's message is quoted, and what is past 120 characters isn't in it",
+      "sections": ["§11.2"],
+      "requires": ["level-1"],
+      "page": ["<a href=\"/x\">Read the docs ", { "repeat": 130, "template": "x" }, " TAIL</a>"],
+      "steps": [
+        { "call": "snapshot", "capture": { "docs": "controls.0.ref" } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "docs" } }] }],
+          "expect": { "ok": false, "error": { "code": "unsupported" } },
+          "expectAt": { "error.message": { "$match": "[\"“”'‘’«»]Read the docs x" }, "": { "$lacks": "TAIL" } }
+        }
+      ]
+    }
+  ]
+}

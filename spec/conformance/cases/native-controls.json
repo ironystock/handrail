@@ -1,0 +1,92 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a native link, button, field and details are each asked about by their own mark, and a no leaves the page alone",
+      "sections": ["§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<a href=\"/out?token=1\" hx-handrail:confirm=\"Leaves.\">Leave</a><button type=\"button\" hx-handrail:confirm=\"Runs.\">Run</button>",
+        "<label>Limit <input value=\"1\" hx-handrail:confirm=\"Changes the limit.\"></label><details id=\"d\" hx-handrail:confirm><summary>More</summary>x</details>",
+        "<input id=\"seen\" aria-label=\"Seen\">"
+      ],
+      "scripts": { "wiring": [
+        { "at": "document", "on": "click", "do": [{ "set": "value", "at": "#seen", "value": "click" }] },
+        { "at": "document", "on": "input", "do": [{ "set": "value", "at": "#seen", "value": "input" }] },
+        { "at": "#d", "on": "toggle", "do": [{ "set": "value", "at": "#seen", "value": "toggle" }] }
+      ] },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Leave" }] }], "async": true, "as": "link" },
+        { "question": 1, "expect": { "sentence": "Leaves.", "do": "follow", "request": { "method": "GET", "path": "/out" }, "entries": [{ "label": null, "name": "token", "value": "1" }] } },
+        { "answer": false },
+        { "await": "link", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Run" }] }], "async": true, "as": "button" },
+        { "question": 2, "expect": { "sentence": "Runs.", "do": "press", "control": { "label": "Run" } } },
+        { "answer": false },
+        { "await": "button", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Limit", "value": "100" }] }], "async": true, "as": "field" },
+        { "question": 3, "expect": { "sentence": "Changes the limit.", "do": "set", "value": "100" } },
+        { "answer": false },
+        { "await": "field", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "async": true, "as": "details" },
+        { "question": 4, "expect": { "do": "open", "control": { "label": "More" } } },
+        { "answer": false },
+        { "await": "details", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Seen", "state": "empty" }, { "do": "expect", "label": "Limit", "value": "1" }, { "do": "expect", "label": "More", "state": "closed" }] }],
+          "expect": { "ok": true }
+        },
+        { "person": "press", "keys": "Shift" },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Limit", "value": "100" }] }], "async": true, "as": "again" },
+        { "question": 5 },
+        { "answer": true },
+        { "await": "again", "expect": { "ok": true, "steps": [{ "do": "set", "approvedBy": "person" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Limit", "value": "100" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a link to a fragment of the page is let through once its request is approved",
+      "sections": ["§10.3", "§9.6"],
+      "requires": ["level-1"],
+      "page": "<a href=\"#part\" hx-get=\"/htmx\" hx-swap=\"none\" hx-confirm=\"Sure?\">Go</a><p id=\"part\">Part</p>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Go" }] }], "async": true, "as": "going" },
+        { "question": 1, "expect": { "request": { "method": "GET", "path": "/htmx" } } },
+        { "answer": true },
+        {
+          "await": "going",
+          "expect": { "ok": true, "navigating": { "$absent": true }, "steps": [{ "requests": [{ "method": "GET", "path": "/htmx", "status": 204, "approvedBy": "person" }] }] }
+        },
+        { "look": "server", "expect": [{ "method": "GET", "path": "/htmx", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a marked boosted link and a marked boosted form are htmx requests: each asked about once and sent once",
+      "sections": ["§10.3", "§9.6", "§12"],
+      "requires": ["level-1"],
+      "page": "<div hx-boost:inherited=\"true\"><a href=\"/paid\" hx-handrail:confirm=\"Pay?\">Pay</a></div>",
+      "routes": {
+        "/paid": { "body": "<div hx-boost:inherited=\"true\"><form aria-label=\"Tip\" action=\"/tip\" method=\"post\" hx-handrail:confirm=\"Tip?\"><input name=\"amount\" value=\"5\" aria-label=\"Amount\"><button>Send</button></form></div>" },
+        "/tip": { "body": "<p>Thanks</p>" }
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Pay" }] }], "async": true, "as": "link" },
+        { "question": 1, "expect": { "sentence": "Pay?", "request": { "method": "GET", "path": "/paid" } } },
+        { "answer": true },
+        { "await": "link", "expect": { "ok": true, "navigating": { "$absent": true }, "steps": [{ "requests": [{ "method": "GET", "path": "/paid", "approvedBy": "person" }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "form" },
+        { "question": 2, "expect": { "sentence": "Tip?", "request": { "method": "POST", "path": "/tip" } } },
+        { "answer": true },
+        { "await": "form", "expect": { "ok": true, "navigating": { "$absent": true }, "steps": [{ "requests": [{ "method": "POST", "path": "/tip", "approvedBy": "person" }] }] } },
+        { "look": "recorded", "expect": { "asked": { "$length": 2 } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "method": "GET", "path": "/paid", "handrail": "agent" }, { "method": "POST", "path": "/tip", "body": "amount=5", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}

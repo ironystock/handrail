@@ -1,0 +1,131 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "an event stream or a multipart answer ends the step when its headers arrive, with the warning streaming",
+      "sections": ["§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 5000 } },
+      "page": "<button hx-get=\"/feed\" hx-target=\"#f\">Feed</button><button hx-get=\"/parts\" hx-target=\"#g\">Parts</button><div id=\"f\"></div><div id=\"g\"></div>",
+      "routes": {
+        "/feed": { "type": "text/event-stream", "gate": "end", "hold": "body", "body": "data: hello\n\n" },
+        "/parts": { "type": "multipart/mixed; boundary=b", "gate": "end", "hold": "body", "body": "--b\r\nContent-Type: text/html\r\n\r\n<p>one</p>\r\n--b--\r\n" }
+      },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Feed" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/feed", "status": 200 }], "warnings": [{ "code": "streaming", "message": { "$any": true } }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Parts" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/parts", "status": 200 }], "warnings": [{ "code": "streaming", "message": { "$any": true } }] }] }
+        },
+        { "release": "end" }
+      ]
+    },
+    {
+      "name": "a target that left the document before the swap gives the warning detached, and the step succeeds",
+      "sections": ["§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-target=\"#t\">Go</button><p id=\"t\"></p>",
+      "routes": { "/x": { "body": "Done" } },
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:after:request", "do": [{ "remove": "#t" }] }] },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 200 }], "warnings": [{ "code": "detached", "message": { "$any": true } }] }] }
+        }
+      ]
+    },
+    {
+      "name": "a delete swap that removes its own target isn't detached",
+      "sections": ["§9.4"],
+      "requires": ["level-1"],
+      "page": "<ul><li>Sam <button hx-delete=\"/x\" hx-target=\"closest li\" hx-swap=\"delete\">Go</button></li><li>Kim</li></ul>",
+      "routes": { "/x": { "body": "" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/x", "status": 200 }], "warnings": { "$absent": true } }] },
+          "expectAt": { "steps.0": { "$lacks": "detached" } }
+        }
+      ]
+    },
+    {
+      "name": "a listener that cancels the response or the swap gives the warning not-swapped; HX-Location doesn't",
+      "sections": ["§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"a\" hx-post=\"/x\" hx-target=\"#t\">Before swap</button><button id=\"b\" hx-post=\"/x\" hx-target=\"#t\">After request</button>",
+        "<button hx-post=\"/go\" hx-swap=\"none\">Moved</button><p id=\"t\"></p>"
+      ],
+      "routes": { "/x": { "body": "Done" }, "/go": { "headers": { "HX-Location": "{\"path\": \"/there\", \"target\": \"#t\"}" } }, "/there": { "body": "Arrived" } },
+      "scripts": {
+        "wiring": [
+          { "at": "#a", "on": "htmx:before:swap", "do": [{ "cancel": true }] },
+          { "at": "#b", "on": "htmx:after:request", "do": [{ "cancel": true }] }
+        ]
+      },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Before swap" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 200 }], "warnings": [{ "code": "not-swapped", "message": { "$any": true } }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "After request" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 200 }], "warnings": [{ "code": "not-swapped", "message": { "$any": true } }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Moved" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/go", "status": 200 }, { "path": "/there", "status": 200, "followUp": true }] }] },
+          "expectAt": { "steps.0": { "$lacks": "not-swapped" } }
+        }
+      ]
+    },
+    {
+      "name": "a follow-up that fails gives the warning follow-up-failed with its code, and the step succeeds",
+      "sections": ["§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "tolerate": "status of 404",
+      "page": "<button hx-post=\"/y\" hx-swap=\"none\">Go</button><p hx-get=\"/list\" hx-trigger=\"other from:body\"></p>",
+      "routes": { "/y": { "headers": { "HX-Trigger": "other" } }, "/list": { "status": 404 } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": {
+            "ok": true, "error": { "$absent": true },
+            "steps": [{ "requests": [{ "path": "/y", "status": 200 }, { "path": "/list", "status": 404, "followUp": true }], "warnings": [{ "code": "follow-up-failed", "message": { "$match": "http" } }] }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a follow-up that the person declines or the rule refuses gives the warning follow-up-failed with its code",
+      "sections": ["§9.4", "§11.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<button hx-post=\"/a\" hx-swap=\"none\">Go</button><p hx-get=\"/c\" hx-trigger=\"more from:body\" hx-confirm=\"Load?\"></p>",
+        "<button hx-post=\"/b\" hx-swap=\"none\">Again</button><p hx-get=\"/d\" hx-trigger=\"again from:body\"></p>"
+      ],
+      "routes": { "/a": { "headers": { "HX-Trigger": "more" } }, "/b": { "headers": { "HX-Trigger": "again" } } },
+      "steps": [
+        {
+          "call": "use", "args": [{
+            "confirm": { "$fn": "confirm", "answer": false },
+            "allow": { "$fn": "allow", "rules": [{ "when": { "request": { "path": "/d" } }, "returns": false }] }
+          }]
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/a", "status": 200 }], "warnings": [{ "code": "follow-up-failed", "message": { "$match": "declined" } }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Again" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/b", "status": 200 }], "warnings": [{ "code": "follow-up-failed", "message": { "$match": "refused" } }] }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/a" }, { "path": "/b" }] }
+      ]
+    }
+  ]
+}

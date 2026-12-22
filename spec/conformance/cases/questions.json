@@ -1,0 +1,138 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "the sentence is the nearest covering mark's, hx-confirm's follows when it differs, an empty mark gets the client's words, and an empty hx-confirm asks nothing",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Draft\" hx-post=\"/draft\" hx-swap=\"none\" hx-handrail:confirm=\"Form.\"><button hx-handrail:confirm=\"Default.\">Save</button></form>",
+        "<section hx-handrail:confirm=\"Box.\"><form aria-label=\"Pay\" hx-post=\"/pay\" hx-swap=\"none\" hx-handrail:confirm=\"Pays.\"><button>Send</button></form></section>",
+        "<button hx-post=\"/both\" hx-swap=\"none\" hx-handrail:confirm=\"Mine.\" hx-confirm=\"Theirs?\">Both</button>",
+        "<button hx-post=\"/same\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\" hx-confirm=\"Sure?\">Same</button>",
+        "<ul><li>Sam <button hx-post=\"/empty\" hx-swap=\"none\" hx-handrail:confirm>Empty</button></li></ul>",
+        "<button hx-post=\"/none\" hx-swap=\"none\" hx-confirm=\"\">Plain</button>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": true } }] },
+        {
+          "call": "act",
+          "args": [{ "steps": [{ "do": "press", "label": "Save" }, { "do": "press", "label": "Send" }, { "do": "press", "label": "Both" }, { "do": "press", "label": "Same" }, { "do": "press", "label": "Empty" }, { "do": "press", "label": "Plain" }] }],
+          "expect": { "ok": true }
+        },
+        {
+          "look": "recorded",
+          "expectAt": { "asked.*.sentence": ["Default.", "Pays.", { "$match": "^Mine\\..*Theirs\\?$" }, "Sure?", { "$match": "\\S" }] }
+        },
+        { "look": "server", "expect": [{ "path": "/draft" }, { "path": "/pay" }, { "path": "/both" }, { "path": "/same" }, { "path": "/empty" }, { "path": "/none" }] }
+      ]
+    },
+    {
+      "name": "a radio button is asked about in its own mark's words, and never in another button's",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<fieldset><legend>Role</legend><label><input type=\"radio\" name=\"role\" value=\"v\" hx-post=\"/role\" hx-swap=\"none\" hx-handrail:confirm=\"Gives read access.\">Viewer</label>",
+        "<label><input type=\"radio\" name=\"role\" value=\"o\" hx-post=\"/role\" hx-swap=\"none\" hx-handrail:confirm=\"Gives full control.\">Owner</label></fieldset>",
+        "<fieldset><legend>Access</legend><label><input type=\"radio\" name=\"access\" value=\"v\" hx-post=\"/access\" hx-swap=\"none\" hx-handrail:confirm=\"Gives read access.\">Viewer</label>",
+        "<label><input type=\"radio\" name=\"access\" value=\"o\" hx-post=\"/access\" hx-swap=\"none\">Owner</label></fieldset>",
+        "<fieldset><legend>Level</legend><label><input type=\"radio\" name=\"level\" value=\"v\" hx-handrail:confirm=\"Gives read access.\">Viewer</label>",
+        "<label><input type=\"radio\" name=\"level\" value=\"o\">Owner</label></fieldset>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Role", "value": "Owner" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Access", "value": "Owner" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Level", "value": "Owner" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        {
+          "look": "recorded",
+          "expectAt": {
+            "asked.*.sentence": ["Gives full control.", { "$match": "\\S" }, { "$match": "\\S" }],
+            "asked.1:": { "$lacks": "read access" }
+          }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "each of a step's requests is asked about on its own, one at a time, and after a no the rest aren't asked",
+      "sections": ["§10.3", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<section hx-handrail:confirm=\"Sure?\"><button id=\"a\" hx-post=\"/a\" hx-swap=\"none\">Go</button><p hx-post=\"/b\" hx-swap=\"none\" hx-trigger=\"click from:#a\"></p>",
+        "<p hx-post=\"/b2\" hx-swap=\"none\" hx-trigger=\"click from:#a\"></p></section>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "going" },
+        { "question": 1, "expect": { "request": { "path": "/a" } } },
+        { "settle": true },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 } } },
+        { "answer": true },
+        { "question": 2, "expect": { "request": { "path": { "$match": "^/b2?$" } } } },
+        { "answer": false },
+        { "await": "going", "expect": { "ok": false, "error": { "code": "declined", "outcome": "unknown" } } },
+        { "look": "recorded", "expect": { "asked": { "$length": 2 } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/a", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "one approval covers one request: the same press again is asked again",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-vals='{\"a\": \"1\"}' hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "first" },
+        { "answer": true },
+        { "await": "first", "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "second" },
+        { "question": 2, "expect": { "sentence": "Sure?" } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "body": "a=1", "handrail": "agent" }] },
+        { "answer": false },
+        { "await": "second", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "body": "a=1", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "after a no the same step is declined without asking, until a person's own pointer or key on the page",
+      "sections": ["§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<p id=\"spot\">Somewhere</p><form aria-label=\"Pay\" hx-post=\"/pay\" hx-swap=\"none\" hx-handrail:confirm=\"Pays.\"><label>Amount <input name=\"a\" value=\"1\"></label><button>Send</button></form>",
+        "<button hx-post=\"/other\" hx-swap=\"none\" hx-handrail:confirm=\"Other.\">Other</button>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "first" },
+        { "answer": false },
+        { "await": "first", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "actions": [{ "trigger": "pointerdown", "at": "#spot" }, { "trigger": "keydown", "at": "#spot" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Other" }] }], "async": true, "as": "other" },
+        { "question": 2, "expect": { "sentence": "Other." } },
+        { "answer": true },
+        { "await": "other", "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "person": "press", "keys": "Shift" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "after-key" },
+        { "question": 3, "expect": { "sentence": "Pays." } },
+        { "answer": false },
+        { "await": "after-key", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "person": "click", "at": "#spot" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "async": true, "as": "after-click" },
+        { "question": 4, "expect": { "sentence": "Pays." } },
+        { "answer": false },
+        { "await": "after-click", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/other" }] }
+      ]
+    }
+  ]
+}

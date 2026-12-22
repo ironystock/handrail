@@ -83,15 +83,6 @@ test('§8.2 what a person couldn\'t do is refused, and nothing is written or dis
   assert.deepEqual(error.options.map(({ label }) => label), ['A', 'B', 'C', 'C']);
 });
 
-test('§8.2 rejected: a value the browser won\'t take is put back, with no events', async t => {
-  const page = await open(t, '<label>Day <input id="d" type="date" value="2026-05-01"></label><label>Count <input id="c" type="number" value="2"></label>',
-    { scripts: { '/events.js': EVENTS } });
-  assert.equal(codeOf(await set(page, 'Day', 'tomorrow')), 'rejected/not-done');
-  assert.equal(codeOf(await set(page, 'Count', 'many')), 'rejected/not-done');
-  assert.deepEqual([await page.inputValue('#d'), await page.inputValue('#c')], ['2026-05-01', '2']);
-  assert.deepEqual(await seen(page), []);
-});
-
 test('§8.2 a page that reformats the value isn\'t a failure, and values show what is there', async t => {
   const page = await open(t, '<form aria-label="F"><label>Code <input id="c"></label><label>Other <input value="o"></label></form>', {
     scripts: { '/format.js': 'addEventListener("input", e => { e.target.value = e.target.value.toUpperCase(); });' }

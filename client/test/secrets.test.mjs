@@ -77,21 +77,6 @@ test('§10.2 a secret choice shows no options, and no search or near match confi
   assert.ok(!(await everything(page, ['Card', 'Pick'])).includes(VALUE));
 });
 
-test('§10.2 query can\'t be used to guess the value of a secret field', async t => {
-  const page = await open(t, `<input type="password" aria-label="pw" value="${VALUE}">`);
-  assert.equal((await query(page, { text: VALUE })).total, 0);
-});
-
-test('§10.2 a field stays secret after a "show password" script changes its type', async t => {
-  const page = await open(t, `<input id="p" type="password" aria-label="pw" value="${VALUE}"><button id="b">Show</button>`, {
-    scripts: { '/show.js': `addEventListener('click', e => { if (e.target.id === 'b') document.querySelector('#p').type = 'text'; });` }
-  });
-  await page.click('#b'); // no tool has been called yet
-  assert.equal(await page.evaluate(() => document.querySelector('#p').type), 'text');
-  const found = await control(page, 'pw');
-  assert.deepEqual([found.type, found.value, found.secret], ['text', '[secret]', true]);
-});
-
 test('§10.2 even when a script added the field, changed it and asked at once', async t => {
   const page = await open(t, '<div id="t"></div>');
   const found = await page.evaluate(value => {
@@ -127,20 +112,6 @@ for (const [name, [body, target, style]] of Object.entries(SWAPS)) {
     assert.ok(!(await everything(page, ['pw'])).includes(VALUE));
   });
 }
-
-test('§10.2 a password field that arrives in a swap is noted before anyone looks', async t => {
-  const page = await open(t, '<div id="t"></div>', { routes: { '/form': `<form id="login">${field('password')}</form>`,
-    '/shown': field('text') } });
-  await swap(page, '/form', '#t', 'innerHTML');
-  await swap(page, '/shown', '#p', 'outerHTML');
-  assert.equal((await control(page, 'pw')).value, '[secret]');
-});
-
-test('§10.2 the same field name in another form is not secret', async t => {
-  const page = await open(t, `<form id="a"><input type="password" name="code" aria-label="pw" value="${VALUE}"></form>
-    <form id="b"><input name="code" aria-label="promo" value="SPRING"></form>`);
-  assert.equal((await control(page, 'promo')).value, 'SPRING');
-});
 
 test('§10.2 a ref error doesn\'t give a secret away', async t => {
   const page = await open(t, `<form id="login">${field('password')}</form>`, { exposed: true });

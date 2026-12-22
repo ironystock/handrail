@@ -1,0 +1,159 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a form's mark covers submitting it and its buttons' own requests, not its fields' own; a submit button's mark counts when the step names its form",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Pay\" hx-post=\"/pay\" hx-swap=\"none\" hx-handrail:confirm=\"Form.\"><label>Name <input name=\"n\" hx-post=\"/check\" hx-swap=\"none\"></label>",
+        "<button>Go</button><button type=\"button\" hx-post=\"/b\" hx-swap=\"none\">Other</button></form>",
+        "<form aria-label=\"Plain\" hx-post=\"/plain\" hx-swap=\"none\"><button hx-handrail:confirm=\"Default.\">Save</button></form>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "x" }] }], "expect": { "ok": true } },
+        { "look": "recorded", "expect": { "asked": [] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Other" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Plain" }] }], "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": { "asked": [
+            { "sentence": "Form.", "request": { "path": "/pay" } }, { "sentence": "Form.", "request": { "path": "/b" } },
+            { "sentence": "Default.", "request": { "path": "/plain" } }
+          ] }
+        },
+        { "look": "server", "expect": [{ "path": "/check", "body": "n=x" }, { "path": "/pay" }, { "path": "/b" }, { "path": "/plain" }] }
+      ]
+    },
+    {
+      "name": "a container's mark covers the requests owned inside it, and native actions in it except set, open and close",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<section hx-handrail:confirm=\"Box.\"><label>Name <input name=\"n\" hx-post=\"/check\" hx-swap=\"none\"></label><label>Note <input name=\"note\"></label>",
+        "<button type=\"button\">Tap</button><details><summary>More</summary><p>x</p></details></section>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "x" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Note", "value": "y" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Tap" }] }], "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": { "asked": [
+            { "sentence": "Box.", "do": "set", "request": { "path": "/check" } }, { "sentence": "Box.", "do": "press", "request": { "$absent": true } }
+          ] }
+        },
+        { "look": "server", "expect": [{ "path": "/check", "body": "n=x" }] }
+      ]
+    },
+    {
+      "name": "a mark on a step's control covers every request the step makes, whoever owns it; for a set only the field's own mark does",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"b\" type=\"button\" hx-post=\"/own\" hx-swap=\"none\" hx-handrail:confirm=\"Button.\">Go</button><p hx-post=\"/other\" hx-swap=\"none\" hx-trigger=\"click from:#b\"></p>",
+        "<form hx-post=\"/pay\" hx-swap=\"none\" hx-trigger=\"change\"><section hx-handrail:confirm=\"Box.\"><label>Name <input name=\"n\" hx-post=\"/check\" hx-swap=\"none\"></label></section></form>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": { "asked": { "$unordered": [{ "sentence": "Button.", "request": { "path": "/own" } }, { "sentence": "Button.", "request": { "path": "/other" } }] } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "x" }] }], "expect": { "ok": true } },
+        { "look": "recorded", "expectAt": { "asked.2:": [{ "sentence": "Box.", "request": { "path": "/check" } }] } },
+        {
+          "look": "server",
+          "expect": { "$unordered": [{ "path": "/own" }, { "path": "/other" }, { "path": "/check", "body": "n=x" }, { "path": "/pay", "body": "n=x" }] }
+        }
+      ]
+    },
+    {
+      "name": "a form's mark leaves alone a link in it that only opens a fragment or is a plain boost, even with headers from around the form",
+      "sections": ["§10.3", "§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<div hx-headers:inherited='{\"X-Token\": \"t\"}'><form id=\"f\" aria-label=\"Pay\" hx-handrail:confirm=\"Form.\">",
+        "<a href=\"#x\">Fragment</a><a href=\"/next\" hx-boost=\"true\" hx-swap=\"none\">Boosted</a></form></div><p id=\"x\">x</p>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "snapshot", "expectAt": { "controls.1:": [{ "label": "Fragment", "confirm": { "$absent": true } }, { "label": "Boosted", "confirm": { "$absent": true } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Fragment" }, { "do": "follow", "label": "Boosted" }] }], "expect": { "ok": true } },
+        { "look": "recorded", "expect": { "asked": [] } },
+        { "look": "server", "expect": [{ "method": "GET", "path": "/next", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a form's mark covers a link in it that has a request of its own, acts as a button or has a ping",
+      "sections": ["§10.3", "§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<form id=\"f\" aria-label=\"Pay\" hx-handrail:confirm=\"Form.\"><a href=\"/next\" hx-get=\"/own\" hx-swap=\"none\">Own</a><a href=\"#x\" role=\"button\">Acts</a>",
+        "<a href=\"/next\" ping=\"/other\">Ping</a></form><p id=\"x\">x</p>"
+      ],
+      "routes": { "/next": { "body": "left" } },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "snapshot", "expectAt": { "controls.1:": [{ "label": "Own", "confirm": "Form." }, { "label": "Acts", "confirm": "Form." }, { "label": "Ping", "confirm": "Form." }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Own" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Acts" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Ping" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "look": "recorded", "expectAt": { "asked.*.sentence": ["Form.", "Form.", "Form."] } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a form's mark covers a boosted link in it that sends more than a plain GET of its address, or puts its answer elsewhere",
+      "sections": ["§10.3", "§5.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<div hx-headers:inherited='{\"X-Token\": \"t\"}'><form id=\"f\" aria-label=\"Pay\" hx-handrail:confirm=\"Form.\">",
+        "<a href=\"/next\" hx-boost=\"true\" hx-swap=\"none\" hx-vals='{\"pay\": 1}'>Values</a><a href=\"/next\" hx-boost=\"true\" hx-swap=\"none\" hx-headers='{\"X-Delete\": \"1\"}'>Headers</a>",
+        "<a href=\"/next\" hx-boost=\"true\" hx-target=\"#x\">Target</a><a href=\"/next\" hx-boost=\"true\" hx-swap=\"none\" hx-method=\"post\">Post</a></form></div><p id=\"x\">x</p>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        {
+          "call": "snapshot",
+          "expectAt": { "controls.1:": [{ "label": "Values", "confirm": "Form." }, { "label": "Headers", "confirm": "Form." }, { "label": "Target", "confirm": "Form." }, { "label": "Post", "confirm": "Form." }] }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Values" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Headers" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Target" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Post" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "look": "recorded", "expectAt": { "asked.*.sentence": ["Form.", "Form.", "Form.", "Form."] } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a link in a marked form whose listener sends a request has it held and asked about, and isn't followed while it is held",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": "<form aria-label=\"Pay\" hx-handrail:confirm=\"Form.\"><a id=\"a\" href=\"#x\">Go</a><a id=\"b\" href=\"/next\">Leave</a></form><p id=\"x\">x</p>",
+      "routes": { "/next": { "body": "left" } },
+      "scripts": {
+        "wiring": [
+          { "at": "#a", "on": "click", "do": [{ "ajax": { "method": "POST", "path": "/other", "swap": "none" } }] },
+          { "at": "#b", "on": "click", "do": [{ "ajax": { "method": "POST", "path": "/other", "swap": "none" } }] }
+        ]
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": [{ "sentence": "Form.", "request": { "method": "POST", "path": "/other" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Leave" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "snapshot", "expect": { "url": { "$match": "/page$" } } }
+      ]
+    }
+  ]
+}

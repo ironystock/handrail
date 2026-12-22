@@ -20,26 +20,6 @@ test('§9.3 a step ends once the page shows the answer: swap delay, settle delay
   assert.deepEqual(seen, ['Main', 'oob', 'partial', true]);
 });
 
-test('§9.3 hx-disable elements are enabled again before the next step', async t => {
-  const page = await open(t, '<button hx-post="/x" hx-disable="this">Go</button>');
-  assertOk(await act(page, go, go), ['POST /x 204', 'POST /x 204']);
-});
-
-test('§9.3 delay: the request that comes later is the step\'s own', async t => {
-  const page = await open(t, '<label>Find <input name="q" hx-get="/find" hx-trigger="input changed delay:150ms" hx-target="#r"></label><p id="r" role="status"></p>',
-    { routes: { '/find': ({ query }) => `Found ${query}` } });
-  const done = await act(page, { do: 'set', label: 'Find', value: 'atlas' });
-  assertOk(done, ['GET /find 200']);
-  assert.deepEqual([paths(done), done.messages], [['/find'], ['Found q=atlas']]);
-});
-
-test('§9.3 throttle: a second step waits for the request that the throttle holds back', async t => {
-  const page = await open(t, '<button hx-post="/x" hx-trigger="click throttle:250ms">Go</button>');
-  const done = await act(page, go, go);
-  assertOk(done, ['POST /x 204', 'POST /x 204']);
-  assert.deepEqual(marks(), ['agent', 'agent']);
-});
-
 test('§9.1 js: values make htmx configure the request later, and it is still linked', async t => {
   const page = await open(t, '<button hx-post="/x" hx-vals="js:{a: 1}">Go</button>', { scripts: {
     '/run.js': `htmx.registerExtension('run', { init: api => api.initSecurity(null, null, function () {
@@ -47,16 +27,6 @@ test('§9.1 js: values make htmx configure the request later, and it is still li
   await act(page, go);
   await pause(page, 60);
   assert.deepEqual([await settled(page), marks()[0]], [['POST /x a=1'], 'agent']);
-});
-
-test('§9.1 HX-Trigger, from:body and a chain of follow-ups: all linked, waited for and marked', async t => {
-  const page = await open(t, `<button hx-post="/x" hx-target="#t">Go</button><p id="t"></p>
-    <ul hx-get="/list" hx-trigger="refresh from:body"></ul><p hx-get="/count" hx-trigger="counted from:body"></p>`, {
-    routes: { '/x': { headers: { 'HX-Trigger': 'refresh' }, body: 'ok' }, '/list': { headers: { 'HX-Trigger': '{"counted": {"n": 1}}' }, body: '<li>1</li>' }, '/count': '1' } });
-  const done = await act(page, go);
-  assertOk(done);
-  assert.deepEqual(paths(done), ['/x', '/list later', '/count later']);
-  assert.deepEqual(marks(), ['agent', 'agent', 'agent']);
 });
 
 test('§9.1 HX-Location, and load in new content: follow-ups', async t => {
@@ -69,18 +39,6 @@ test('§9.1 HX-Location, and load in new content: follow-ups', async t => {
   assert.deepEqual(paths(done), ['/y', '/loaded later']);
   assert.deepEqual(marks(), Array(4).fill('agent'));
   assert.equal(await page.textContent('#t'), 'Loaded');
-});
-
-test('§9.1 a script that answers the dispatch with a request of its own is linked; one that waits first isn\'t', async t => {
-  const page = await open(t, '<button type="button">Go</button>', { scripts: { '/own.js': `addEventListener('click', async () => {
-    htmx.ajax('POST', '/now', { swap: 'none' });
-    await new Promise(done => setTimeout(done, 20));
-    htmx.ajax('POST', '/after', { swap: 'none' });
-  });` } });
-  assert.deepEqual(paths(await act(page, go)), ['/now']);
-  await pause(page, 80);
-  await settled(page);
-  assert.deepEqual(requests().slice(0, 2).map(({ path, headers }) => [path, headers['hx-handrail']]), [['/now', 'agent'], ['/after', undefined]]);
 });
 
 test('§9.1 late: a delayed follow-up comes after the step, keeps the header, and is reported as an event', async t => {
@@ -183,19 +141,6 @@ test('§9.1 a history restore in the window is the page\'s', async t => {
   await pause(page, 50);
   await settled(page);
   assert.deepEqual(requests().filter(({ path }) => path === '/old').map(({ headers }) => [headers['hx-history-restore-request'], headers['hx-handrail']]), [['true', undefined]]);
-});
-
-test('§9.1 a dialog or popover that a step or its answer closes: the request on its event is linked', async t => {
-  const page = await open(t, `<button type="button" id="open">Open</button><button hx-post="/x">Go</button>
-    <dialog id="d" hx-post="/closed" hx-trigger="close">Hi</dialog><div popover id="p" hx-post="/toggled" hx-trigger="toggle">Pop</div>
-    <button type="button" id="flash">Flash</button>`, {
-    routes: { '/x': { headers: { 'HX-Trigger': 'close-it' } } }, scripts: { '/d.js': `
-      addEventListener('click', e => { if (e.target.id === 'open') d.show(); if (e.target.id === 'flash') { p.showPopover(); p.hidePopover(); } });
-      addEventListener('close-it', () => d.close());` } });
-  assertOk(await act(page, { do: 'press', label: 'Open' }));
-  assert.deepEqual(paths(await act(page, go)), ['/x', '/closed later']);
-  assert.deepEqual(paths(await act(page, { do: 'press', label: 'Flash' })), ['/toggled'], 'it looks unchanged, and still sends toggle');
-  assert.deepEqual(new Set(marks()), new Set(['agent']));
 });
 
 test('§9.1 a malformed HX-Trigger doesn\'t leave the window open for good', async t => {

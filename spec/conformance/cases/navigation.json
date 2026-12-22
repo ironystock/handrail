@@ -1,0 +1,136 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a linked answer with HX-Redirect ends the call at once as navigating, without the query",
+      "sections": ["§9.6", "§11.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button hx-post=\"/x\">Go</button>",
+      "routes": { "/x": { "headers": { "HX-Redirect": "/next?token=abc" } }, "/next": { "gate": "next", "body": "<p id=\"arrived\">Arrived</p>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/next$" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 200 }] }] }
+        },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }, { "method": "GET", "path": "/next", "query": "token=abc" }] },
+        { "release": "next" },
+        { "person": "click", "at": "#arrived" }
+      ]
+    },
+    {
+      "name": "a linked answer with HX-Refresh ends the call at once as navigating to the page itself",
+      "sections": ["§9.6", "§11.1"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button hx-get=\"/start\" hx-swap=\"none\">Start</button><button hx-post=\"/x\">Go</button>",
+      "routes": {
+        "/start": { "headers": { "HX-Push-Url": "/held?token=abc" } },
+        "/x": { "headers": { "HX-Refresh": "true" } },
+        "/held": { "gate": "held", "body": "<p id=\"arrived\">Arrived</p>" }
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Start" }] }], "expect": { "ok": true } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "navigating": { "$match": "^http://[^/?#]+/held$" }, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 200 }] }] }
+        },
+        {
+          "look": "server", "until": true,
+          "expect": [{ "path": "/start", "handrail": "agent" }, { "path": "/x", "handrail": "agent" }, { "method": "GET", "path": "/held", "query": "token=abc" }]
+        },
+        { "release": "held" },
+        { "person": "click", "at": "#arrived" }
+      ]
+    },
+    {
+      "name": "after a navigation the later steps don't run, stopped names the first, and a queued call is aborted",
+      "sections": ["§9.6", "§11.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/slow\" hx-swap=\"none\">Slow</button><a href=\"/next\">Leave</a><button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "routes": { "/slow": { "gate": "slow" }, "/next": { "type": "application/octet-stream", "headers": { "Content-Disposition": "attachment; filename=\"next.bin\"" }, "body": "x" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Slow" }, { "do": "follow", "label": "Leave" }, { "do": "press", "label": "Go" }, { "do": "press", "label": "Go" }] }],
+          "async": true, "as": "first"
+        },
+        { "look": "server", "until": true, "expect": [{ "path": "/slow" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "second" },
+        { "release": "slow" },
+        {
+          "await": "first",
+          "expect": { "ok": false, "error": { "$absent": true }, "stopped": { "step": 3, "reason": "navigating" }, "navigating": { "$match": "^http://[^/?#]+/next$" }, "steps": { "$length": 2 } }
+        },
+        { "await": "second", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" }, "steps": [] } },
+        { "look": "server", "until": true, "expect": [{ "path": "/slow" }, { "method": "GET", "path": "/next" }] }
+      ]
+    },
+    {
+      "name": "a link to a fragment, a form with method dialog, a boosted link and a prevented link aren't navigation",
+      "sections": ["§9.6"],
+      "requires": ["level-1"],
+      "config": { "history": false },
+      "page": [
+        "<a href=\"#part\">Jump</a><p id=\"part\">x</p><dialog open aria-label=\"D\"><form method=\"dialog\"><button>Close</button></form></dialog>",
+        "<div hx-boost:inherited=\"true\"><a href=\"/boosted\" hx-target=\"#part\">Boosted</a></div><a id=\"stop\" href=\"/next\">Stopped</a>",
+        "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>"
+      ],
+      "routes": { "/boosted": { "body": "New" } },
+      "scripts": { "wiring": [{ "at": "#stop", "on": "click", "do": [{ "cancel": true }] }] },
+      "steps": [
+        {
+          "call": "act",
+          "args": [{ "steps": [{ "do": "follow", "label": "Jump" }, { "do": "press", "label": "Close" }, { "do": "follow", "label": "Boosted" }, { "do": "follow", "label": "Stopped" }, { "do": "press", "label": "Go" }] }],
+          "expect": {
+            "ok": true, "navigating": { "$absent": true }, "stopped": { "$absent": true },
+            "steps": [{ "requests": [] }, { "requests": [] }, { "requests": [{ "method": "GET", "path": "/boosted", "status": 200 }] }, { "requests": [] }, { "requests": [{ "method": "POST", "path": "/x", "status": 204 }] }]
+          }
+        },
+        { "look": "server", "expect": [{ "path": "/boosted", "handrail": "agent" }, { "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a return from the back/forward cache aborts the running call and the queued one, and withdraws the question",
+      "sections": ["§9.6", "§9.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/slow\" hx-swap=\"none\">Slow</button><button hx-post=\"/x\" hx-confirm=\"Sure?\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "routes": { "/slow": { "gate": "slow" } },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Slow" }, { "do": "press", "label": "Go" }, { "do": "press", "label": "Next" }] }], "async": true, "as": "first" },
+        { "look": "server", "until": true, "expect": [{ "path": "/slow" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "async": true, "as": "second" },
+        { "release": "slow" },
+        { "question": 1 },
+        { "pageshow": { "persisted": true } },
+        { "await": "first", "expect": { "ok": false, "error": { "step": 2, "code": "aborted", "outcome": "not-done" }, "steps": { "$length": 2 } } },
+        { "await": "second", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" }, "steps": [] } },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 }, "withdrawn": 1 } },
+        { "answer": true },
+        { "call": "snapshot", "expectAt": { "waitingFor": null } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/y", "status": 204 }] }] } },
+        { "look": "server", "expect": [{ "path": "/slow" }, { "path": "/y", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a return from the back/forward cache aborts a call whose request was sent, and that request stays linked as a late one",
+      "sections": ["§9.6", "§9.1", "§4.6"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "routes": { "/x": { "gate": "x" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "pressed" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }] },
+        { "pageshow": { "persisted": true } },
+        { "await": "pressed", "expect": { "ok": false, "error": { "step": 1, "code": "aborted", "outcome": "unknown" } } },
+        { "release": "x" },
+        { "waitFor": "htmx:handrail:late" },
+        {
+          "look": "recorded",
+          "expectAt": {
+            "events.*.type": ["htmx:handrail:before:step", "htmx:handrail:after:step", "htmx:handrail:after:act", "htmx:handrail:late"],
+            "events.3.detail": { "request": { "method": "POST", "path": "/x", "status": 200 }, "ok": true, "via": "page" }
+          }
+        }
+      ]
+    }
+  ]
+}

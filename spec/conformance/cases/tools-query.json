@@ -1,0 +1,79 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "query finds whole words of a label, a row's name or an option, not of other cells, and filters by row, section and kind",
+      "sections": ["§7.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<section aria-label=\"Project members\"><table>",
+        "<tr><th scope=\"row\">Sam Example</th><td><button>Remove</button></td></tr>",
+        "<tr><th scope=\"row\">Alex Example</th><td><button>Remove</button></td><td><a href=\"/a\">Profile page</a></td></tr>",
+        "</table></section><label>Country <select><option>France</option><option>New Zealand</option></select></label>"
+      ],
+      "steps": [
+        {
+          "call": "query", "args": [{ "text": "remove" }],
+          "expect": { "controls": { "$unordered": [{ "label": "Remove", "row": "Sam Example" }, { "label": "Remove", "row": "Alex Example" }] }, "total": 2, "next": null }
+        },
+        { "call": "query", "args": [{ "text": "sam" }], "expect": { "controls": [{ "label": "Remove", "row": "Sam Example" }], "total": 1, "next": null } },
+        { "call": "query", "args": [{ "text": "zealand" }], "expect": { "controls": [{ "label": "Country" }], "total": 1 } },
+        { "call": "query", "args": [{ "text": "zea" }], "expect": { "controls": [], "total": 0, "next": null } },
+        { "call": "query", "args": [{ "text": "profile" }], "expect": { "controls": [{ "label": "Profile page" }], "total": 1 } },
+        { "call": "query", "args": [{ "row": "alex" }], "expect": { "controls": { "$unordered": [{ "label": "Remove", "row": "Alex Example" }, { "label": "Profile page" }] }, "total": 2 } },
+        { "call": "query", "args": [{ "section": "members", "kind": "link" }], "expect": { "controls": [{ "label": "Profile page" }], "total": 1 } },
+        { "call": "query", "args": [{ "text": "remove", "row": "alex" }], "expect": { "controls": [{ "label": "Remove", "row": "Alex Example" }], "total": 1 } },
+        { "call": "query", "args": [{ "kind": "choice" }], "expect": { "controls": [{ "label": "Country" }], "total": 1 } }
+      ]
+    },
+    {
+      "name": "query gives 50 matches at a time, with the total and the from of the next page, or null",
+      "sections": ["§7.2"],
+      "requires": ["level-1"],
+      "page": [{ "repeat": 120, "template": "<button>Row {n}</button>" }],
+      "steps": [
+        { "call": "query", "args": [{ "text": "row" }], "expect": { "controls": { "$length": 50 }, "total": 120, "next": 50 } },
+        { "call": "query", "args": [{ "text": "row", "from": 50 }], "expect": { "controls": { "$length": 50 }, "total": 120, "next": 100 } },
+        { "call": "query", "args": [{ "text": "row", "from": 100 }], "expect": { "controls": { "$length": 20 }, "total": 120, "next": null } },
+        { "call": "query", "args": [{ "text": "row", "from": 500 }], "expect": { "controls": [], "total": 120, "next": null } }
+      ]
+    },
+    {
+      "name": "a choice that query matched by an option past the first 20 includes that option",
+      "sections": ["§7.2", "§5.6"],
+      "requires": ["level-1"],
+      "page": ["<label>Pick <select>", { "repeat": 30, "template": "<option value=\"{n}\">Choice {n}</option>" }, "</select></label>"],
+      "steps": [
+        {
+          "call": "query", "args": [{ "text": "choice 27" }],
+          "expect": { "controls": [{ "label": "Pick", "optionCount": 30 }], "total": 1 },
+          "expectAt": {
+            "controls.0.options.*.label": { "$unordered": [
+              "Choice 0", "Choice 1", "Choice 2", "Choice 3", "Choice 4", "Choice 5", "Choice 6", "Choice 7", "Choice 8", "Choice 9", "Choice 10",
+              "Choice 11", "Choice 12", "Choice 13", "Choice 14", "Choice 15", "Choice 16", "Choice 17", "Choice 18", "Choice 19", "Choice 27"
+            ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a query that doesn't fit the schema, or is too long, returns no controls and bad-call, and never throws",
+      "sections": ["§7.2", "§7.3", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button>Save</button>",
+      "steps": [
+        { "call": "query", "args": [null], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": ["save"], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [[]], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "text": 1 }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "from": -1 }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "from": 1.5 }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "from": "2" }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "label": "Save" }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "text": { "$text": [{ "repeat": 1001, "template": "a" }] } }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["handrail_query", { "row": 1 }], "expect": { "controls": [], "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "query", "args": [{ "text": "save" }], "expect": { "controls": [{ "label": "Save" }], "total": 1, "error": { "$absent": true } } }
+      ]
+    }
+  ]
+}

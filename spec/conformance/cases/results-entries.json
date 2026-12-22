@@ -1,0 +1,69 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a step's entry is short, a step that failed before its dispatch has none, and the steps before a failure stay",
+      "sections": ["§11.1", "§11.2", "§5.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr><th scope=\"row\">Ada</th><td><button hx-post=\"/x?q=1\" hx-vals='{\"token\": \"t-123\"}' hx-swap=\"none\">Go</button></td></tr></table>",
+        "<button disabled>Off</button>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Off" }, { "do": "press", "label": "Go" }] }],
+          "expect": {
+            "ok": false,
+            "steps": [{
+              "step": 1, "do": "press",
+              "control": { "ref": { "$ref": true }, "kind": "button", "label": "Go", "row": "Ada", "do": { "$absent": true }, "request": { "$absent": true } },
+              "requests": [{ "method": "POST", "path": "/x", "status": 204 }]
+            }],
+            "error": { "step": 2, "code": "disabled", "outcome": "not-done", "message": { "$match": "[\"“”'‘’«»]Off[\"“”'‘’«»]" } }
+          },
+          "expectAt": { "": { "$lacks": ["t-123", "q=1"] } }
+        },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a result gives the controls that appeared and went, the values of the forms it touched, new messages, and the url without query",
+      "sections": ["§11.1", "§10.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<h1>Page</h1><p role=\"alert\">Ready</p><p role=\"status\" id=\"m\"></p>",
+        "<form aria-label=\"F\" hx-post=\"/x\" hx-target=\"#list\" hx-push-url=\"/page?token=s3cr3t-token#fragment-here\"><label>Name <input name=\"n\"></label>",
+        "<label>Code <input name=\"c\" type=\"password\" value=\"hunter2\"></label><button>Save</button></form>",
+        "<div id=\"list\"><button>Old</button></div>"
+      ],
+      "routes": { "/x": { "body": "<button>New</button><p id=\"m\" role=\"status\" hx-swap-oob=\"true\">Saved</p>" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "Ada" }, { "do": "press", "label": "Save" }] }],
+          "expect": {
+            "ok": true,
+            "appeared": [{ "ref": { "$ref": true }, "kind": "button", "label": "New" }],
+            "gone": [{ "kind": "button", "label": "Old", "ref": { "$absent": true } }],
+            "values": { "$unordered": [{ "ref": { "$ref": true }, "label": "Name", "value": "Ada" }, { "ref": { "$ref": true }, "label": "Code", "value": "[secret]" }] },
+            "messages": ["Saved"],
+            "url": { "$match": "^https?://[^/?#]+/page$" }
+          },
+          "expectAt": { "": { "$lacks": ["hunter2", "s3cr3t", "fragment"] } }
+        }
+      ]
+    },
+    {
+      "name": "more than 20 controls that appeared or went are counted",
+      "sections": ["§11.1"],
+      "requires": ["level-1"],
+      "page": ["<button hx-get=\"/x\" hx-target=\"#list\">Go</button><div id=\"list\">", { "repeat": 23, "template": "<button>Old {n}</button>" }, "</div>"],
+      "routes": { "/x": { "body": [{ "repeat": 23, "template": "<button>New {n}</button>" }] } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "appeared": { "$length": 20 }, "appearedMore": 3, "gone": { "$length": 20 }, "goneMore": 3 }
+        }
+      ]
+    }
+  ]
+}

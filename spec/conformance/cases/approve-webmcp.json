@@ -1,0 +1,76 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "through WebMCP both rules must permit, the page's first, and the published rule is never asked about the page's own calls",
+      "sections": ["§10.4", "§13.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">No</button><button hx-post=\"/z\" hx-swap=\"none\">Stop</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "page", "rules": [{ "when": { "control": { "label": "No" } }, "returns": false }] } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published", "rules": [{ "when": { "control": { "label": "Stop" } }, "returns": false }] } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "No" }] }, "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Stop" }] }, "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Stop" }] }], "expect": { "ok": true } },
+        {
+          "look": "recorded",
+          "expect": { "rules": {
+            "page": [
+              { "via": "webmcp", "control": { "label": "No" } },
+              { "via": "webmcp", "control": { "label": "Stop" } },
+              { "via": "webmcp", "control": { "label": "Go" } },
+              { "via": "webmcp", "control": { "label": "Go" }, "request": { "path": "/x" } },
+              { "via": "page", "control": { "label": "Stop" } },
+              { "via": "page", "control": { "label": "Stop" }, "request": { "path": "/z" } }
+            ],
+            "published": [
+              { "via": "webmcp", "control": { "label": "Stop" } },
+              { "via": "webmcp", "control": { "label": "Go" } },
+              { "via": "webmcp", "control": { "label": "Go" }, "request": { "path": "/x" } }
+            ]
+          } }
+        },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/z", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "through WebMCP, 'approve' from either rule answers no confirm: the person is asked, for a request and for a direct action",
+      "sections": ["§10.4", "§13.1", "§11.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button><details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "log": "page", "returns": "approve" }, "confirm": { "$fn": "confirm" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published", "returns": "approve" } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "async": true, "as": "request" },
+        { "question": 1, "expect": { "via": "webmcp", "request": { "path": "/x" } } },
+        { "answer": true },
+        { "await": "request", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "person" }] }] } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "open", "label": "More" }] }, "async": true, "as": "direct" },
+        { "question": 2, "expect": { "via": "webmcp", "do": "open" } },
+        { "answer": true },
+        { "await": "direct", "expect": { "ok": true, "steps": [{ "do": "open", "approvedBy": "person" }] } },
+        { "look": "recorded", "expect": { "asked": { "$length": 2 }, "rules": { "page": { "$length": 3 }, "published": { "$length": 3 } } } }
+      ]
+    },
+    {
+      "name": "through WebMCP with no handler, 'approve' from either rule leaves a confirm to a person, while the page's own agent is approved",
+      "sections": ["§10.4", "§13.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button><details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": "approve" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "returns": "approve" } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "open", "label": "More" }] }, "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 204, "approvedBy": "rule" }] }] } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] }
+      ]
+    }
+  ]
+}

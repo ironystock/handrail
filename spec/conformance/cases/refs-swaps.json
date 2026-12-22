@@ -1,0 +1,134 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "after a morph removes a row without row ids, later rows' refs are changed, never another row's, and the last row's ref moves",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "templates": {
+        "kim": "<tr><th scope=\"row\">Kim</th><td><button hx-delete=\"/m/1\" hx-swap=\"none\">Remove</button></td></tr>",
+        "rest": "<tr><th scope=\"row\">Alex</th><td><button hx-delete=\"/m/3\" hx-swap=\"none\">Remove</button></td></tr><tr><th scope=\"row\">Jo</th><td><button hx-delete=\"/m/4\" hx-swap=\"none\">Remove</button></td></tr>"
+      },
+      "page": [
+        "<table><tbody id=\"t\">", { "repeat": 1, "each": "kim" },
+        "<tr><th scope=\"row\">Sam</th><td><button hx-delete=\"/m/2\" hx-swap=\"none\">Remove</button></td></tr>", { "repeat": 1, "each": "rest" }, "</tbody></table>"
+      ],
+      "routes": { "/rows": { "body": [{ "repeat": 1, "each": "kim" }, { "repeat": 1, "each": "rest" }] } },
+      "steps": [
+        { "call": "snapshot", "expectAt": { "controls.*.row": ["Kim", "Sam", "Alex", "Jo"] }, "capture": { "kim": "controls.0.ref", "sam": "controls.1.ref", "alex": "controls.2.ref", "jo": "controls.3.ref" } },
+        { "ajax": { "method": "GET", "path": "/rows", "target": "#t", "swap": "innerMorph" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "sam" } }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "alex" } }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "jo" } }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "row": "Jo" }, "requests": [{ "method": "DELETE", "path": "/m/4" }] }] }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "kim" } }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "ref": { "$captured": "kim" }, "row": "Kim" }, "requests": [{ "method": "DELETE", "path": "/m/1" }] }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/rows" }, { "method": "DELETE", "path": "/m/4" }, { "method": "DELETE", "path": "/m/1" }] }
+      ]
+    },
+    {
+      "name": "after innerHTML, with or without row ids, or a morph with them, removes a row, its ref is gone and the others' still work",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "templates": {
+        "a": "<tr id=\"a{n}\"><th scope=\"row\">P{n}</th><td><button hx-delete=\"/a/{n}\" hx-swap=\"none\">Remove</button></td></tr>",
+        "b": "<tr id=\"b{n}\"><th scope=\"row\">Q{n}</th><td><button hx-delete=\"/b/{n}\" hx-swap=\"none\">Remove</button></td></tr>",
+        "c": "<tr><th scope=\"row\">R{n}</th><td><button hx-delete=\"/c/{n}\" hx-swap=\"none\">Remove</button></td></tr>"
+      },
+      "page": [
+        "<table><tbody id=\"plain\">", { "repeat": 4, "each": "a" }, "</tbody></table>",
+        "<table><tbody id=\"morph\">", { "repeat": 4, "each": "b" }, "</tbody></table>",
+        "<table><tbody id=\"bare\">", { "repeat": 4, "each": "c" }, "</tbody></table>"
+      ],
+      "routes": {
+        "/plain": { "body": [{ "repeat": 1, "each": "a" }, { "repeat": 2, "from": 2, "each": "a" }] },
+        "/morph": { "body": [{ "repeat": 1, "each": "b" }, { "repeat": 2, "from": 2, "each": "b" }] },
+        "/bare": { "body": [{ "repeat": 1, "each": "c" }, { "repeat": 2, "from": 2, "each": "c" }] }
+      },
+      "steps": [
+        {
+          "call": "snapshot", "expectAt": { "controls.*.row": ["P0", "P1", "P2", "P3", "Q0", "Q1", "Q2", "Q3", "R0", "R1", "R2", "R3"] },
+          "capture": { "p1": "controls.1.ref", "p2": "controls.2.ref", "q1": "controls.5.ref", "q2": "controls.6.ref", "r1": "controls.9.ref", "r2": "controls.10.ref" }
+        },
+        { "ajax": { "method": "GET", "path": "/plain", "target": "#plain", "swap": "innerHTML" } },
+        { "ajax": { "method": "GET", "path": "/morph", "target": "#morph", "swap": "innerMorph" } },
+        { "ajax": { "method": "GET", "path": "/bare", "target": "#bare", "swap": "innerHTML" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "p1" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "q1" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "r1" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "p2" } }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "P2" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "q2" } }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "Q2" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "r2" } }] }], "expect": { "ok": true, "steps": [{ "control": { "row": "R2" } }] } },
+        { "settle": true },
+        { "look": "server", "expectAt": { "3:": [{ "method": "DELETE", "path": "/a/2" }, { "method": "DELETE", "path": "/b/2" }, { "method": "DELETE", "path": "/c/2" }] } }
+      ]
+    },
+    {
+      "name": "a ref moves to the one control that replaced it, a radio group's too when its first button is replaced",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "templates": {
+        "form": "<form id=\"f\" aria-label=\"Settings\" hx-post=\"/save\" hx-swap=\"none\"><label>Name <input name=\"n\"></label><button>Save</button></form>",
+        "radio": "<input type=\"radio\" id=\"r1\" name=\"p\" value=\"1\" aria-label=\"A\">"
+      },
+      "page": [
+        { "repeat": 1, "each": "form" },
+        "<form aria-label=\"Plans\" hx-post=\"/plan\" hx-swap=\"none\"><fieldset><legend>Plan</legend>", { "repeat": 1, "each": "radio" },
+        "<input type=\"radio\" name=\"p\" value=\"2\" aria-label=\"B\"></fieldset><button>Choose</button></form>"
+      ],
+      "routes": { "/form": { "body": [{ "repeat": 1, "each": "form" }] }, "/radio": { "body": [{ "repeat": 1, "each": "radio" }] } },
+      "steps": [
+        {
+          "call": "snapshot", "expectAt": { "controls.*.label": ["Settings", "Name", "Save", "Plans", "Plan", "Choose"] },
+          "capture": { "before": "controls.*.ref", "name": "controls.1.ref", "save": "controls.2.ref", "plan": "controls.4.ref", "choose": "controls.5.ref" }
+        },
+        { "ajax": { "method": "GET", "path": "/form", "target": "#f", "swap": "outerHTML" } },
+        { "ajax": { "method": "GET", "path": "/radio", "target": "#r1", "swap": "outerHTML" } },
+        { "call": "snapshot", "expectAt": { "controls.*.ref": { "$captured": "before" } } },
+        {
+          "call": "act",
+          "args": [{ "steps": [
+            { "do": "set", "ref": { "$captured": "name" }, "value": "Atlas" }, { "do": "press", "ref": { "$captured": "save" } },
+            { "do": "set", "ref": { "$captured": "plan" }, "value": "A" }, { "do": "press", "ref": { "$captured": "choose" } }
+          ] }],
+          "expect": { "ok": true }
+        },
+        { "look": "server", "expectAt": { "2:": [{ "method": "POST", "path": "/save", "body": "n=Atlas" }, { "method": "POST", "path": "/plan", "body": "p=1" }] } }
+      ]
+    },
+    {
+      "name": "a ref to one of two twins never moves to the other, whether it was there, came later, or came while the first was hidden",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<div id=\"a\"><button hx-post=\"/go\" hx-swap=\"none\">Go</button></div><div><button hx-post=\"/go\" hx-swap=\"none\">Go</button></div>",
+        "<div id=\"r\"><button hx-post=\"/run\" hx-swap=\"none\">Run</button></div><div id=\"later\"></div>",
+        "<div id=\"s\"><button id=\"stop\" hx-post=\"/stop\" hx-swap=\"none\">Stop</button></div><div id=\"meanwhile\"></div>"
+      ],
+      "routes": {
+        "/later": { "body": "<button hx-post=\"/run\" hx-swap=\"none\">Run</button>" },
+        "/meanwhile": { "body": "<button hx-post=\"/stop\" hx-swap=\"none\">Stop</button>" }
+      },
+      "steps": [
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Go", "Go", "Run", "Stop"] }, "capture": { "go": "controls.0.ref", "twin": "controls.1.ref", "run": "controls.2.ref", "stop": "controls.3.ref" } },
+        { "ajax": { "method": "GET", "path": "/later", "target": "#later", "swap": "innerHTML" } },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Go", "Go", "Run", "Run", "Stop"] } },
+        { "actions": [{ "set": "hidden", "at": "#stop", "value": true }] },
+        { "ajax": { "method": "GET", "path": "/meanwhile", "target": "#meanwhile", "swap": "innerHTML" } },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Go", "Go", "Run", "Run", "Stop"] } },
+        { "actions": [{ "remove": "#a" }, { "remove": "#r" }, { "remove": "#s" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "go" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "run" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "stop" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "twin" } }] }], "expect": { "ok": true, "steps": [{ "control": { "ref": { "$captured": "twin" } } }] } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/later" }, { "path": "/meanwhile" }, { "method": "POST", "path": "/go" }] }
+      ]
+    }
+  ]
+}

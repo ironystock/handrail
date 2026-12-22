@@ -1,0 +1,149 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "set on a text field writes the value, then dispatches a bubbling input event, then a bubbling change event",
+      "sections": ["§8.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<div hx-post=\"/change\" hx-trigger=\"change\" hx-include=\"#n, #seen\" hx-swap=\"none\"><div hx-post=\"/input\" hx-trigger=\"input\" hx-include=\"#n\" hx-swap=\"none\">",
+        "<label>Name <input id=\"n\" name=\"n\"></label></div></div><input type=\"hidden\" id=\"seen\" name=\"seen\"><label>Day <input type=\"date\"></label>"
+      ],
+      "scripts": { "wiring": [{ "at": "document", "on": "input", "do": [{ "set": "value", "at": "#seen", "value": "input" }] }] },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "Atlas" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": { "$unordered": [{ "method": "POST", "path": "/input", "body": "n=Atlas" }, { "method": "POST", "path": "/change", "body": "n=Atlas&seen=input" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Day", "value": "2026-12-13" }, { "do": "expect", "label": "Day", "value": "2026-12-13" }] }], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "name": "set clicks a checkbox or radio button, and chooses an option by its label, else by its value, or several",
+      "sections": ["§8.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<label><input type=\"checkbox\" hx-post=\"/weekly\" hx-trigger=\"click\" hx-swap=\"none\"> Weekly</label>",
+        "<fieldset><legend>Size</legend><label><input type=\"radio\" name=\"s\" value=\"s\" checked> Small</label>",
+        "<label><input type=\"radio\" name=\"s\" value=\"l\" hx-post=\"/large\" hx-trigger=\"click\" hx-swap=\"none\"> Large</label></fieldset>",
+        "<form aria-label=\"Prefs\" hx-post=\"/prefs\" hx-swap=\"none\"><label>Country <select name=\"country\"><option value=\"France\">Germany</option><option value=\"x\">France</option>",
+        "<option value=\"de\">Deutschland</option></select></label><label>Tags <select name=\"tags\" multiple><option>bug</option><option>docs</option><option>new</option></select></label>",
+        "<button>Save</button></form>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Weekly", "value": true }, { "do": "set", "label": "Size", "value": "Large" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/weekly" }] }, { "requests": [{ "method": "POST", "path": "/large" }] }] }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Weekly", "value": true }, { "do": "expect", "label": "Size", "value": "Large" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Country", "value": "France" }, { "do": "expect", "label": "Country", "value": "x" }] }], "expect": { "ok": true } },
+        {
+          "call": "act",
+          "args": [{ "steps": [{ "do": "set", "label": "Country", "value": "de" }, { "do": "set", "label": "Tags", "value": ["docs", "new"] }, { "do": "submit", "label": "Prefs" }] }],
+          "expect": { "ok": true }
+        },
+        { "look": "server", "expectAt": { "2:": [{ "method": "POST", "path": "/prefs", "body": "country=de&tags=docs&tags=new" }] } }
+      ]
+    },
+    {
+      "name": "set refuses what a person couldn't do: read-only, too long, out of range, a disabled option, no option or two",
+      "sections": ["§8.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<label>Fixed <input readonly value=\"a\"></label><label>Short <input maxlength=\"3\"></label><label>Count <input type=\"number\" min=\"1\" max=\"5\"></label>",
+        "<label>Day <input type=\"date\" min=\"2026-01-01\" max=\"2026-12-31\"></label>",
+        "<label>Pick <select><option>A</option><option disabled>B</option><option>C</option><option value=\"x\">C</option></select></label>"
+      ],
+      "scripts": {
+        "wiring": [
+          { "at": "document", "on": "input", "do": [{ "ajax": { "method": "POST", "path": "/input", "swap": "none" } }] },
+          { "at": "document", "on": "change", "do": [{ "ajax": { "method": "POST", "path": "/change", "swap": "none" } }] }
+        ]
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Fixed", "value": "b" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Short", "value": "four" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Count", "value": "0" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Count", "value": "6" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Day", "value": "2027-01-01" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Day", "value": "2025-12-31" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Pick", "value": "B" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Pick", "value": "Z" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Pick", "value": "C" }] }], "expect": { "ok": false, "error": { "code": "invalid", "outcome": "not-done" } } },
+        {
+          "call": "act",
+          "args": [{ "steps": [
+            { "do": "expect", "label": "Fixed", "value": "a" }, { "do": "expect", "label": "Short", "state": "empty" }, { "do": "expect", "label": "Count", "state": "empty" },
+            { "do": "expect", "label": "Day", "state": "empty" }, { "do": "expect", "label": "Pick", "value": "A" }
+          ] }],
+          "expect": { "ok": true }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Count", "value": "5" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": { "$unordered": [{ "path": "/input" }, { "path": "/change" }] } }
+      ]
+    },
+    {
+      "name": "a value that the browser won't take is put back with nothing dispatched, and is rejected",
+      "sections": ["§8.2", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<label>Day <input type=\"date\" value=\"2026-05-01\"></label><label>Count <input type=\"number\" value=\"2\"></label>",
+      "scripts": {
+        "wiring": [
+          { "at": "document", "on": "input", "do": [{ "ajax": { "method": "POST", "path": "/input", "swap": "none" } }] },
+          { "at": "document", "on": "change", "do": [{ "ajax": { "method": "POST", "path": "/change", "swap": "none" } }] },
+          { "at": "document", "on": "focusin", "do": [{ "ajax": { "method": "POST", "path": "/focusin", "swap": "none" } }] },
+          { "at": "document", "on": "click", "do": [{ "ajax": { "method": "POST", "path": "/click", "swap": "none" } }] }
+        ]
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Day", "value": "tomorrow" }] }], "expect": { "ok": false, "error": { "code": "rejected", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Count", "value": "many" }] }], "expect": { "ok": false, "error": { "code": "rejected", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "Day", "value": "2026-05-01" }, { "do": "expect", "label": "Count", "value": "2" }] }], "expect": { "ok": true } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Count", "value": "3" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": { "$unordered": [{ "path": "/input" }, { "path": "/change" }] } }
+      ]
+    },
+    {
+      "name": "a page that reformats the value after the events is no failure, and values shows what the field holds",
+      "sections": ["§8.2", "§11.1"],
+      "requires": ["level-1"],
+      "page": "<form aria-label=\"F\"><label>Code <input id=\"code\"></label><label>Other <input value=\"o\"></label></form>",
+      "scripts": { "wiring": [{ "at": "#code", "on": "change", "do": [{ "set": "value", "at": "#code", "value": "ABC" }] }] },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Code", "value": "abc" }] }],
+          "expect": { "ok": true, "values": [{ "ref": { "$ref": true }, "label": "Code", "value": "ABC" }, { "ref": { "$ref": true }, "label": "Other", "value": "o" }] }
+        }
+      ]
+    },
+    {
+      "name": "setting what a field holds already dispatches nothing and is unchanged",
+      "sections": ["§8.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<label>Name <input value=\"Atlas\"></label><label><input type=\"checkbox\" checked> Weekly</label>",
+        "<label>Country <select><option>France</option><option selected>Germany</option></select></label>"
+      ],
+      "scripts": {
+        "wiring": [
+          { "at": "document", "on": "input", "do": [{ "ajax": { "method": "POST", "path": "/input", "swap": "none" } }] },
+          { "at": "document", "on": "change", "do": [{ "ajax": { "method": "POST", "path": "/change", "swap": "none" } }] },
+          { "at": "document", "on": "click", "do": [{ "ajax": { "method": "POST", "path": "/click", "swap": "none" } }] }
+        ]
+      },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "Atlas" }, { "do": "set", "label": "Weekly", "value": true }, { "do": "set", "label": "Country", "value": "Germany" }] }],
+          "expect": { "ok": true, "steps": [{ "unchanged": true }, { "unchanged": true }, { "unchanged": true }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "Kite" }] }], "expect": { "ok": true, "steps": [{ "unchanged": { "$absent": true } }] } },
+        { "look": "server", "expect": { "$unordered": [{ "path": "/input" }, { "path": "/change" }] } }
+      ]
+    }
+  ]
+}

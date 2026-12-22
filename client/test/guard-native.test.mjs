@@ -54,14 +54,6 @@ test('§8.1, §10.4 allow gets the request that a label, or a button inside a li
   }
 });
 
-test('§8.1 press doesn\'t do what follow refuses', async t => {
-  for (const link of ['href="/out" target="_blank"', 'href="/out" download', 'href="mailto:a@b.example"']) {
-    const page = await asking(t, `<a ${link}><button>Go</button></a>`);
-    const { done, sent: lines } = await attempt(page, press('Go'));
-    assert.deepEqual([codeOf(done), lines], ['needs-person/not-done', []], link);
-  }
-});
-
 test('§8.1 a press that would click a submit button hidden from agents does nothing', async t => {
   const page = await asking(t, `<form action="/pay" method="post">${AMOUNT}<input type="submit" id="go" value="go" hx-handrail:hidden><label for="go" role="button">Pay now</label></form>`);
   const { done, sent: lines } = await attempt(page, press('Pay now'));

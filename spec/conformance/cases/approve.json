@@ -1,0 +1,125 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "with ruleApproval, the page's own agent gets a request's confirm answered by an 'approve' for that request, and approvedBy is rule",
+      "sections": ["§10.4", "§11.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button><button hx-post=\"/y\" hx-swap=\"none\" hx-confirm=\"Sure?\">Also</button>",
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": "approve" }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "approvedBy": { "$absent": true }, "requests": [{ "path": "/x", "approvedBy": "rule" }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Also" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/y", "approvedBy": "rule" }] }] } },
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": "approve", "promise": true }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "rule" }] }] } },
+        { "look": "recorded", "expect": { "asked": [] } },
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "returns": "approve" }], "returns": true }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "rule" }] }] } },
+        { "look": "recorded", "expect": { "asked": [] } },
+        { "look": "server", "expect": [{ "path": "/x" }, { "path": "/y" }, { "path": "/x" }, { "path": "/x" }] }
+      ]
+    },
+    {
+      "name": "an 'approve' for the step alone doesn't answer the confirm of the request it makes",
+      "sections": ["§10.4"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "returns": true }], "returns": "approve" }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "person" }] }] } },
+        { "look": "recorded", "expect": { "asked": [{ "request": { "path": "/x" } }] } }
+      ]
+    },
+    {
+      "name": "without ruleApproval, or with it false, 'approve' only permits, and the person is asked",
+      "sections": ["§10.4", "§4.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button><button hx-post=\"/y\" hx-swap=\"none\" hx-confirm=\"Sure?\">Also</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "returns": "approve" }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "person" }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Also" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/y", "approvedBy": "person" }] }] } },
+        { "call": "use", "args": [{ "ruleApproval": false, "allow": { "$fn": "allow", "returns": "approve" }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "person" }] }] } },
+        { "look": "recorded", "expect": { "asked": [{ "request": { "path": "/x" } }, { "request": { "path": "/y" } }, { "request": { "path": "/x" } }] } }
+      ]
+    },
+    {
+      "name": "without a handler, the rule's 'approve' still answers; a rule that only permits needs a person; setting allow alone turns ruleApproval off",
+      "sections": ["§10.4", "§10.3", "§4.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "rules": [{ "when": { "request": {} }, "returns": "approve" }], "returns": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "rule" }] }] } },
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "returns": "approve" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x" }] }
+      ]
+    },
+    {
+      "name": "each linked request of a step needs its own 'approve'",
+      "sections": ["§10.4", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button id=\"b\" hx-post=\"/a\" hx-swap=\"none\" hx-confirm=\"A?\">Go</button><p hx-post=\"/b\" hx-swap=\"none\" hx-trigger=\"click from:#b\" hx-confirm=\"B?\"></p>",
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "rules": [{ "when": { "request": { "path": "/a" } }, "returns": "approve" }] }, "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "unknown" } } },
+        { "look": "recorded", "expect": { "asked": [{ "sentence": "B?", "request": { "path": "/b" } }] } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/a", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a direct action's confirm is answered by the rule's 'approve' for the step",
+      "sections": ["§10.4", "§11.1"],
+      "requires": ["level-1"],
+      "page": "<details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details>",
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": "approve" }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }, { "do": "expect", "label": "More", "state": "open" }] }], "expect": { "ok": true, "steps": [{ "do": "open", "approvedBy": "rule" }, { "do": "expect" }] } },
+        { "look": "recorded", "expect": { "asked": [] } }
+      ]
+    },
+    {
+      "name": "a request that the rule approved is compared before it is sent, as one a person approved",
+      "sections": ["§10.4", "§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button>",
+        "<button id=\"go2\" hx-post=\"/y\" hx-swap=\"none\" name=\"a\" value=\"1\" hx-handrail:confirm=\"Sure?\">Next</button>"
+      ],
+      "scripts": { "wiring": [
+        { "at": "#go", "on": "htmx:before:request", "do": [{ "edit": "ctx.request.action", "value": "/elsewhere" }] },
+        { "at": "#go2", "on": "htmx:before:request", "do": [{ "edit": "ctx.request.body", "value": "extra=1" }] }
+      ] },
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": "approve" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "'approve' doesn't override what the person has just declined, until they touch the page",
+      "sections": ["§10.4", "§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": true }, "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "use", "args": [{ "ruleApproval": true, "allow": { "$fn": "allow", "returns": "approve" }, "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 } } },
+        { "person": "press", "keys": "Shift" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "approvedBy": "rule" }] }] } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "calls run one at a time, first in, first out, across act and call",
+      "sections": ["§10.5", "§4.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/a\" hx-swap=\"none\">A</button><button hx-post=\"/b\" hx-swap=\"none\">B</button><button hx-post=\"/c\" hx-swap=\"none\">C</button>",
+      "routes": { "/a": { "gate": "a" } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "A" }] }], "async": true, "as": "first" },
+        { "call": "call", "args": ["handrail_act", { "steps": [{ "do": "press", "label": "B" }] }], "async": true, "as": "second" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "C" }] }], "async": true, "as": "third" },
+        { "look": "server", "until": true, "expect": [{ "path": "/a" }] },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/a" }] },
+        { "look": "calls", "expect": { "first": "pending", "second": "pending", "third": "pending" } },
+        { "release": "a" },
+        { "await": "first", "expect": { "ok": true } },
+        { "await": "second", "expect": { "ok": true } },
+        { "await": "third", "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "path": "/a" }, { "path": "/b" }, { "path": "/c" }] }
+      ]
+    },
+    {
+      "name": "a control that isn't found, can't be reached or is disabled fails before allow is asked",
+      "sections": ["§10.5", "§10.4"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/off\" disabled>Off</button><div inert><button hx-post=\"/in\">Inert</button></div><button hx-post=\"/y\" hx-swap=\"none\">Next</button>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Nowhere" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Off" }] }], "expect": { "ok": false, "error": { "code": "disabled" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Inert" }] }], "expect": { "ok": false, "error": { "code": "unreachable" } } },
+        { "look": "recorded", "expect": { "rules": { "allow": { "$absent": true } } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }], "expect": { "ok": true } },
+        { "look": "recorded", "expect": { "rules": { "allow": [{ "do": "press", "control": { "label": "Next" } }, { "request": { "path": "/y" } }] } } }
+      ]
+    },
+    {
+      "name": "an allow that refuses a step stops it before the person is asked",
+      "sections": ["§10.5", "§10.4", "§10.3"],
+      "requires": ["level-1"],
+      "page": "<details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "returns": false }, "confirm": { "$fn": "confirm", "answer": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "refused", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": [], "rules": { "allow": [{ "do": "open", "sentence": "Opens." }] } } }
+      ]
+    },
+    {
+      "name": "allow is asked about a step before the person",
+      "sections": ["§10.5", "§10.4", "§10.3"],
+      "requires": ["level-1"],
+      "page": "<details hx-handrail:confirm=\"Opens.\"><summary>More</summary><p>x</p></details>",
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "yes", "gate": "rule" }, "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "async": true, "as": "opening" },
+        { "look": "recorded", "until": true, "within": 5000, "expect": { "asked": [], "rules": { "yes": [{ "do": "open" }] } } },
+        { "release": "rule" },
+        { "question": 1, "expect": { "sentence": "Opens." } },
+        { "answer": true },
+        { "await": "opening", "expect": { "ok": true, "steps": [{ "do": "open", "approvedBy": "person" }] } }
+      ]
+    },
+    {
+      "name": "cancelling htmx:handrail:before:step fails the step as refused, and nothing is dispatched",
+      "sections": ["§4.6", "§10.5"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "wiring": [{ "at": "document", "on": "htmx:handrail:before:step", "do": [{ "cancel": true }] }] },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "steps": [], "error": { "code": "refused", "step": 1, "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "the events tell the step, its verb, its control and via, and how each step and the call ended",
+      "sections": ["§4.6"],
+      "requires": ["level-1"],
+      "tolerate": "422",
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/bad\" hx-swap=\"none\">Bad</button>",
+      "routes": { "/bad": { "status": 422 } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Bad" }] }], "expect": { "ok": false, "error": { "code": "http", "step": 2 } } },
+        {
+          "look": "recorded",
+          "expect": { "events": [
+            { "type": "htmx:handrail:before:step", "detail": { "step": 1, "do": "press", "control": { "label": "Go", "request": "POST /x" }, "via": "page" } },
+            { "type": "htmx:handrail:after:step", "detail": { "step": 1, "do": "press", "control": { "label": "Go", "request": "POST /x" }, "via": "page", "ok": true } },
+            { "type": "htmx:handrail:before:step", "detail": { "step": 2, "do": "press", "control": { "label": "Bad", "request": "POST /bad" }, "via": "page" } },
+            { "type": "htmx:handrail:after:step", "detail": { "step": 2, "do": "press", "control": { "label": "Bad" }, "via": "page", "ok": false, "code": "http" } },
+            { "type": "htmx:handrail:after:act", "detail": { "ok": false, "steps": { "$any": true }, "via": "page" } }
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "the events of a call through WebMCP say so in via",
+      "sections": ["§4.6", "§13.3"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published" } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": true } },
+        { "look": "recorded", "expectAt": { "events.*.detail.via": ["webmcp", "webmcp", "webmcp"] } }
+      ]
+    }
+  ]
+}

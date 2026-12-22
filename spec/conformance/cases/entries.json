@@ -1,0 +1,103 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "entries are everything about to be sent, the query too, each with its field's label or null, those the agent set marked, an unticked box left out",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Pay\" hx-post=\"/pay?ref=7\" hx-swap=\"none\" hx-handrail:confirm=\"Pays.\" hx-include=\"#more\" hx-vals='{\"extra\": \"v\"}'>",
+        "<label>Amount <input name=\"amount\" value=\"1\"></label><input type=\"hidden\" name=\"currency\" value=\"EUR\">",
+        "<label><input type=\"checkbox\" name=\"t\" value=\"a\" checked> A</label><label><input type=\"checkbox\" name=\"t\" value=\"b\"> B</label>",
+        "<button name=\"go\" value=\"1\">Send</button></form><label>More <input id=\"more\" name=\"more\" value=\"m\"></label>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Amount", "value": "250" }, { "do": "press", "label": "Send" }] }], "async": true, "as": "paying" },
+        {
+          "question": 1,
+          "expect": {
+            "do": "press", "control": { "kind": "button", "label": "Send" }, "request": { "method": "POST", "path": "/pay", "origin": { "$absent": true } },
+            "entries": { "$unordered": [
+              { "label": null, "name": "ref", "value": "7" }, { "label": "Amount", "name": "amount", "value": "250", "setByAgent": true },
+              { "label": null, "name": "currency", "value": "EUR" }, { "label": "A", "name": "t", "value": "a" }, { "label": "Send", "name": "go", "value": "1" },
+              { "label": "More", "name": "more", "value": "m" }, { "label": null, "name": "extra", "value": "v" }
+            ] }
+          }
+        },
+        { "answer": false },
+        { "await": "paying", "expect": { "ok": false, "error": { "code": "declined", "step": 2, "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "an entry of a select or radio button shows the chosen option's label, with its value where the two differ",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Plans\" hx-post=\"/s\" hx-swap=\"none\" hx-handrail:confirm=\"Saves.\"><label>Tier <select name=\"tier\"><option value=\"p9\" selected>Gold</option></select></label>",
+        "<label>Size <select name=\"size\"><option selected>Large</option></select></label>",
+        "<fieldset><legend>Speed</legend><label><input type=\"radio\" name=\"speed\" value=\"s1\" checked>Slow</label></fieldset><button>Save</button></form>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        {
+          "look": "recorded",
+          "expectAt": {
+            "asked.0.entries": { "$unordered": [
+              { "label": "Tier", "name": "tier", "value": { "$match": "Gold.*p9|p9.*Gold" } }, { "label": "Size", "name": "size", "value": "Large" },
+              { "label": "Speed", "name": "speed", "value": { "$match": "Slow.*s1|s1.*Slow" } }
+            ] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a multiple select that an agent emptied is an entry of \"\", and a field that isn't sent lends its label to no entry",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Review\" hx-post=\"/save\" hx-swap=\"none\" hx-handrail:confirm=\"Saves.\" hx-vals='{\"x\": \"2\"}'>",
+        "<select multiple name=\"r\" aria-label=\"Reviewers\"><option selected>Ann</option></select><select multiple name=\"q\" aria-label=\"Others\"><option>Bo</option></select>",
+        "<label>Old <input name=\"x\" value=\"1\" disabled></label><button>Save</button></form>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Reviewers", "value": [] }, { "do": "press", "label": "Save" }] }],
+          "expect": { "ok": false, "error": { "code": "declined", "step": 2, "outcome": "not-done" } }
+        },
+        {
+          "look": "recorded",
+          "expectAt": { "asked.0.entries": { "$unordered": [{ "label": "Reviewers", "name": "r", "value": "", "setByAgent": true }, { "label": null, "name": "x", "value": "2" }] } }
+        }
+      ]
+    },
+    {
+      "name": "a request to another origin names it, and characters that are invisible or turn text are gone from entries, labels and rows",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr><th scope=\"row\">Sa&#8203;m</th><td><form aria-label=\"Wire\" hx-post=\"https://other.example/pay\" hx-swap=\"none\" hx-handrail:confirm=\"Pays.\">",
+        "<label>No&#8203;te <input name=\"note\" value=\"a&#8238;b&#8206;c\"></label><button>Send</button></form></td></tr></table>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "answer": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Wire" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        {
+          "look": "recorded",
+          "expectAt": {
+            "asked.0.request": { "method": "POST", "path": "/pay", "origin": "https://other.example" },
+            "asked.0.entries": [{ "label": "Note", "name": "note", "value": "abc" }],
+            "asked.0.control": { "kind": "form", "label": "Wire", "row": "Sam" },
+            "asked.0.submitter": { "kind": "button", "label": "Send" }
+          }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

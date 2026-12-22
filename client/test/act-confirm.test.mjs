@@ -1,70 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { marks, open, sent, snapshot, without } from './helpers.mjs';
+import { open, sent, snapshot, without } from './helpers.mjs';
 import { act, answer, assertOk, begin, cancel, codeOf, openAsking, pause, question, ready, result, settled } from './acting.mjs';
 
 const REMOVE = `<table><tr id="m1"><th scope="row">Sam</th><td><button hx-delete="/m/1?soft=1" hx-target="closest tr" hx-swap="delete"
   hx-handrail:confirm="Removes Sam.">Remove</button></td></tr></table>`;
 const remove = { do: 'press', label: 'Remove' };
-
-test('§10.3 hold: nothing is sent while the person is asked, and one approval sends it once', async t => {
-  const page = await openAsking(t, REMOVE);
-  await begin(page, remove);
-  const asked = await question(page);
-  assert.deepEqual({ ...asked, control: without(asked.control, 'ref') }, {
-    sentence: 'Removes Sam.', do: 'press', control: { kind: 'button', label: 'Remove', row: 'Sam' },
-    request: { method: 'DELETE', path: '/m/1' }, entries: [{ label: null, name: 'soft', value: '1' }], via: 'page' });
-  assert.equal((await snapshot(page)).waitingFor, 'Removes Sam.');
-  assert.deepEqual(await settled(page), []);
-  await answer(page, true);
-  const done = await result(page);
-  assertOk(done);
-  assert.deepEqual(done.steps[0].requests, [{ method: 'DELETE', path: '/m/1', status: 204, approvedBy: 'person' }]);
-  assert.deepEqual([await settled(page), marks()[1]], [['DELETE /m/1?soft=1'], 'agent']);
-  assert.equal(await page.evaluate(() => window.asked.length), 1);
-  assert.equal((await snapshot(page)).waitingFor, null);
-});
-
-test('§10.3 decline, and anything else that isn\'t true', async t => {
-  for (const said of [false, 'yes', 1, null]) {
-    const page = await openAsking(t, REMOVE, { routes: { '/m/1': '' } });
-    await begin(page, remove);
-    await question(page);
-    await answer(page, said);
-    const done = await result(page);
-    assert.equal(codeOf(done), 'declined/not-done');
-    assert.deepEqual([done.steps[0].requests, done.gone], [[], []]);
-    assert.deepEqual(await settled(page), []);
-    await page.click('button'); // the queue is free, and a person isn't asked
-    await page.waitForFunction(() => !document.querySelector('button'));
-    assert.deepEqual([sent().at(-1), marks().at(-1)], ['DELETE /m/1?soft=1', null]);
-  }
-});
-
-test('§10.3 a handler that throws or rejects: declined, and nothing is sent', async t => {
-  for (const handler of ['() => { throw new Error("broken"); }', '() => Promise.reject(new Error("broken"))']) {
-    const page = await open(t, REMOVE, { scripts: { '/ask.js': `htmx.handrail.use({ confirm: ${handler} });` }, allow: /broken/ });
-    assert.equal(codeOf(await act(page, remove)), 'declined/not-done');
-    assert.deepEqual(await settled(page), []);
-  }
-});
-
-test('§10.3 no answer within confirmTimeout: needs-person, the handler is told, and a later answer is ignored', async t => {
-  const page = await openAsking(t, REMOVE, { config: '{"handrail": {"confirmTimeout": 150}}' });
-  assert.equal(codeOf(await act(page, remove)), 'needs-person/not-done');
-  assert.equal(await page.evaluate(() => window.withdrawn), 1);
-  await answer(page, true);
-  assert.deepEqual(await settled(page), []);
-});
-
-test('§9.5 waiting for a person doesn\'t use up the step\'s time', async t => {
-  const page = await openAsking(t, REMOVE, { config: '{"handrail": {"timeout": 200}}' });
-  await begin(page, remove);
-  await question(page);
-  await pause(page, 400);
-  await answer(page, true);
-  assertOk(await result(page), ['DELETE /m/1 204']);
-});
 
 test('§10.3 step 4, §9.5 cancelling during a hold drops the request, and a later yes does nothing', async t => {
   const page = await openAsking(t, REMOVE);
@@ -78,15 +19,6 @@ test('§10.3 step 4, §9.5 cancelling during a hold drops the request, and a lat
   await page.click('button');
   await settled(page);
   assert.equal(sent()[1], 'DELETE /m/1?soft=1', 'the queue is free');
-});
-
-test('§10.3 step 4 a newer request with replace drops the held one', async t => {
-  const page = await openAsking(t, '<button hx-post="/x" hx-sync="this:replace" hx-handrail:confirm="Sure?">Go</button>');
-  await begin(page, { do: 'press', label: 'Go' });
-  await question(page);
-  await page.click('button');
-  assert.equal(codeOf(await result(page)), 'aborted/not-done');
-  assert.deepEqual([await settled(page), marks()[0]], [['POST /x'], null]);
 });
 
 test('§10.3 no handler: needs-person before anything is written or dispatched', async t => {
@@ -231,18 +163,6 @@ test('§10.3 one approval covers one request: each of a step\'s requests is aske
   assert.equal(await page.evaluate(() => window.asked.length), 2, 'after a no, the follow-up isn\'t asked about');
   assert.equal(codeOf(done), 'declined/unknown', 'one of the two got through');
   assert.deepEqual(await settled(page), ['POST /a']);
-});
-
-test('§9.4 a follow-up that is declined is a warning', async t => {
-  const page = await openAsking(t, '<button hx-post="/a">Go</button><p hx-get="/c" hx-trigger="more from:body" hx-confirm="Load?"></p>',
-    { routes: { '/a': { headers: { 'HX-Trigger': 'more' } } } });
-  await begin(page, { do: 'press', label: 'Go' });
-  await question(page);
-  await answer(page, false);
-  const done = await result(page);
-  assertOk(done, ['POST /a 200']);
-  assert.deepEqual(done.steps[0].warnings.map(({ code }) => code), ['follow-up-failed']);
-  assert.match(done.steps[0].warnings[0].message, /declined/);
 });
 
 test('§10.3 after a decline the same step isn\'t asked again, until the person touches the page', async t => {

@@ -14,7 +14,8 @@ client and publishing to WebMCP. Level 3, the server contract, has no cases yet.
 | [`FORMAT.md`](FORMAT.md) | the case format: schema, routes, steps, matching |
 | [`FUNCTIONS.md`](FUNCTIONS.md) | the rest of the format: tags, allow rules, confirm handlers, page actions, the stand-in |
 | [`CHECKED.md`](CHECKED.md) | how each case was shown to fail when its rule is broken |
-| [`cases/`](cases) | the cases, one JSON file per area; each case names the sections it checks |
+| [`checked/`](checked) | the rest of CHECKED.md, one page per group of case files |
+| [`cases/`](cases) | the cases, 324 in 59 JSON files, one or more per area; each case names the sections it checks |
 | [`scripts/`](scripts) | the page's side, served to the case pages: `functions.js`, `actions.js`, `harness.js`, `wiring.js`, `model-context.js` |
 | [`runner/`](runner) | a runner in Node 22 or later with `playwright-core`: `cli.mjs`, and `node-test.mjs` for a test suite |
 
@@ -54,8 +55,9 @@ node spec/conformance/runner/cli.mjs --client client/hx-handrail.js --htmx clien
 It prints one line per case and a count, and exits with 1 if any case failed.
 
 In a test suite, `runner/node-test.mjs` registers one `node:test` test per case. handrail's client does this in
-`client/test/conformance-*.test.mjs`, one file per case file, so `npm test` in `client/` runs every case. There
-`HANDRAIL_FILE=min` tests `hx-handrail.min.js`, and `HANDRAIL_BROWSER` picks the browser, as for the client's own tests.
+`client/test/conformance-*.test.mjs`, each naming one or more case files, so `npm test` in `client/` runs every case.
+There `HANDRAIL_FILE=min` tests `hx-handrail.min.js`, and `HANDRAIL_BROWSER` picks the browser, as for the client's own
+tests.
 
 ```js
 import { chromium } from 'playwright-core';
@@ -91,4 +93,4 @@ forgotten") and `client/test/labels.test.mjs` ("on a page of 1,000 cards…").
 ## How the cases were checked
 
 Each case was also run against a copy of the client with the rule it checks broken, and failed. What was broken for
-each, and in which browsers the cases passed, is in [CHECKED.md](CHECKED.md).
+each, and in which browsers the cases passed, is in [CHECKED.md](CHECKED.md) and the pages in [`checked/`](checked).

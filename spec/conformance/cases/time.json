@@ -1,0 +1,98 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a step that times out after its request was sent is unknown, the request isn't aborted, and one still in htmx's queue is never sent",
+      "sections": ["§9.5", "§11.2"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 300 } },
+      "page": "<button id=\"b\" hx-post=\"/a\" hx-swap=\"none\">Go</button><p hx-post=\"/b\" hx-trigger=\"click from:#b\" hx-sync=\"#b:queue all\" hx-swap=\"none\"></p>",
+      "routes": { "/a": { "gate": "a" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": false, "error": { "code": "timeout", "outcome": "unknown" }, "steps": [{ "requests": [{ "method": "POST", "path": "/a", "status": { "$absent": true } }] }] }
+        },
+        { "release": "a" },
+        { "waitFor": "htmx:handrail:late" },
+        { "settle": true },
+        { "look": "recorded", "expectAt": { "events.3.detail": { "request": { "method": "POST", "path": "/a", "status": 200 }, "ok": true } } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/a", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a step that times out before its delayed request is sent is not-done, and that request is never sent",
+      "sections": ["§9.5", "§11.2"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 200 } },
+      "page": "<button id=\"late\" hx-post=\"/late\" hx-trigger=\"click delay:800ms\" hx-swap=\"none\">Late</button>",
+      "scripts": { "wiring": [{ "at": "#late", "on": "click", "do": [{ "after": 1000 }, { "ajax": { "method": "POST", "path": "/marker", "swap": "none" } }] }] },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Late" }] }],
+          "expect": { "ok": false, "error": { "code": "timeout", "outcome": "not-done" }, "steps": [{ "requests": [] }] }
+        },
+        { "look": "server", "until": true, "expect": [{ "path": "/marker", "handrail": null }] },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/marker", "handrail": null }] }
+      ]
+    },
+    {
+      "name": "when only follow-ups are left at the timeout, the step succeeds with follow-up-pending, and they go on as late requests",
+      "sections": ["§9.5", "§9.1", "§11.1"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "timeout": 1000 } },
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><p hx-get=\"/list\" hx-trigger=\"more from:body\" hx-swap=\"none\"></p>",
+      "routes": { "/x": { "headers": { "HX-Trigger": "more" } }, "/list": { "gate": "list" } },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }],
+          "expect": { "ok": true, "error": { "$absent": true }, "steps": [{
+            "requests": [{ "method": "POST", "path": "/x", "status": 200 }, { "method": "GET", "path": "/list", "followUp": true, "status": { "$absent": true } }],
+            "warnings": [{ "code": "follow-up-pending" }]
+          }] }
+        },
+        { "release": "list" },
+        { "waitFor": "htmx:handrail:late" },
+        { "look": "recorded", "expectAt": { "events.3.detail": { "request": { "method": "GET", "path": "/list", "status": 200, "followUp": true }, "ok": true } } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/list", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "time spent waiting for a person doesn't count against the step's timeout",
+      "sections": ["§9.5", "§10.3"],
+      "requires": ["level-1", "slow"],
+      "config": { "handrail": { "timeout": 1000 } },
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "go" },
+        { "question": 1 },
+        { "wait": 1500 },
+        { "look": "calls", "expect": { "go": "pending" } },
+        { "answer": true },
+        { "await": "go", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/x", "status": 204, "approvedBy": "person" }] }] } }
+      ]
+    },
+    {
+      "name": "when the caller's signal aborts, a queued call never runs, a running call dispatches nothing more, and what was sent isn't aborted",
+      "sections": ["§9.5", "§11.2"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">Next</button><p hx-post=\"/after\" hx-trigger=\"done from:body\" hx-swap=\"none\"></p>",
+      "routes": { "/x": { "gate": "x", "headers": { "HX-Trigger": "done" } } },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Next" }] }, { "signal": { "$signal": "one" } }], "async": true, "as": "first" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Next" }] }, { "signal": { "$signal": "two" } }], "async": true, "as": "second" },
+        { "abort": "two" },
+        { "await": "second", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" }, "steps": [] } },
+        { "look": "server", "until": true, "expect": [{ "path": "/x" }] },
+        { "abort": "one" },
+        { "await": "first", "expect": { "ok": false, "error": { "code": "aborted", "outcome": "unknown" }, "steps": [{ "requests": [{ "path": "/x" }] }] } },
+        { "release": "x" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/after" }] },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/after" }] }
+      ]
+    }
+  ]
+}

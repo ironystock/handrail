@@ -1,0 +1,177 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a held request isn't sent while the person is asked, and one yes sends it once",
+      "sections": ["§10.3", "§11.1", "§7.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<table><tr id=\"m1\"><th scope=\"row\">Sam</th><td><button hx-delete=\"/m/1?soft=1\" hx-target=\"closest tr\" hx-swap=\"delete\"",
+        " hx-handrail:confirm=\"Removes Sam.\">Remove</button></td></tr></table>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove" }] }], "async": true, "as": "removing" },
+        {
+          "question": 1,
+          "expect": {
+            "sentence": "Removes Sam.", "do": "press",
+            "control": {
+              "ref": { "$ref": true }, "kind": "button", "label": "Remove", "row": "Sam",
+              "do": { "$absent": true }, "request": { "$absent": true }, "confirm": { "$absent": true }
+            },
+            "submitter": { "$absent": true }, "value": { "$absent": true }, "request": { "method": "DELETE", "path": "/m/1", "origin": { "$absent": true } },
+            "entries": [{ "label": null, "name": "soft", "value": "1", "setByAgent": { "$absent": true } }], "via": "page"
+          }
+        },
+        { "call": "snapshot", "expect": { "waitingFor": "Removes Sam." } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "answer": true },
+        { "await": "removing", "expect": { "ok": true, "steps": [{ "requests": [{ "method": "DELETE", "path": "/m/1", "status": 204, "approvedBy": "person", "followUp": { "$absent": true } }] }] } },
+        { "look": "server", "expect": [{ "method": "DELETE", "path": "/m/1", "query": "soft=1", "handrail": "agent" }] },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 } } },
+        { "call": "snapshot", "expect": { "waitingFor": null } }
+      ]
+    },
+    {
+      "name": "window.confirm doesn't run for a step's request: the handler is asked instead",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "page": "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-confirm=\"Really?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "going" },
+        { "question": 1, "expect": { "sentence": "Really?" } },
+        { "answer": true },
+        { "await": "going", "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "the page's own htmx:confirm listener doesn't run for a step's request, and does for a person's",
+      "sections": ["§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<button id=\"go\" hx-post=\"/x\" hx-swap=\"none\" hx-confirm=\"Really?\">Go</button>",
+      "scripts": { "wiring": [{ "at": "#go", "on": "htmx:confirm", "do": [{ "cancel": true }, { "own": "issueRequest" }] }] },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "async": true, "as": "going" },
+        { "question": 1, "expect": { "sentence": "Really?" } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "answer": true },
+        { "await": "going", "expect": { "ok": true } },
+        { "person": "click", "at": "#go" },
+        { "look": "server", "until": true, "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/x", "handrail": null }] },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 } } }
+      ]
+    },
+    {
+      "name": "any answer but true is declined, nothing is sent, and a person's own press isn't asked",
+      "sections": ["§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": [
+        "<button id=\"one\" hx-post=\"/one\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">One</button><button id=\"two\" hx-post=\"/two\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Two</button>",
+        "<button id=\"three\" hx-post=\"/three\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Three</button><button id=\"four\" hx-post=\"/four\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Four</button>",
+        "<button id=\"five\" hx-post=\"/five\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Five</button>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "One" }] }], "async": true, "as": "one" },
+        { "answer": false },
+        { "await": "one", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }], "gone": [] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Two" }] }], "async": true, "as": "two" },
+        { "answer": "true" },
+        { "await": "two", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Three" }] }], "async": true, "as": "three" },
+        { "answer": 1 },
+        { "await": "three", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Four" }] }], "async": true, "as": "four" },
+        { "answer": null },
+        { "await": "four", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Five" }] }], "async": true, "as": "five" },
+        { "answer": { "yes": true } },
+        { "await": "five", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" }, "steps": [{ "requests": [] }] } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "person": "click", "at": "#one" },
+        { "person": "click", "at": "#two" },
+        { "person": "click", "at": "#three" },
+        { "person": "click", "at": "#four" },
+        { "person": "click", "at": "#five" },
+        {
+          "look": "server", "until": true,
+          "expect": { "$unordered": [
+            { "path": "/one", "handrail": null }, { "path": "/two", "handrail": null }, { "path": "/three", "handrail": null },
+            { "path": "/four", "handrail": null }, { "path": "/five", "handrail": null }
+          ] }
+        },
+        { "look": "recorded", "expect": { "asked": { "$length": 5 } } }
+      ]
+    },
+    {
+      "name": "a confirm handler that throws, or whose promise rejects, is a no",
+      "sections": ["§10.3"],
+      "requires": ["level-1"],
+      "tolerate": "the function of the case threw",
+      "page": "<button hx-post=\"/one\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">One</button><button hx-post=\"/two\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Two</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "throws": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "One" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm", "throws": true, "promise": true } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Two" }] }], "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": { "$length": 2 } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "no answer within confirmTimeout is needs-person, the handler's signal aborts, and a later yes sends nothing",
+      "sections": ["§10.3", "§4.4"],
+      "requires": ["level-1"],
+      "config": { "handrail": { "confirmTimeout": 150 } },
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:confirm=\"Sure?\">Go</button>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "look": "recorded", "expect": { "asked": { "$length": 1 }, "withdrawn": 1 } },
+        { "answer": true },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "without a handler, a confirm that the markup shows fails as needs-person before anything is written or dispatched",
+      "sections": ["§10.3", "§9.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<p id=\"seen\" role=\"status\"></p><button hx-post=\"/remove\" hx-swap=\"none\" hx-handrail:confirm=\"Removes it.\">Remove</button>",
+        "<label>Plan <select name=\"p\" hx-post=\"/plan\" hx-swap=\"none\" hx-confirm=\"Change it?\"><option>a</option><option>b</option></select></label>",
+        "<label>Mail <input name=\"m\"></label><p hx-post=\"/from\" hx-swap=\"none\" hx-trigger=\"change from:[name=m]\" hx-handrail:confirm></p>",
+        "<form aria-label=\"Pay\" action=\"/pay\" method=\"post\" hx-handrail:confirm=\"Pays.\"><button>Send</button></form>"
+      ],
+      "routes": { "/pay": { "body": "paid" } },
+      "scripts": {
+        "wiring": [
+          { "at": "document", "on": "click", "do": [{ "set": "textContent", "at": "#seen", "value": "click" }] },
+          { "at": "document", "on": "input", "do": [{ "set": "textContent", "at": "#seen", "value": "input" }] },
+          { "at": "document", "on": "change", "do": [{ "set": "textContent", "at": "#seen", "value": "change" }] },
+          { "at": "document", "on": "submit", "do": [{ "set": "textContent", "at": "#seen", "value": "submit" }] }
+        ]
+      },
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Remove" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Plan", "value": "b" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Mail", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Send" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "snapshot", "expectAt": { "messages": { "$lacks": ["click", "input", "change", "submit"] } } },
+        { "call": "query", "args": [{ "text": "Plan" }], "expectAt": { "controls.0.value": "a" } },
+        { "call": "query", "args": [{ "text": "Mail" }], "expectAt": { "controls.0.value": "" } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

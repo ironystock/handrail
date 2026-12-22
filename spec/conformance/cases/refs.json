@@ -1,0 +1,191 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a ref is h, a number, a hyphen and four characters, it stays while nothing changes, and its number isn't used again",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "page": "<button id=\"a\" hx-post=\"/a\" hx-swap=\"none\">a</button><button hx-post=\"/b\" hx-swap=\"none\">b</button>",
+      "steps": [
+        {
+          "call": "snapshot",
+          "expect": { "controls": [{ "ref": { "$ref": "a" }, "label": "a" }, { "ref": { "$ref": "b" }, "label": "b" }] },
+          "expectAt": { "controls.*.ref": [{ "$match": "^h[0-9]+-[a-z0-9]{4}$" }, { "$match": "^h[0-9]+-[a-z0-9]{4}$" }] }
+        },
+        { "call": "snapshot", "expect": { "controls": [{ "ref": { "$captured": "a" } }, { "ref": { "$captured": "b" } }] } },
+        { "call": "query", "args": [{ "text": "b" }], "expect": { "controls": [{ "ref": { "$captured": "b" } }] } },
+        { "actions": [{ "set": "textContent", "at": "#a", "value": "c" }] },
+        { "call": "snapshot", "expect": { "controls": [{ "ref": { "$ref": "c" }, "label": "c" }, { "ref": { "$captured": "b" }, "label": "b" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "a" } }] }], "expect": { "ok": false, "error": { "code": "changed", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "c" } }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "c" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "b" } }] }], "expect": { "ok": true, "steps": [{ "control": { "label": "b" } }] } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/a" }, { "method": "POST", "path": "/b" }] }
+      ]
+    },
+    {
+      "name": "each part of a ref's fingerprint makes it changed when that part alone changes, and the error shows none of the hidden parts",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<table>",
+        {
+          "repeat": 9,
+          "template": "<tr id=\"r{n}\"><th scope=\"row\">Row {n}</th><td><button id=\"b{n}\" name=\"n\" value=\"v\" hx-delete=\"/m/{n}?k=QA_{n}\" hx-vals='{\"XA_{n}\": 1}' hx-swap=\"none\">Remove</button></td></tr>"
+        },
+        "<tr id=\"r9\"><th scope=\"row\">Row 9</th><td><div id=\"b9\" role=\"button\">Remove</div></td></tr>",
+        "<tr id=\"r10\"><th scope=\"row\">Row 10</th><td><form><input type=\"hidden\" id=\"h10\" name=\"id\" value=\"TOK_A\"><button name=\"n\" value=\"v\" hx-delete=\"/m/10\" hx-swap=\"none\">Remove</button></form></td></tr>",
+        "<tr id=\"r11\"><th scope=\"row\">Row 11</th><td><a id=\"l11\" href=\"/doc/one\">Docs</a></td></tr>",
+        "</table>"
+      ],
+      "steps": [
+        {
+          "call": "snapshot",
+          "expectAt": {
+            "controls": { "$length": 13 },
+            "controls.0": { "ref": { "$ref": "label" } }, "controls.1": { "ref": { "$ref": "rowName" } }, "controls.2": { "ref": { "$ref": "rowId" } },
+            "controls.3": { "ref": { "$ref": "name" } }, "controls.4": { "ref": { "$ref": "value" } }, "controls.5": { "ref": { "$ref": "method" } },
+            "controls.6": { "ref": { "$ref": "path" } }, "controls.7": { "ref": { "$ref": "query" } }, "controls.8": { "ref": { "$ref": "vals" } },
+            "controls.9": { "ref": { "$ref": "kind" }, "kind": "role-button" }, "controls.10": { "kind": "form" },
+            "controls.11": { "ref": { "$ref": "hidden" }, "row": "Row 10" }, "controls.12": { "ref": { "$ref": "href" }, "kind": "link" }
+          }
+        },
+        {
+          "actions": [
+            { "set": "textContent", "at": "#b0", "value": "Delete" },
+            { "set": "textContent", "at": "#r1 th", "value": "Row one" },
+            { "attribute": "id", "at": "#r2", "value": "moved" },
+            { "attribute": "name", "at": "#b3", "value": "other" },
+            { "attribute": "value", "at": "#b4", "value": "w" },
+            { "attribute": "hx-delete", "at": "#b5", "value": null }, { "attribute": "hx-post", "at": "#b5", "value": "/m/5?k=QA_5" },
+            { "attribute": "hx-delete", "at": "#b6", "value": "/m/six?k=QA_6" },
+            { "attribute": "hx-delete", "at": "#b7", "value": "/m/7?k=QB_7" },
+            { "attribute": "hx-vals", "at": "#b8", "value": "{\"XB_8\": 1}" },
+            { "attribute": "role", "at": "#b9", "value": "tab" },
+            { "set": "value", "at": "#h10", "value": "TOK_B" },
+            { "attribute": "href", "at": "#l11", "value": "/doc/two" }
+          ]
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "label" } }] }], "expect": { "error": { "code": "changed", "outcome": "not-done" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "rowName" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "rowId" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "name" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "value" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "method" } }] }],
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "path" } }] }],
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "query" } }] }],
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "vals" } }] }],
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "kind" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "hidden" } }] }],
+          "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "ref": { "$captured": "href" } }] }], "expect": { "error": { "code": "changed" } }, "expectAt": { "": { "$lacks": ["QA_", "QB_", "XA_", "XB_", "TOK_"] } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a value typed in, the row's other text, and hidden inputs outside a row or in another row don't change a ref",
+      "sections": ["§5.5"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Notes\" hx-post=\"/note\" hx-swap=\"none\"><input type=\"hidden\" id=\"csrf\" name=\"csrf\" value=\"1\"><label>Note <input name=\"note\"></label><button>Save</button></form>",
+        "<form id=\"bulk\" aria-label=\"Bulk\" hx-post=\"/bulk\" hx-swap=\"none\"></form><table><tr><th scope=\"row\">Al</th><td><input type=\"hidden\" id=\"other\" name=\"other\" value=\"1\" form=\"bulk\"></td></tr>",
+        "<tr><th scope=\"row\">Jo</th><td id=\"seen\">1 minute ago</td><td><button form=\"bulk\">Ping</button></td></tr></table>"
+      ],
+      "steps": [
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Notes", "Note", "Save", "Bulk", "Ping"] }, "capture": { "before": "controls.*.ref", "note": "controls.1.ref", "save": "controls.2.ref", "ping": "controls.4.ref" } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "ref": { "$captured": "note" }, "value": "typed" }] }], "expect": { "ok": true } },
+        {
+          "actions": [
+            { "set": "value", "at": "#csrf", "value": "2" }, { "set": "value", "at": "#other", "value": "2" },
+            { "set": "textContent", "at": "#seen", "value": "2 minutes ago" }
+          ]
+        },
+        { "call": "snapshot", "expectAt": { "controls.*.ref": { "$captured": "before" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" } }, { "do": "press", "ref": { "$captured": "ping" } }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/note", "body": "csrf=2&note=typed" }, { "method": "POST", "path": "/bulk", "body": "other=2" }] }
+      ]
+    },
+    {
+      "name": "a control that is now hidden or not rendered is gone, never changed, even when it has changed too",
+      "sections": ["§5.5", "§10.1"],
+      "requires": ["level-1"],
+      "page": "<button id=\"one\" hx-post=\"/one\" hx-swap=\"none\">One</button><button id=\"two\" hx-post=\"/two\" hx-swap=\"none\">Two</button><button id=\"three\" hx-post=\"/three\" hx-swap=\"none\">Three</button>",
+      "steps": [
+        { "call": "snapshot", "capture": { "one": "controls.0.ref", "two": "controls.1.ref", "three": "controls.2.ref" } },
+        {
+          "actions": [
+            { "set": "textContent", "at": "#one", "value": "Classified" }, { "attribute": "hx-handrail:hidden", "at": "#one", "value": "" },
+            { "set": "textContent", "at": "#two", "value": "Renamed" }, { "set": "hidden", "at": "#two", "value": true },
+            { "attribute": "style", "at": "#three", "value": "display: none" }
+          ]
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "one" } }] }],
+          "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } }, "expectAt": { "": { "$lacks": "Classified" } }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "two" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "three" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a ref from another document is gone, even where the same control is in the same place",
+      "sections": ["§5.5"],
+      "requires": ["level-1", "trusted-input"],
+      "templates": { "body": "<button hx-post=\"/save\" hx-swap=\"none\">Save</button><a href=\"/next\"" },
+      "page": [{ "repeat": 1, "each": "body" }, ">Next</a>"],
+      "routes": {
+        "/next": {
+          "gate": "next",
+          "body": [
+            "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Next</title><script src=\"/htmx.js\"></script>",
+            "<script src=\"/conformance/functions.js\"></script><script src=\"/conformance/actions.js\"></script><script src=\"/conformance/harness.js\"></script>",
+            "<script src=\"/hx-handrail.js\"></script></head><body>", { "repeat": 1, "each": "body" }, " id=\"arrived\">Next</a></body></html>"
+          ]
+        }
+      },
+      "steps": [
+        { "call": "snapshot", "expect": { "controls": [{ "ref": { "$ref": "save" }, "label": "Save" }, { "label": "Next" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Next" }] }], "expect": { "ok": true, "navigating": { "$match": "/next$" } } },
+        { "release": "next" },
+        { "person": "focus", "at": "#arrived" },
+        { "call": "snapshot", "expect": { "controls": [{ "ref": { "$ref": true }, "label": "Save" }, { "label": "Next" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "ref": { "$captured": "save" } }] }], "expect": { "ok": false, "error": { "code": "gone", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "method": "GET", "path": "/next" }, { "method": "POST", "path": "/save" }] }
+      ]
+    },
+    {
+      "name": "text in the form of a ref names nothing, also for expect with absent",
+      "sections": ["§5.5", "§8.7"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">h1-abcd</button><label>h2-wxyz <input></label>",
+      "steps": [
+        { "call": "snapshot", "expectAt": { "controls.*.label": [{ "$match": "^h1-abcd$" }, { "$match": "^h2-wxyz$" }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "h1-abcd" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "h2-wxyz", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "h1-abcd" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "h9-none", "state": "absent" }] }], "expect": { "ok": false, "error": { "code": "not-found" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "nothing like it", "state": "absent" }] }], "expect": { "ok": true } },
+        { "call": "query", "args": [{ "text": "h1-abcd" }], "expect": { "controls": [], "total": 0 } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    }
+  ]
+}

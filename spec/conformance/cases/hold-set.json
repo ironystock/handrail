@@ -1,0 +1,100 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a held set shows the old value while the person is asked, and the new one after a yes, both without events",
+      "sections": ["§8.2", "§10.3"],
+      "requires": ["level-1"],
+      "page": [
+        "<label>Plan <select id=\"p\" name=\"plan\" hx-post=\"/plan\" hx-swap=\"none\" hx-handrail:confirm=\"Changes the plan.\"><option>free</option><option>paid</option></select></label>",
+        "<button type=\"button\" id=\"input-once\">I</button><button type=\"button\" id=\"change-once\">C</button>"
+      ],
+      "scripts": {
+        "wiring": [
+          { "at": "#p", "on": "input", "do": [{ "remove": "#input-once" }] },
+          { "at": "#p", "on": "change", "do": [{ "remove": "#change-once" }] }
+        ]
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Plan", "value": "paid" }] }], "async": true, "as": "setting" },
+        { "question": 1, "expect": { "do": "set", "value": { "$absent": true }, "entries": [{ "label": "Plan", "name": "plan", "value": "paid", "setByAgent": true }] } },
+        { "call": "snapshot", "expectAt": { "controls.0.value": "free" } },
+        { "answer": true },
+        { "await": "setting", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/plan", "approvedBy": "person" }] }] } },
+        { "call": "snapshot", "expectAt": { "controls.0.value": "paid" } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/plan", "body": "plan=paid", "handrail": "agent" }] },
+        { "call": "snapshot", "expectAt": { "controls.*.label": ["Plan"] } }
+      ]
+    },
+    {
+      "name": "what a person types into a held field is never overwritten, and the approved request still carries the agent's value",
+      "sections": ["§8.2", "§10.3"],
+      "requires": ["level-1", "trusted-input"],
+      "page": "<label>Name <input id=\"n\" name=\"n\" value=\"old\" hx-post=\"/n\" hx-swap=\"none\" hx-trigger=\"change\" hx-handrail:confirm=\"Sure?\"></label>",
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "agent" }] }], "async": true, "as": "setting" },
+        { "question": 1 },
+        { "call": "snapshot", "expectAt": { "controls.0.value": "old" } },
+        { "person": "focus", "at": "#n" },
+        { "person": "press", "at": "#n", "keys": "End" },
+        { "person": "type", "keys": "-person" },
+        { "answer": true },
+        { "await": "setting", "expect": { "ok": true } },
+        { "call": "snapshot", "expectAt": { "controls.0.value": "old-person" } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/n", "body": "n=agent", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a poll during a hold sends the old value",
+      "sections": ["§8.2", "§10.3"],
+      "requires": ["level-1", "slow"],
+      "page": [
+        "<label>Plan <select id=\"p\" name=\"plan\" hx-post=\"/plan\" hx-swap=\"none\" hx-handrail:confirm=\"Changes the plan.\"><option>free</option><option>paid</option></select></label>",
+        "<div id=\"slot\"></div>"
+      ],
+      "routes": { "/poller": { "body": "<div id=\"poll\" hx-get=\"/other\" hx-include=\"#p\" hx-trigger=\"every 1s\" hx-swap=\"none\"></div>" } },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Plan", "value": "paid" }] }], "async": true, "as": "setting" },
+        { "question": 1 },
+        { "ajax": { "method": "GET", "path": "/poller", "target": "#slot", "swap": "innerHTML" } },
+        { "look": "server", "until": true, "expectAt": { "1": { "method": "GET", "path": "/other", "query": "plan=free" } }, "within": 10000 },
+        { "answer": false },
+        { "await": "setting", "expect": { "ok": false, "error": { "code": "declined", "outcome": "not-done" } } },
+        { "actions": [{ "remove": "#poll" }] },
+        { "settle": true },
+        { "look": "server", "expect": { "$lacks": "plan=paid" } }
+      ]
+    },
+    {
+      "name": "after a yes, a poll of the owner that was queued behind the held request is cancelled, and the next one sends the new value",
+      "sections": ["§8.2", "§10.3"],
+      "requires": ["level-1", "slow"],
+      "page": "<button hx-get=\"/form\" hx-target=\"#slot\" hx-swap=\"innerHTML\">Load</button><div id=\"slot\"></div>",
+      "routes": {
+        "/form": { "body": [
+          "<form id=\"f\" aria-label=\"F\" hx-post=\"/save\" hx-swap=\"none\" hx-trigger=\"change, every 1s\"><label>Plan <select name=\"plan\" hx-handrail:confirm=\"Changes the plan.\">",
+          "<option>free</option><option>paid</option></select></label></form>"
+        ] }
+      },
+      "steps": [
+        { "call": "use", "args": [{ "confirm": { "$fn": "confirm" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Load" }, { "do": "set", "label": "Plan", "value": "paid" }] }], "async": true, "as": "setting" },
+        { "question": 1 },
+        { "wait": 1600 },
+        { "answer": true },
+        { "await": "setting", "expect": { "ok": true } },
+        { "look": "server", "until": true, "expectAt": { "2": { "method": "POST", "path": "/save" } }, "within": 10000 },
+        { "actions": [{ "remove": "#f" }] },
+        {
+          "look": "server",
+          "expectAt": { "0:3": [{ "path": "/form" }, { "path": "/save", "body": "plan=paid", "handrail": "agent" }, { "path": "/save", "body": "plan=paid" }] }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "loading, snapshot, query, act, tools and call register nothing; only publish does",
+      "sections": ["§13.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\" hx-handrail:tool=\"go\" hx-handrail:description=\"Go.\">Named</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "look": "tools", "expect": { "registered": 0, "tools": [] } },
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "snapshot", "expect": { "controls": { "$length": 2 } } },
+        { "call": "query", "args": [{ "text": "Go" }], "expect": { "total": 1 } },
+        { "call": "tools", "expect": { "$length": 4 } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "call": "call", "args": ["handrail_snapshot"], "expect": { "controls": { "$length": 2 } } },
+        { "call": "call", "args": ["handrail_act", { "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "call": "call", "args": ["go", {}], "expect": { "ok": true } },
+        { "look": "tools", "expect": { "registered": 0, "tools": [] } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
+        { "look": "tools", "expect": { "tools": { "$length": 4 } } }
+      ]
+    },
+    {
+      "name": "publish rejects with a TypeError when allow isn't a function, and the next publish can begin",
+      "sections": ["§13.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "rejects": true, "expect": { "name": "TypeError" } },
+        { "call": "publish", "args": [{}], "rejects": true, "expect": { "name": "TypeError" } },
+        { "call": "publish", "args": [{ "allow": true }], "rejects": true, "expect": { "name": "TypeError" } },
+        { "call": "publish", "args": [{ "allow": "() => true", "page": true }], "rejects": true, "expect": { "name": "TypeError" } },
+        { "look": "tools", "expect": { "tools": [] } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
+        { "look": "tools", "expect": { "tools": { "$length": 3 } } }
+      ]
+    },
+    {
+      "name": "without document.modelContext, publish resolves with supported false, and the API keeps working",
+      "sections": ["§13.2"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": { "absent": true } },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": false } },
+        { "call": "snapshot", "expect": { "controls": { "$length": 1 } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "call": "call", "args": ["handrail_act", { "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/x" }, { "method": "POST", "path": "/x" }] }
+      ]
+    },
+    {
+      "name": "the three page tools are registered with their §7 definitions unchanged, and their hints",
+      "sections": ["§13.1", "§13.2", "§13.3"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        {
+          "call": "tools", "expectAt": { "*.name": ["handrail_snapshot", "handrail_query", "handrail_act"] },
+          "capture": { "d0": "0.description", "s0": "0.inputSchema", "d1": "1.description", "s1": "1.inputSchema", "d2": "2.description", "s2": "2.inputSchema" }
+        },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true, "unpublish": { "$any": true } } },
+        {
+          "look": "tools",
+          "expect": { "tools": { "$unordered": [
+            { "name": "handrail_snapshot", "description": { "$captured": "d0" }, "inputSchema": { "$captured": "s0" },
+              "annotations": { "readOnlyHint": true, "untrustedContentHint": true, "consequentialHint": false } },
+            { "name": "handrail_query", "description": { "$captured": "d1" }, "inputSchema": { "$captured": "s1" },
+              "annotations": { "readOnlyHint": true, "untrustedContentHint": true, "consequentialHint": false } },
+            { "name": "handrail_act", "description": { "$captured": "d2" }, "inputSchema": { "$captured": "s2" },
+              "annotations": { "readOnlyHint": false, "untrustedContentHint": true, "consequentialHint": true } }
+          ] } }
+        },
+        { "unpublish": true },
+        { "look": "tools", "expect": { "tools": [] } }
+      ]
+    },
+    {
+      "name": "page false publishes only the named tools, and named false only the page tools",
+      "sections": ["§13.1"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:tool=\"go\" hx-handrail:description=\"Go.\">Go</button>",
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        { "look": "tools", "expect": { "tools": [{ "name": "go", "description": "Go." }] } },
+        { "unpublish": true },
+        { "look": "tools", "expect": { "tools": [] } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "named": false }], "expect": { "supported": true } },
+        { "ajax": { "method": "GET", "path": "/nothing", "target": "body", "swap": "none" } },
+        { "settle": true },
+        { "look": "tools", "expect": { "tools": { "$unordered": [{ "name": "handrail_snapshot" }, { "name": "handrail_query" }, { "name": "handrail_act" }] } } }
+      ]
+    },
+    {
+      "name": "a second publish rejects until unpublish, also while the first is registering",
+      "sections": ["§13.1", "§13.2"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "scripts": { "model-context": { "hold": true } },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "async": true, "as": "first" },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true, "within": 5000 },
+        { "register": true },
+        { "await": "first", "expect": { "supported": true } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true },
+        { "look": "tools", "expect": { "tools": { "$length": 3 } } },
+        { "unpublish": true },
+        { "look": "tools", "expect": { "tools": [] } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
+        { "look": "tools", "expect": { "tools": { "$length": 3 } } }
+      ]
+    },
+    {
+      "name": "a page tool's name that another script has taken rejects publish and leaves none of ours registered",
+      "sections": ["§13.1", "§13.2"],
+      "requires": ["level-2"],
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\" hx-handrail:tool=\"go\" hx-handrail:description=\"Go.\">Go</button>",
+      "scripts": { "model-context": { "taken": ["handrail_query"] } },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true },
+        { "look": "tools", "expect": { "tools": [{ "name": "handrail_query", "description": "Theirs." }] } },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "rejects": true },
+        { "look": "tools", "expect": { "tools": [{ "name": "handrail_query", "description": "Theirs." }] } },
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": true } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a control that is :disabled or aria-disabled is refused as disabled for every verb that acts, and expect still reads it",
+      "sections": ["§8", "§11.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<label>Name <input disabled hx-post=\"/name\" hx-trigger=\"input\"></label><label><input type=\"checkbox\" aria-disabled=\"true\" hx-post=\"/weekly\" hx-trigger=\"click\"> Weekly</label>",
+        "<label>Plan <select aria-disabled=\"true\" hx-post=\"/plan\"><option>A</option><option>B</option></select></label><a href=\"/docs\" hx-get=\"/docs\" aria-disabled=\"true\">Docs</a>",
+        "<details aria-disabled=\"true\" hx-get=\"/more\" hx-trigger=\"toggle\"><summary>More</summary>x</details><dialog open aria-label=\"Edit\" aria-disabled=\"true\" hx-post=\"/edit\" hx-trigger=\"close\">Hi</dialog>",
+        "<fieldset disabled><button hx-post=\"/in\">In set</button></fieldset><form aria-label=\"Pay\" aria-disabled=\"true\" hx-post=\"/pay\"><button>Send</button></form>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Name", "value": "x" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Weekly", "value": true }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "set", "label": "Plan", "value": "B" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Docs" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "In set" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        {
+          "call": "act",
+          "args": [{ "steps": [
+            { "do": "expect", "label": "Name", "state": "disabled" }, { "do": "expect", "label": "Weekly", "value": false },
+            { "do": "expect", "label": "Plan", "value": "A" }, { "do": "expect", "label": "More", "state": "closed" }, { "do": "expect", "label": "Edit", "state": "open" }
+          ] }],
+          "expect": { "ok": true }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "press clicks the element: an htmx button, an element with a click trigger, and one with a role",
+      "sections": ["§8.1"],
+      "requires": ["level-1"],
+      "page": "<button hx-post=\"/load\" hx-swap=\"none\">Load</button><div hx-get=\"/box\" hx-trigger=\"click\" hx-swap=\"none\">Box</div><div id=\"tab\" role=\"tab\">Tab</div>",
+      "scripts": { "wiring": [{ "at": "#tab", "on": "click", "do": [{ "ajax": { "method": "GET", "path": "/tab", "swap": "none" } }] }] },
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Load" }, { "do": "press", "label": "Box" }, { "do": "press", "label": "Tab" }] }],
+          "expect": { "ok": true, "steps": [{ "control": { "kind": "button" } }, { "control": { "kind": "action" } }, { "control": { "kind": "role-tab" } }] }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/load" }, { "method": "GET", "path": "/box" }, { "method": "GET", "path": "/tab" }] }
+      ]
+    },
+    {
+      "name": "press is judged by what the click activates: a label's submit button and its form, or the link around a button",
+      "sections": ["§8.1", "§10.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<form action=\"/pay\" method=\"post\"><input name=\"amount\" value=\"5\" aria-label=\"Amount\">",
+        "<input type=\"submit\" id=\"go\" value=\"go\"><label for=\"go\" role=\"button\">Pay now</label></form>",
+        "<a href=\"/out\"><button>Go</button></a>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "returns": false } }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Pay now", "kind": "role-button" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        {
+          "look": "recorded",
+          "expect": { "rules": { "allow": [
+            { "do": "press", "control": { "label": "Pay now" }, "request": { "method": "POST", "path": "/pay" } },
+            { "do": "press", "control": { "label": "Go" }, "request": { "method": "GET", "path": "/out" } }
+          ] } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "press doesn't do what follow refuses: a button inside a link to a new tab, a download or another scheme",
+      "sections": ["§8.1", "§8.4"],
+      "requires": ["level-1"],
+      "page": "<a href=\"/tab\" target=\"_blank\"><button>Tab</button></a><a href=\"/file\" download><button>File</button></a><a href=\"mailto:a@b.example\"><button>Mail</button></a>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Tab" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "File" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Mail" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "follow refuses a new tab, a download and a scheme other than http or https, and follows the rest",
+      "sections": ["§8.4"],
+      "requires": ["level-1"],
+      "page": [
+        "<a href=\"/tab\" target=\"_blank\">Tab</a><a href=\"/file\" download>File</a><a href=\"mailto:a@b.example\">Mail</a><a href=\"javascript:void 0\">Code</a>",
+        "<a href=\"/good\" hx-get=\"/good\" hx-swap=\"none\">Good</a><a href=\"/self\" target=\"_self\" hx-get=\"/self\" hx-swap=\"none\">Self</a><a href=\"#part\">Part</a><p id=\"part\">Part</p>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Tab" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "File" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Mail" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Code" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "follow", "label": "Good" }, { "do": "follow", "label": "Self" }, { "do": "follow", "label": "Part" }] }],
+          "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/good" }] }, { "requests": [{ "method": "GET", "path": "/self" }] }, { "requests": [] }] }
+        }
+      ]
+    },
+    {
+      "name": "open and close click a details' summary and close a dialog, wait for the request on their events, and do nothing twice",
+      "sections": ["§8.3", "§9.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<details><summary hx-get=\"/summary\" hx-swap=\"none\">More</summary>Text</details><details hx-get=\"/toggle\" hx-trigger=\"toggle\" hx-swap=\"none\"><summary>Other</summary>Text</details>",
+        "<dialog id=\"edit\" aria-label=\"Edit\" hx-post=\"/closed\" hx-trigger=\"close\" hx-swap=\"none\">Hello</dialog>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/summary" }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": true, "steps": [{ "unchanged": true, "requests": [] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "More" }, { "do": "expect", "label": "More", "kind": "details", "state": "closed" }] }], "expect": { "ok": true } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "More" }] }], "expect": { "ok": true, "steps": [{ "unchanged": true, "requests": [] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "Other" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "GET", "path": "/toggle" }] }] } },
+        { "actions": [{ "call": "showModal", "at": "#edit" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": true, "steps": [{ "requests": [{ "method": "POST", "path": "/closed", "status": 204 }] }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Edit" }] }], "expect": { "ok": false, "error": { "code": "not-found", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [{ "path": "/summary" }, { "path": "/summary" }, { "path": "/toggle" }, { "path": "/closed" }] }
+      ]
+    },
+    {
+      "name": "an open or close that the page cancels is refused",
+      "sections": ["§8.3"],
+      "requires": ["level-1"],
+      "page": "<details><summary id=\"more\">More</summary>Text</details><dialog id=\"keep\" aria-label=\"Keep\">Hello</dialog>",
+      "scripts": { "wiring": [{ "at": "#more", "on": "click", "do": [{ "cancel": true }] }, { "at": "#keep", "on": "cancel", "do": [{ "cancel": true }] }] },
+      "steps": [
+        { "actions": [{ "call": "show", "at": "#keep" }] },
+        { "call": "act", "args": [{ "steps": [{ "do": "open", "label": "More" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "close", "label": "Keep" }] }], "expect": { "ok": false, "error": { "code": "refused", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "expect", "label": "More", "state": "closed" }, { "do": "expect", "label": "Keep", "state": "open" }] }], "expect": { "ok": true } }
+      ]
+    }
+  ]
+}

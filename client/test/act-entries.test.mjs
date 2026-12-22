@@ -49,15 +49,6 @@ test('§10.3 another origin is named, and §10.2 a path under a secret mark isn\
   assert.doesNotMatch(JSON.stringify([done, await snapshot(page), await page.evaluate(() => window.heard)]), /ABC|Uses the code/);
 });
 
-test('§10.1 the words of a hidden mark go to the person, not to the agent', async t => {
-  const page = await openAsking(t, `<button id="b" type="button">Go</button><div hx-handrail:hidden><p hx-post="/x" hx-trigger="click from:#b" hx-handrail:confirm="Classified."></p></div>`);
-  await begin(page, { do: 'press', label: 'Go' });
-  assert.equal((await question(page)).sentence, 'Classified.');
-  assert.ok(!JSON.stringify(await snapshot(page)).includes('Classified'));
-  await answer(page, false);
-  assert.ok(!JSON.stringify(await result(page)).includes('Classified'));
-});
-
 const entry = (label, name, value, setByAgent) => ({ label, name, value, ...(setByAgent && { setByAgent }) });
 const set = (label, value) => ({ do: 'set', label, value });
 const LOGIN = encoding => `<form hx-post="/in" ${encoding} hx-swap="none" hx-handrail:confirm="Signs in."><label>User <input name="user" value="ann"></label>

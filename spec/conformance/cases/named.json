@@ -1,0 +1,134 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "a named tool's definition: its name, title and description, and a schema of values with required and limits",
+      "sections": ["§14.1", "§14.2"],
+      "requires": ["level-2"],
+      "page": [
+        "<form hx-post=\"/invite\" hx-swap=\"none\" hx-handrail:tool=\"invite_member\" hx-handrail:description=\"Invite someone by email.\" aria-label=\"Invite\">",
+        "<label>Email <input type=\"email\" name=\"email\" required maxlength=\"80\"></label>",
+        "<label>Seats <input type=\"number\" name=\"seats\" min=\"1\" max=\"9\"></label>",
+        "<label>Notify <input type=\"checkbox\" name=\"notify\"></label>",
+        "<fieldset><legend>Teams</legend><label><input type=\"checkbox\" name=\"team\" value=\"web\">Web</label><label><input type=\"checkbox\" name=\"team\" value=\"ops\">Ops</label></fieldset>",
+        "<label>Role <select name=\"role\"><option value=\"b\">a</option><option value=\"a\">b</option></select></label>",
+        "<fieldset><legend>Tier</legend><label><input type=\"radio\" name=\"tier\" value=\"t1\">Basic</label><label><input type=\"radio\" name=\"tier\" value=\"t2\">Pro</label></fieldset>",
+        "<label>Tags <select name=\"tags\" multiple><option value=\"x\">Ex</option><option value=\"y\">Why</option></select></label>",
+        "<label>Note <input name=\"note\" aria-description=\"Shown to them.\"></label>",
+        "<input type=\"hidden\" name=\"csrf\" value=\"t\"><label>Avatar <input type=\"file\" name=\"avatar\"></label>",
+        "<label>Code <input type=\"password\" name=\"code\"></label><label hx-handrail:hidden>Internal <input name=\"internal\"></label>",
+        "<button>Invite</button></form>",
+        "<button hx-post=\"/ping\" hx-swap=\"none\" hx-handrail:tool=\"ping\" aria-description=\"Ping the server.\">Ping</button>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow" }, "page": false }], "expect": { "supported": true } },
+        {
+          "look": "tools",
+          "expect": { "tools": { "$unordered": [
+            {
+              "name": "invite_member", "title": "Invite", "description": "Invite someone by email.",
+              "inputSchema": { "type": "object", "additionalProperties": false, "required": ["email"], "properties": {
+                "email": { "type": "string", "maxLength": 80, "description": "Email" },
+                "seats": { "type": "number", "minimum": 1, "maximum": 9, "description": "Seats" },
+                "notify": { "type": "boolean", "description": "Notify" },
+                "team": { "type": "array", "items": { "type": "string", "enum": ["web", "ops"],
+                  "anyOf": [{ "const": "web", "title": "Web" }, { "const": "ops", "title": "Ops" }] } },
+                "role": { "type": "string", "enum": ["b", "a"], "anyOf": [{ "const": "b", "title": "a" }, { "const": "a", "title": "b" }], "description": "Role" },
+                "tier": { "type": "string", "enum": ["t1", "t2"], "anyOf": [{ "const": "t1", "title": "Basic" }, { "const": "t2", "title": "Pro" }] },
+                "tags": { "type": "array", "items": { "type": "string", "enum": ["x", "y"],
+                  "anyOf": [{ "const": "x", "title": "Ex" }, { "const": "y", "title": "Why" }] } },
+                "note": { "type": "string", "description": { "$match": "^Note\\W+Shown to them\\.$" } },
+                "csrf": { "$absent": true }, "avatar": { "$absent": true }, "code": { "$absent": true }, "internal": { "$absent": true }
+              } }
+            },
+            { "name": "ping", "title": "Ping", "description": "Ping the server.", "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false } }
+          ] } }
+        }
+      ]
+    },
+    {
+      "name": "a call sets the given fields by value, numbers as text, leaves the rest, then submits or presses; every rule is told the tool",
+      "sections": ["§14", "§14.2", "§10.4"],
+      "requires": ["level-2"],
+      "page": [
+        "<form hx-post=\"/invite\" hx-swap=\"none\" hx-handrail:tool=\"invite_member\" hx-handrail:description=\"Invite someone.\" aria-label=\"Invite\">",
+        "<label>Email <input type=\"email\" name=\"email\" required></label><label>Seats <input type=\"number\" name=\"seats\"></label>",
+        "<label>Notify <input type=\"checkbox\" name=\"notify\"></label>",
+        "<fieldset><legend>Teams</legend><label><input type=\"checkbox\" name=\"team\" value=\"web\">Web</label><label><input type=\"checkbox\" name=\"team\" value=\"ops\">Ops</label></fieldset>",
+        "<label>Role <select name=\"role\"><option value=\"b\">a</option><option value=\"a\">b</option></select></label>",
+        "<label>Note <input name=\"note\" value=\"keep\"></label><input type=\"hidden\" name=\"csrf\" value=\"t\"><button>Invite</button></form>",
+        "<form hx-post=\"/rename\" hx-swap=\"none\" hx-handrail:tool=\"rename\" hx-handrail:description=\"Rename.\"><label>Title <input name=\"title\"></label><button>Rename</button></form>",
+        "<button hx-post=\"/ping\" hx-swap=\"none\" hx-handrail:tool=\"ping\" hx-handrail:description=\"Ping.\">Ping</button>"
+      ],
+      "scripts": { "model-context": {} },
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow", "log": "page", "returns": false, "rules": [
+          { "when": { "tool": "rename" }, "returns": true }, { "when": { "tool": "invite_member" }, "returns": true }, { "when": { "tool": "ping" }, "returns": true }
+        ] } }] },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "published", "only": "requests", "returns": false, "rules": [
+          { "when": { "tool": "invite_member" }, "returns": true }, { "when": { "tool": "ping" }, "returns": true }
+        ] }, "page": false }], "expect": { "supported": true } },
+        { "call": "call", "args": ["rename", { "title": "New" }], "expect": { "ok": true } },
+        { "execute": "invite_member", "input": { "email": "sam@example.com", "seats": 3, "notify": true, "team": ["ops"], "role": "a" }, "expect": { "ok": true } },
+        { "execute": "ping", "input": {}, "expect": { "ok": true } },
+        {
+          "look": "server",
+          "expect": [
+            { "method": "POST", "path": "/rename", "body": "title=New" },
+            { "method": "POST", "path": "/invite", "body": "email=sam%40example.com&seats=3&notify=on&team=ops&role=a&note=keep&csrf=t" },
+            { "method": "POST", "path": "/ping" }
+          ]
+        },
+        {
+          "look": "recorded",
+          "expectAt": {
+            "rules.page.0:3": [
+              { "tool": "rename", "via": "page", "do": "set" }, { "tool": "rename", "via": "page", "do": "submit" },
+              { "tool": "rename", "via": "page", "request": { "method": "POST", "path": "/rename" } }
+            ],
+            "rules.published": [
+              { "tool": "invite_member", "via": "webmcp", "request": { "method": "POST", "path": "/invite" } },
+              { "tool": "ping", "via": "webmcp", "request": { "method": "POST", "path": "/ping" } }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "input that doesn't fit the tool's schema is bad-call, never a throw, and sends nothing",
+      "sections": ["§14.2", "§11.2"],
+      "requires": ["level-2"],
+      "page": [
+        "<form hx-post=\"/invite\" hx-swap=\"none\" hx-handrail:tool=\"invite_member\" hx-handrail:description=\"Invite someone.\">",
+        "<label>Email <input type=\"email\" name=\"email\" required></label><label>Seats <input type=\"number\" name=\"seats\"></label>",
+        "<label>Notify <input type=\"checkbox\" name=\"notify\"></label>",
+        "<fieldset><legend>Teams</legend><label><input type=\"checkbox\" name=\"team\" value=\"web\">Web</label><label><input type=\"checkbox\" name=\"team\" value=\"ops\">Ops</label></fieldset>",
+        "<label>Role <select name=\"role\"><option value=\"v\">Viewer</option><option value=\"e\">Editor</option></select></label>",
+        "<input type=\"hidden\" name=\"csrf\" value=\"t\"><label>Avatar <input type=\"file\" name=\"avatar\"></label><label>Code <input type=\"password\" name=\"code\"></label>",
+        "<button>Invite</button></form>"
+      ],
+      "steps": [
+        { "call": "use", "args": [{ "allow": { "$fn": "allow" } }] },
+        { "call": "call", "args": ["invite_member", null], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", "x"], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", []], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", {}], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": 1 }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "role": "Viewer" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "team": "ops" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "team": ["dev"] }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "seats": "3" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "notify": "yes" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "csrf": "x" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "avatar": "f" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "code": "x" }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "more": 1 }], "expect": { "ok": false, "error": { "code": "bad-call", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "call", "args": ["invite_member", { "email": "a@b.c", "role": "e" }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/invite", "body": { "$match": "^email=a%40b\\.c&seats=&role=e&csrf=t" } }] }
+      ]
+    }
+  ]
+}
