@@ -85,28 +85,37 @@
       ]
     },
     {
-      "name": "busy and aborted come before a named tool is worked out, so they say nothing of it",
+      "name": "busy and aborted come before a named tool is worked out, also for a call that waited in the queue",
       "sections": ["§14.2", "§10.5"],
       "requires": ["level-2"],
       "page": [
-        "<button hx-post=\"/pay\" hx-swap=\"none\" hx-handrail:confirm=\"Pay?\">Pay</button>",
+        "<button hx-post=\"/first\" hx-swap=\"none\">First</button><p hx-get=\"/late\" hx-trigger=\"more from:body delay:300ms\" hx-confirm=\"Late?\"></p>",
+        "<button hx-post=\"/slow\" hx-swap=\"none\">Slow</button>",
         "<table><tr><td>Alice</td><td><button hx-post=\"/del\" hx-swap=\"none\" hx-handrail:tool=\"remove\" hx-handrail:description=\"Remove.\">Remove</button></td></tr>",
         "<tr><td>Bob</td><td><button hx-post=\"/del\" hx-swap=\"none\" hx-handrail:tool=\"remove\" hx-handrail:description=\"Remove.\">Remove</button></td></tr></table>"
       ],
+      "routes": { "/first": { "headers": { "HX-Trigger": "more" } }, "/slow": { "gate": "slow" } },
       "scripts": { "model-context": {} },
       "steps": [
         { "call": "use", "args": [{ "allow": { "$fn": "allow" }, "confirm": { "$fn": "confirm" } }] },
         { "call": "publish", "args": [{ "allow": { "$fn": "allow" } }], "expect": { "supported": true } },
-        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Pay" }] }], "async": true, "as": "pay" },
-        { "question": 1 },
-        { "execute": "remove", "input": { "row": "Nobody" }, "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } } },
-        { "call": "call", "args": ["no_such_tool", {}], "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "First" }] }], "async": true, "as": "first" },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Slow" }] }], "async": true, "as": "running" },
+        { "execute": "remove", "input": { "row": "Nobody" }, "async": true, "as": "queued" },
+        { "call": "call", "args": ["no_such_tool", {}], "async": true, "as": "unknown" },
+        { "await": "first", "expect": { "ok": true } },
+        { "question": 1, "expect": { "sentence": "Late?" } },
+        { "execute": "remove", "input": { "row": "Nobody" }, "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "look": "server", "until": true, "expect": [{ "path": "/first" }, { "path": "/slow" }] },
+        { "release": "slow" },
+        { "await": "running" },
+        { "await": "queued", "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
+        { "await": "unknown", "expect": { "ok": false, "error": { "code": "busy", "outcome": "not-done" } }, "within": 5000 },
         { "answer": false },
-        { "await": "pay", "expect": { "ok": false, "error": { "code": "declined" } } },
         { "execute": "remove", "input": { "row": "Nobody" }, "signal": { "$signal": "gone", "aborted": true }, "expect": { "ok": false, "error": { "code": "aborted", "outcome": "not-done" } } },
         { "call": "call", "args": ["no_such_tool", {}], "expect": { "ok": false, "error": { "code": "bad-call" } } },
         { "settle": true },
-        { "look": "server", "expect": [] }
+        { "look": "server", "expect": [{ "path": "/first" }, { "path": "/slow" }] }
       ]
     }
   ]

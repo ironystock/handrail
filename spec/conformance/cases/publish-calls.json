@@ -72,21 +72,21 @@
       "name": "a call that is running when unpublish comes finishes under the rule it began with",
       "sections": ["§13.2", "§13.1"],
       "requires": ["level-2"],
-      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button>",
+      "page": "<button hx-post=\"/x\" hx-swap=\"none\">Go</button><button hx-post=\"/y\" hx-swap=\"none\">Again</button>",
       "scripts": { "model-context": {} },
       "steps": [
-        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "first", "only": "requests", "rules": [{ "when": { "request": {} }, "gate": "decide" }] } }], "expect": { "supported": true } },
-        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "async": true, "as": "go" },
+        { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "first", "only": "requests", "rules": [{ "when": { "request": { "path": "/x" } }, "gate": "decide" }] } }], "expect": { "supported": true } },
+        { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }, { "do": "press", "label": "Again" }] }, "async": true, "as": "go" },
         { "look": "recorded", "until": true, "expectAt": { "rules.first": [{ "request": { "path": "/x" } }] } },
         { "unpublish": true },
         { "look": "tools", "expect": { "tools": [] } },
         { "call": "publish", "args": [{ "allow": { "$fn": "allow", "log": "second", "returns": false } }], "expect": { "supported": true } },
         { "release": "decide" },
-        { "await": "go", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 204 }] }] } },
-        { "look": "recorded", "expectAt": { "rules.second": { "$absent": true } } },
+        { "await": "go", "expect": { "ok": true, "steps": [{ "requests": [{ "path": "/x", "status": 204 }] }, { "requests": [{ "path": "/y", "status": 204 }] }] } },
+        { "look": "recorded", "expectAt": { "rules.first.*.request.path": ["/x", "/y"], "rules.second": { "$absent": true } } },
         { "execute": "handrail_act", "input": { "steps": [{ "do": "press", "label": "Go" }] }, "expect": { "ok": false, "error": { "code": "refused" } } },
         { "settle": true },
-        { "look": "server", "expect": [{ "method": "POST", "path": "/x", "handrail": "agent" }] }
+        { "look": "server", "expect": [{ "path": "/x", "handrail": "agent" }, { "path": "/y", "handrail": "agent" }] }
       ]
     }
   ]
