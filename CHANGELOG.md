@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   sections and descriptions (§5.3, §5.4, §5.6); naming a control (§6); `busy` (§10.5); and the header on every method
   (§12). Each was also run against a copy of the client with its rule broken, and failed.
   `spec/conformance/CHECKED.md` says what was broken.
+- 223 more conformance cases, so there are 324 in 59 files: refs across swaps (§5.5); the page tools, their input and
+  their results (§4.5, §7, §11); each verb and its refusals (§8); when a step is done, how each outcome shows, late
+  requests, timeouts and navigation (§9); hidden and secret marks (§10.1, §10.2); asking a person, holds, native actions
+  and the backstop (§10.3); `allow` and `'approve'` (§10.4); the order of checks (§4.6, §10.5); and publishing and named
+  tools against the stand-in `document.modelContext` (§13, §14). They use the format as it was. Each was also run
+  against a copy of the client with its rule broken, and failed; the pages in `spec/conformance/checked/` say what was
+  broken, and what no copy reached.
 - The format `handrail-conformance/1` grew, by addition only: a call that must reject, the registered tools,
   `unpublish`, registrations that stay pending, listeners that cancel or change an htmx event, allow rules that decide by
   request, wait, throw or never settle, generated input, `$lacks`, and the requirements `slow` and
@@ -24,6 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   itself isn't listed (§5.2); an htmx element is an action only if a click on it triggers it, so not with
   `click from:#other` (§5.1); a ref given as a `label` is `not-found`, also for `expect` with `absent` (§5.5); and
   `absent` with a `value` is a `bad-call` (§8.7).
+- The spec says three more things that the new cases rest on: `tools` lists the three page tools first, in the order
+  of §7, then the named tools (§4.5); a `publish` that answered `{ supported: false }` answers the same way again
+  (§13.1); and pressing a submit button whose form the browser would submit into another tab or a frame fails as
+  `needs-person`, as `submit` does (§8.1).
+- `FORMAT.md` says that a route's body may load the runner's scripts, to be a second page of a case.
 - The conformance runner checks every step, tag and action when it loads a case, and has `--skip-slow`.
 
 ### Fixed
@@ -34,6 +46,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - 32 client tests that a case now covers whole, in `act-order`, `act-results`, `describe`, `kinds`, `labels`,
   `resolve` and `visible`.
+- 81 more client tests that a case now covers whole, each checked by a review against its case, in `act-allow`,
+  `act-confirm`, `act-entries`, `act-fields`, `act-hold`, `act-limits`, `act-native`, `act-navigation`, `act-order`,
+  `act-outcomes`, `act-results`, `act-verbs`, `act-waiting`, `api`, `guard-native`, `marks`, `publish`,
+  `publish-calls`, `refs` and `secrets`.
 
 ## [0.1.2] - 2026-12-21
 
