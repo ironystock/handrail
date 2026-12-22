@@ -1,0 +1,108 @@
+{
+  "format": "handrail-conformance/1",
+  "cases": [
+    {
+      "name": "submit names a form or its default button, clicks that button with its value, and without one submits as requestSubmit does",
+      "sections": ["§8.5", "§6.2"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"One\" hx-post=\"/one\" hx-swap=\"none\"><input name=\"a\" value=\"1\" aria-label=\"A\"><button name=\"go\" value=\"first\">Send</button>",
+        "<button name=\"go\" value=\"second\">Other</button></form><form aria-label=\"Two\" hx-post=\"/two\" hx-swap=\"none\"><input name=\"b\" value=\"2\" aria-label=\"B\"></form>",
+        "<form id=\"h\" aria-label=\"Remote\" hx-post=\"/remote\" hx-swap=\"none\"><input name=\"c\" value=\"3\" aria-label=\"C\"></form><button form=\"h\" name=\"via\" value=\"out\">Away</button>"
+      ],
+      "steps": [
+        {
+          "call": "act",
+          "args": [{ "steps": [
+            { "do": "submit", "label": "One" }, { "do": "submit", "label": "Send" }, { "do": "submit", "label": "Two" },
+            { "do": "submit", "label": "Remote" }, { "do": "submit", "label": "Away" }
+          ] }],
+          "expect": { "ok": true }
+        },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Other" }] }], "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } } },
+        { "settle": true },
+        {
+          "look": "server",
+          "expect": [
+            { "method": "POST", "path": "/one", "body": "a=1&go=first", "handrail": "agent" }, { "method": "POST", "path": "/one", "body": "a=1&go=first", "handrail": "agent" },
+            { "method": "POST", "path": "/two", "body": "b=2", "handrail": "agent" },
+            { "method": "POST", "path": "/remote", "body": "c=3&via=out", "handrail": "agent" }, { "method": "POST", "path": "/remote", "body": "c=3&via=out", "handrail": "agent" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "submit refuses a disabled default button as disabled, and a hidden one as unsupported, without naming it",
+      "sections": ["§8.5", "§10.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<form aria-label=\"Pay\" hx-post=\"/pay\" hx-swap=\"none\"><button disabled>Send</button><button>Later</button></form>",
+        "<form aria-label=\"Hide\" hx-post=\"/hide\" hx-swap=\"none\"><button hx-handrail:hidden>Secretly</button><button>Other</button></form>"
+      ],
+      "steps": [
+        { "call": "query", "args": [{ "kind": "form" }], "expect": { "controls": [{ "label": "Pay", "do": ["submit"] }, { "label": "Hide", "do": [], "ref": { "$ref": "hide" } }] } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "expect": { "ok": false, "error": { "code": "disabled", "outcome": "not-done" } } },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Hide" }] }],
+          "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } }, "expectAt": { "": { "$lacks": "Secretly" } }
+        },
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "submit", "ref": { "$captured": "hide" } }] }],
+          "expect": { "ok": false, "error": { "code": "unsupported", "outcome": "not-done" } }, "expectAt": { "": { "$lacks": "Secretly" } }
+        },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "a form that the browser would submit into another tab or a frame needs a person, by submit or press; one htmx sends doesn't",
+      "sections": ["§8.5", "§8.1"],
+      "requires": ["level-1"],
+      "page": [
+        "<iframe name=\"sink\" title=\"Sink\"></iframe><form aria-label=\"Tab\" method=\"post\" action=\"/tab\" target=\"_blank\"><button>Go tab</button></form>",
+        "<form aria-label=\"Frame\" method=\"post\" action=\"/frame\" target=\"sink\"><button>Go frame</button></form>",
+        "<form aria-label=\"Button\" method=\"post\" action=\"/button\"><button formtarget=\"_blank\">Go button</button></form>",
+        "<form aria-label=\"Htmx\" hx-post=\"/htmx\" hx-swap=\"none\" target=\"_blank\"><button>Go htmx</button></form>"
+      ],
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Tab" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go tab" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Frame" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Button" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Go button" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] },
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Htmx" }] }], "expect": { "ok": true } },
+        { "look": "server", "expect": [{ "method": "POST", "path": "/htmx", "handrail": "agent" }] }
+      ]
+    },
+    {
+      "name": "a form that a base target sends elsewhere needs a person",
+      "sections": ["§8.5"],
+      "requires": ["level-1"],
+      "page": "<base target=\"sink\"><iframe name=\"sink\" title=\"Sink\"></iframe><form aria-label=\"Pay\" method=\"post\" action=\"/pay\"><button>Send</button></form>",
+      "steps": [
+        { "call": "act", "args": [{ "steps": [{ "do": "submit", "label": "Pay" }] }], "expect": { "ok": false, "error": { "code": "needs-person", "outcome": "not-done" } } },
+        { "settle": true },
+        { "look": "server", "expect": [] }
+      ]
+    },
+    {
+      "name": "handrail adds no validation: an htmx button in an invalid form, and a novalidate form, send what they hold",
+      "sections": ["§8.6"],
+      "requires": ["level-1"],
+      "page": [
+        "<form hx-post=\"/form\" hx-swap=\"none\"><input name=\"a\" required aria-label=\"A\"><button type=\"button\" hx-post=\"/draft\" hx-swap=\"none\">Save draft</button></form>",
+        "<form aria-label=\"Loose\" hx-post=\"/loose\" hx-swap=\"none\" novalidate><input type=\"email\" name=\"e\" value=\"nope\" aria-label=\"E\"><button>Send</button></form>",
+        "<form aria-label=\"Skip\" hx-post=\"/skip\" hx-swap=\"none\"><input name=\"s\" required aria-label=\"S\"><button formnovalidate>Skip it</button></form>"
+      ],
+      "steps": [
+        {
+          "call": "act", "args": [{ "steps": [{ "do": "press", "label": "Save draft" }, { "do": "submit", "label": "Loose" }, { "do": "submit", "label": "Skip" }] }],
+          "expect": { "ok": true }
+        },
+        { "look": "server", "expect": [{ "path": "/draft", "body": "a=" }, { "path": "/loose", "body": "e=nope" }, { "path": "/skip", "body": "s=" }] }
+      ]
+    }
+  ]
+}
