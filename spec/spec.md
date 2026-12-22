@@ -193,7 +193,7 @@ second in which a late request is still linked (§9.1), the 500 ms between quest
 | `snapshot()` | the page tool in §7.1 |
 | `query(input)` | the page tool in §7.2 |
 | `act(input, { signal })` | the page tool in §7.3; returns a promise |
-| `tools` | a fresh array of `{ name, description, inputSchema }` for the page tools and current named tools, to send to a model |
+| `tools` | a fresh array of `{ name, description, inputSchema }`, to send to a model: the three page tools first, in the order of §7, then the current named tools |
 | `call(name, input, { signal })` | runs one of `tools` by name; returns a promise |
 | `use({ allow, confirm, ruleApproval })` | sets the page's `allow` rule (§10.4) and confirm handler (§10.3), and whether the rule may answer a confirm (§10.4; default `false`, and `false` again when `allow` is set without it) |
 | `publish(options)` | registers tools with WebMCP (§13); Level 2 |
@@ -568,7 +568,8 @@ Checks here come before dispatch. A control that is `:disabled` or `aria-disable
   element inside a button or a link, that button or link; for a submit button, its form too. The checks, the question
   and the `request` that `allow` gets then cover all of it, not only the element that was named.
 - `press` MUST NOT do what `follow` refuses. If the click would activate such a link (§8.4), the step fails as
-  `needs-person`.
+  `needs-person`. Nor what `submit` refuses: pressing a submit button whose form the browser would submit into another
+  tab or a frame fails as `needs-person` too (§8.5).
 - A scripted click carries no user activation, so the browser may block a pop-up or a file picker that the page opens
   from it. The browser doesn't report that, and the client can't detect it.
 
@@ -1421,7 +1422,8 @@ const published = await htmx.handrail.publish({
   linked request (§10.4). `publish` takes no `ruleApproval`: a confirm reached through WebMCP always needs a person.
 - With `page: true`, a browser's agent can read every control that isn't hidden, and can ask to operate it. With
   `page: false`, it gets only the named tools.
-- A second `publish` before `unpublish` MUST reject, so two rules are never in force at once.
+- A second `publish` before `unpublish` MUST reject, so two rules are never in force at once. A `publish` that
+  resolved `{ supported: false }` put nothing in force, so the next one answers the same way again.
 - `publish` resolves once the named tools are registered too, also with `page: false`. Named tools are registered only
   after the page tools are, and a `publish` that fails or throws MUST leave nothing of its own registered, so that the
   next one can begin.

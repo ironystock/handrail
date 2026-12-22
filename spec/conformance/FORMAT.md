@@ -54,7 +54,8 @@ on `htmx.config`, as a page script there would.
 
 The page is served at `/page`. Its head has the meta tag, `model-context.js` if named, htmx at `/htmx.js`, the harness
 (`functions.js`, `actions.js` and `harness.js`, in that order), the client at `/hx-handrail.js`, then `wiring.js` if named.
-Paths under `/conformance/` are the runner's.
+Paths under `/conformance/` are the runner's. A route's body may load these same scripts, by these paths, to be a second page
+of the case: `refs` does, to check a ref from another document.
 
 **Requirements** besides those that the README lists: `slow`, for a case that has to wait for seconds, such as one with a
 poll, which a runner may decline (`--skip-slow`); and `navigation-source`, for a case that needs a browser whose
